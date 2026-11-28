@@ -5,6 +5,7 @@ import {
   BracesIcon,
   CreditCardIcon,
   ExternalLinkIcon,
+  GaugeIcon,
   KeyRoundIcon,
   LayersIcon,
   RadioIcon,
@@ -97,7 +98,7 @@ export const HomePage = async ({ searchParams }: PageProps<"/">) => {
           </ButtonLink>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {HIGHLIGHTS.map(({ title, description, section, icon: Icon }) => (
             <ExternalLink
               key={title}
@@ -195,6 +196,13 @@ const HIGHLIGHTS: {
       "Filters live in the URL, pages are keyset rather than offset, server renders are cached and tagged, and JSON-LD with a sitemap is there for crawlers.",
     section: "the-catalogue",
     icon: SearchIcon,
+  },
+  {
+    title: "100 across Lighthouse",
+    description:
+      "This page scores 100 for performance, accessibility, best practices and SEO on mobile and desktop: rendered on the server, system fonts, no images, no layout shift.",
+    section: "performance",
+    icon: GaugeIcon,
   },
   {
     title: "Tested and shipped",

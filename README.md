@@ -197,6 +197,24 @@ The stays screen is the same toolbar over a different list, and the two share wh
 
 The three catalogue routes are the first cached reads in the application: `GET /listings`, one listing and its availability are public and identical for every visitor, so they are stored under their URL and tagged, and a mutation of a listing or a booking invalidates the tags it actually changed. Everything personal — the session, a visitor's stays, an owner's own listings — is read `no-store` and never tagged, because the Data Cache is keyed by URL and shared with whoever asks next.
 
+### Performance
+
+The home page of the live demo scores 100 in all four Lighthouse categories — performance, accessibility, best practices and SEO — on both of PageSpeed Insights' profiles ([report](https://pagespeed.web.dev/analysis/https-staydesk-dev/kxtlf6wpn9abcayd03fvlf?form_factor=mobile), Lighthouse 13.6.0, 2026-11-28):
+
+| Profile                        | FCP   | LCP   | TBT   | CLS | Speed Index |
+| ------------------------------ | ----- | ----- | ----- | --- | ----------- |
+| Mobile (Moto G Power, Slow 4G) | 0.8 s | 0.8 s | 10 ms | 0   | 0.8 s       |
+| Desktop                        | 0.2 s | 0.2 s | 20 ms | 0   | 0.5 s       |
+
+Nothing on it was tuned for the score; it falls out of how the frontend is built:
+
+- **The page is HTML from the server.** It is a Server Component, so the tiles arrive as markup and the client JavaScript a stranger loads is the shell's own (the theme switch, the menu, the session check), not the content — and no zod schema among it (see "The shell" in [apps/web/CLAUDE.md](apps/web/CLAUDE.md)).
+- **Nothing is waiting to load.** The faces are the system ones (`packages/ui/src/styles/globals.css`), so no font file holds the first paint, and the page has no images — the largest paint is the heading, drawn with the first byte of CSS.
+- **Nothing moves.** The shell's size does not depend on the session, and whatever reads the API later has a skeleton of the same size, so the layout shift is 0.
+- **Accessibility and SEO are the same work as the rest.** Labelled landmarks and sections, icons hidden from assistive technology, touch targets padded to size, metadata and JSON-LD on every public page, a sitemap.
+
+These are lab numbers for one page, from a single run: PageSpeed has no field data for the site yet, and the signed-in screens score in the 90s (`docs/lighthouse-2026-11-17.md`, measured on the earlier domain).
+
 ## Endpoints
 
 Every route below except `/`, `/health`, the four public `/auth/*` ones, the three reading routes
