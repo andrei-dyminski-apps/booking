@@ -7,10 +7,10 @@ import {
 } from "#shared/config";
 import { ExternalLink } from "#shared/ui";
 
-// The padding grows the hit area of a text-xs link for PageSpeed's touch target audit;
-// the negative margin keeps the lines level with the text on the left.
-const LINK_CLASS =
-  "inline-flex -my-0.5 py-0.5 items-center gap-1 hover:text-foreground";
+// The padding and the gap between the links put their centres 24px apart, the spacing
+// PageSpeed's touch target audit asks of a text-xs link; gap-2 on the left keeps its
+// lines level with them.
+const LINK_CLASS = "inline-flex py-0.5 items-center hover:text-foreground";
 
 /**
  * The quiet end of every page: what this is, what it is built on, where to read the code
@@ -22,8 +22,8 @@ const LINK_CLASS =
  */
 export const SiteFooter = () => (
   <footer className="border-t border-border">
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-start sm:justify-between sm:px-6">
-      <div className="flex flex-col gap-1">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-start sm:justify-between sm:px-6">
+      <div className="flex flex-col gap-2">
         <p>
           {SITE_NAME} — a portfolio project. Payments run in Stripe test mode:
           no real money moves.
