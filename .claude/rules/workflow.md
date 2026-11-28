@@ -50,6 +50,7 @@ Run `pnpm test:browser` the same way whenever a change can reach a screen — an
   2) start api with plain node instead of pnpm start
   ```
 
+- A pull request's title and description carry no attribution to an AI tool either: no `Generated with Claude Code` line, no robot emoji, no `Co-Authored-By`.
 - Do not commit `.env` or the contents of `dist/`, `.next/`, `.turbo/`, `coverage/`.
 
 ## Documentation
