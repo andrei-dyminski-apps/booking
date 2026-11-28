@@ -7,7 +7,10 @@ import {
 } from "#shared/config";
 import { ExternalLink } from "#shared/ui";
 
-const LINK_CLASS = "inline-flex items-center gap-1 hover:text-foreground";
+// The padding grows the hit area of a text-xs link for PageSpeed's touch target audit;
+// the negative margin keeps the lines level with the text on the left.
+const LINK_CLASS =
+  "inline-flex -my-0.5 py-0.5 items-center gap-1 hover:text-foreground";
 
 /**
  * The quiet end of every page: what this is, what it is built on, where to read the code
