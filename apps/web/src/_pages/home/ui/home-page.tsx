@@ -1,6 +1,7 @@
 import {
   ArrowRightIcon,
   BanknoteIcon,
+  BellRingIcon,
   BracesIcon,
   CreditCardIcon,
   ExternalLinkIcon,
@@ -173,6 +174,13 @@ const HIGHLIGHTS: {
       "One Server-Sent Events stream per browser, shared between its tabs, fanned out across API instances through Redis pub/sub and self-correcting on every event.",
     section: "notifications-and-the-event-stream",
     icon: RadioIcon,
+  },
+  {
+    title: "Push that reaches its owner",
+    description:
+      "Web Push written in the same transaction as the notice and relayed through an outbox with retries; the service worker shows the text only to the account it was sent to, and the site installs as a PWA with an offline page.",
+    section: "push-notifications-and-the-installed-app",
+    icon: BellRingIcon,
   },
   {
     title: "Feature-sliced frontend",
