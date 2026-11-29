@@ -157,10 +157,10 @@ const HIGHLIGHTS: {
     icon: BanknoteIcon,
   },
   {
-    title: "Leases, not long transactions",
+    title: "Leases instead of locks",
     description:
       "Work that calls Stripe holds a per-booking lease on the database clock, renewed every third of its term, so a slow provider never pins a pool connection and a crashed worker cannot hold a stay for good.",
-    section: "interesting-decisions",
+    section: "leases",
     icon: TimerResetIcon,
   },
   {
@@ -185,7 +185,7 @@ const HIGHLIGHTS: {
     icon: RadioIcon,
   },
   {
-    title: "Push and mail through outboxes",
+    title: "Push and mail outboxes",
     description:
       "Push and email leave through Postgres outboxes with retries; a push shows its text only to the account it was sent to, mail keeps one idempotency key, waits out a Resend quota and takes replies by email, and the site installs as a PWA.",
     section: "push-notifications-and-the-installed-app",
