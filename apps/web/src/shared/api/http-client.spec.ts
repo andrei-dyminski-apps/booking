@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { apiRequest } from "./http-client";
-import { refreshSession } from "./session-refresh";
+import {
+  markRefreshed,
+  refreshSession,
+  withSessionRefreshLock,
+} from "./session-refresh";
 
 /**
  * What is worth a runner here is not "fetch got called" but the rule a reviewer cannot
@@ -12,7 +16,13 @@ import { refreshSession } from "./session-refresh";
  * plain object is enough, no `jsdom` needed, since nothing here renders.
  */
 
-vi.mock("./session-refresh", () => ({ refreshSession: vi.fn() }));
+vi.mock("./session-refresh", () => ({
+  markRefreshed: vi.fn(),
+  refreshSession: vi.fn(),
+  withSessionRefreshLock: vi.fn(
+    async (task: () => Promise<unknown>) => await task(),
+  ),
+}));
 
 const jsonResponse = (
   status: number,
@@ -27,6 +37,8 @@ const jsonResponse = (
 beforeEach(() => {
   vi.stubGlobal("window", {});
   vi.mocked(refreshSession).mockReset();
+  vi.mocked(markRefreshed).mockClear();
+  vi.mocked(withSessionRefreshLock).mockClear();
 });
 
 afterEach(() => {
@@ -222,5 +234,65 @@ describe("apiRequest", () => {
     // One refresh asked for, and no second attempt at the original request.
     expect(refreshSession).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a request that rotates the session under the refresh lock and marks the rotation", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(null, { status: 204 })),
+    );
+
+    await expect(
+      apiRequest({
+        method: "POST",
+        path: "/auth/password/change",
+        schema: z.void(),
+        rotatesSession: true,
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(withSessionRefreshLock).toHaveBeenCalledTimes(1);
+    expect(markRefreshed).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves no mark when the rotating request is refused", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse(403, {
+          statusCode: 403,
+          message: "The password is incorrect",
+          code: "PASSWORD_INCORRECT",
+        }),
+      ),
+    );
+
+    await expect(
+      apiRequest({
+        method: "POST",
+        path: "/auth/password/change",
+        schema: z.void(),
+        rotatesSession: true,
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    expect(withSessionRefreshLock).toHaveBeenCalledTimes(1);
+    expect(markRefreshed).not.toHaveBeenCalled();
+  });
+
+  it("sends an ordinary request without the refresh lock", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse(200, { id: 1 })),
+    );
+
+    await apiRequest({
+      method: "GET",
+      path: "/things/1",
+      schema: z.object({ id: z.number() }),
+      read: { cache: "no-store" },
+    });
+
+    expect(withSessionRefreshLock).not.toHaveBeenCalled();
   });
 });

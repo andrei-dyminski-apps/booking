@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { refreshSession } from "./session-refresh";
+import {
+  markRefreshed,
+  refreshSession,
+  withSessionRefreshLock,
+} from "./session-refresh";
 
 /**
  * What is worth a runner here is the invariant a reviewer cannot re-check on every change:
@@ -171,6 +175,61 @@ describe("refreshSession", () => {
     vi.stubGlobal("navigator", { locks: { request } });
 
     await expect(refreshSession()).resolves.toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("withSessionRefreshLock without navigator.locks", () => {
+  it("runs tasks one at a time, in the order they asked, past a failed one", async () => {
+    const order: string[] = [];
+
+    let release: () => void = () => undefined;
+
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const first = withSessionRefreshLock(async () => {
+      await held;
+      order.push("first");
+      throw new Error("first failed");
+    });
+    const second = withSessionRefreshLock(async () => {
+      order.push("second");
+      return "second";
+    });
+
+    await Promise.resolve();
+    expect(order).toEqual([]);
+
+    release();
+
+    await expect(first).rejects.toThrow("first failed");
+    await expect(second).resolves.toBe("second");
+    expect(order).toEqual(["first", "second"]);
+  });
+
+  it("skips the rotation of a refresh queued behind a request that replaced the cookies", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    let release: () => void = () => undefined;
+
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    // What a rotating request (a password change) does under the lock on success.
+    const rotating = withSessionRefreshLock(async () => {
+      await held;
+      markRefreshed();
+    });
+    const refreshed = refreshSession();
+
+    release();
+    await rotating;
+
+    await expect(refreshed).resolves.toBe(true);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

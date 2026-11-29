@@ -320,8 +320,8 @@ function accountLetter(kind: string, token: string, nextPath: string | null) {
     case "passwordChanged":
       return renderLetter(
         "Your StayDesk password changed",
-        "Your existing sessions have ended. If you did not make this change, contact support@staydesk.dev.",
-        "/login",
+        "If you did not make this change, reset your password and contact support@staydesk.dev.",
+        "/forgot-password",
       );
   }
 }

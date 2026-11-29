@@ -12,7 +12,7 @@ import type { AuthConfig } from "./auth.config";
 export { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE };
 
 /**
- * The refresh token is only ever sent to the two routes that consume it, so a request to
+ * The refresh token is scoped to auth routes, so a request to
  * /bookings does not carry the credential that could mint new sessions.
  */
 const REFRESH_COOKIE_PATH = "/auth";

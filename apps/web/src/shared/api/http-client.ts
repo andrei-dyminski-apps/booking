@@ -13,7 +13,11 @@ import {
   HTTP_STATUS,
   REQUEST_TIMEOUT_MS,
 } from "../config";
-import { refreshSession } from "./session-refresh";
+import {
+  markRefreshed,
+  refreshSession,
+  withSessionRefreshLock,
+} from "./session-refresh";
 
 /**
  * The transport every call to the API goes through: the base URL, the two errors, the
@@ -85,6 +89,8 @@ type RequestOptions<T> = {
    * be nonsense in the first case and endless recursion in the second.
    */
   retryOnUnauthorized?: boolean;
+  /** A successful request replaces the browser's refresh cookie. */
+  rotatesSession?: boolean;
   /**
    * The caller's own reason to give up — a search box abandoning the request for what was
    * typed before the last keystroke. It joins the timeout below rather than replacing it,
@@ -99,8 +105,17 @@ type RequestOptions<T> = {
   timeoutMs?: number;
 };
 
+function sendRequest<T>(options: RequestOptions<T>): Promise<Response> {
+  if (!options.rotatesSession) return send(options);
+  return withSessionRefreshLock(async () => {
+    const response = await send(options);
+    if (response.ok) markRefreshed();
+    return response;
+  });
+}
+
 export async function apiRequest<T>(options: RequestOptions<T>): Promise<T> {
-  const response = await send(options);
+  const response = await sendRequest(options);
 
   if (response.ok) return await settle(response, options);
 
@@ -113,7 +128,7 @@ export async function apiRequest<T>(options: RequestOptions<T>): Promise<T> {
   if (!canRetry(error, options)) throw error;
   if (!(await refreshSession())) throw error;
 
-  const retried = await send(options);
+  const retried = await sendRequest(options);
 
   if (!retried.ok) throw await toResponseError(retried);
 

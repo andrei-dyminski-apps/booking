@@ -19,7 +19,11 @@ import {
   type OpenMatter,
   type OpenMattersParams,
 } from "@repo/contracts";
-import { placeholderEmail } from "../../src/account/account.repository";
+import {
+  AccountGoneError,
+  AccountRepository,
+  placeholderEmail,
+} from "../../src/account/account.repository";
 import { AppModule } from "../../src/app.module";
 import { cents } from "../../src/payment/domain/money";
 import { PayoutRepository } from "../../src/payout/infrastructure/payout.repository";
@@ -576,6 +580,33 @@ describe("AccountController (e2e)", () => {
   });
 
   describe("erasing", () => {
+    it("erases nothing when the password changed after it was verified", async () => {
+      const { passwordHash } = await prismaService.user.findUniqueOrThrow({
+        where: { id: guestId },
+        select: { passwordHash: true },
+      });
+      // What a password change committed between the check and the erasure leaves on the row.
+      await prismaService.user.update({
+        where: { id: guestId },
+        data: { passwordHash: `${passwordHash}-changed` },
+      });
+
+      await expect(
+        app
+          .get(AccountRepository)
+          .erase(guestId, "placeholder-hash", passwordHash),
+      ).rejects.toBeInstanceOf(AccountGoneError);
+      await expect(
+        prismaService.user.findUniqueOrThrow({
+          where: { id: guestId },
+          select: { deletedAt: true, passwordHash: true },
+        }),
+      ).resolves.toEqual({
+        deletedAt: null,
+        passwordHash: `${passwordHash}-changed`,
+      });
+    });
+
     it("scrubs the person and keeps the stays, the payments and the reviews", async () => {
       const bookingId = await stay({ paid: true, paidOut: true });
 

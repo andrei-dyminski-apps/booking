@@ -454,7 +454,7 @@ async function main(password: string): Promise<void> {
 
   const created = await Promise.all(
     Object.values(users).map((user) =>
-      prisma.user.create({ data: { ...user, passwordHash } }),
+      prisma.user.create({ data: { ...user, passwordHash, isDemo: true } }),
     ),
   );
 

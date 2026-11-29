@@ -1422,55 +1422,33 @@ and a template builder — the templates are code.
 
 Checked on 2026-11-22: Resend's [free transactional quota](https://resend.com/docs/knowledge-base/account-quotas-and-limits) is 100 per UTC day and 3,000 per month, shared by sent and received emails. Vercel DNS serves the zone and supports the receiving subdomain's MX. The linked Railway workspace uses Hobby, where [outbound SMTP is disabled](https://docs.railway.com/networking/outbound-networking). The Resend adapter, webhook and Mailpit path are implemented. Resend verified sending and receiving on `mail.staydesk.dev` in Ireland. The Railway API has its mail variables configured, and Resend shows all four [mail webhook subscriptions](../README.md#transactional-email) enabled. The production endpoint will accept these events once phase 13 is deployed. ImprovMX Free forwards the support alias. Its delivery log confirms that Gmail accepted the test message.
 
-## Phase 14 — Changing the password, and resetting a forgotten one
+## Phase 14 — Changing and recovering a password ✅
 
-A password is set at registration and never again: there is no way to change it, and an account
-whose password is forgotten is lost. Both depend on phase 13 — a reset is a link sent by email,
-and a change is announced by one, so a stolen session that changes the password is noticed by
-its owner.
-
-- [ ] **Changing it while signed in.** `PUT /users/me/password` with the current password and
-      the new one, the new one under `registerSchema`'s policy (a contract schema of its own in
-      `@repo/contracts`), the current one refused with the `403` `PASSWORD_INCORRECT` of phase
-      12 — not the login's `401`, which the browser would spend on a refresh. The ceiling of ten
-      a minute the login and the erasure have. The new password equal to the old is refused
-      with its own code.
-- [ ] **Every other session ends.** In one transaction: the new hash, and every refresh-token
-      family of the account revoked but the caller's, which is rotated so the session that made
-      the change stays signed in. An access token of another session lives out
-      `JWT_ACCESS_TTL`, as a blocked account's does (phase 3) — `JwtStrategy` reads no database,
-      and that is the same trade made knowingly.
-- [ ] **Announced by email** to a confirmed address, always — an account mail, not a copy that
-      can be switched off: "your password was changed", with the time, and what to do if it was
-      not you (reset it).
-- [ ] **Resetting a forgotten one.** `POST /auth/password/forgot` with an address always
-      answers `202` with the same body, whether the account exists or not, so the form tells
-      nobody which addresses are registered; it is throttled per address and per client. An
-      account that exists, is neither blocked nor erased, gets a link with a single-use token
-      (SHA-256 stored, an hour to live, a newer request voiding the older one).
-      `POST /auth/password/reset` with the token and the new password sets the hash, revokes
-      every refresh token, marks the address confirmed — the link proved it is theirs — and
-      signs the person in. An unconfirmed address may receive a reset: proving it is the point.
-- [ ] **The demo logins cannot be changed.** Their password is published in the README; one
-      visitor changing it locks every other visitor out until the next reseed. The seed marks
-      its accounts (a column, not a guess from the address), the change is refused for them with
-      its own code and a reset is never sent — `example.com` cannot receive one anyway. The same
-      mark is the answer to a visitor erasing a demo account (phase 12), which today only the
-      reseed undoes, and phase 14 applies it there too.
-- [ ] **Web:** a "Password" section on `/profile` (the current password, the new one, its
-      confirmation; a Server Action, the error codes of phase 10 under the fields), "Forgot your
-      password?" on `/login`, and `/forgot-password` and `/reset-password?token=…` — the latter
-      checking the token before drawing the form, so an expired link says so instead of failing
-      on submit.
-- [ ] **Specs:** unit — the policy, the refusals; e2e — a change ends the other sessions and
-      keeps the caller's, a wrong current password and a demo account are refused, a reset
-      answers the same for an unknown address, a token works once and not after its hour, a
-      reset ends every session; the browser suite — a change from `/profile`, and a forgotten
-      password reset through the link Mailpit received, then a sign-in with the new one.
-
-Out of scope: two-factor authentication and passkeys — their own phase, if ever — and changing
-the email address, which needs the confirmation of phase 13 for the new address and a notice to
-the old one, and is a step of its own.
+- [x] Members can change their password in their profile by entering the current password,
+      a different new password and its confirmation. `POST /auth/password/change` requires
+      active access and refresh cookies for the same account and accepts ten requests a
+      minute per client. The new password follows registration policy.
+- [x] The password change updates the hash and session version and replaces every refresh
+      family with a new one for the caller in one transaction. Other access tokens and
+      streams lose access, and outstanding account links, reply tokens and push subscriptions
+      are revoked. A verified address receives a password-change notice.
+- [x] `POST /auth/password/reset/request` gives the same acceptance to eligible addresses
+      whether an account exists or not. The request route is throttled by client and repeated
+      requests for the same address reuse queued or recently issued links. The link goes
+      to the verified address of an active account, lasts 30 minutes from the first delivery
+      attempt and is consumed once. Completing the reset revokes existing credentials and
+      sends a notice. The member then signs in through the regular login form.
+- [x] The login page links to `/forgot-password`. The reset page checks the emailed token
+      before showing the new-password form. The token stays in the URL fragment until the
+      browser sends it in a POST body. Completing a reset checks the token again inside
+      the transaction that uses it.
+- [x] The seed marks demo accounts and the migration backfills those already present.
+      Public demo accounts cannot change their password, change their email or delete
+      themselves. The reset request also refuses addresses on reserved example domains.
+- [x] The API suite covers session replacement and revocation, wrong and unchanged
+      passwords, demo restrictions and reset-link expiry and reuse. The browser suite
+      exercises profile password change, the notification in Mailpit, recovery by email
+      and sign-in with the recovered password.
 
 ## Phase 15 — Push notifications and the installed app ✅
 
@@ -1534,7 +1512,7 @@ outbox relay.
 - [x] **Cleanup.** A confirmed sign-out, an account deletion and another account signing in
       clear this browser's subscription and its visible notifications; what fails is retried.
       Deleting the account removes all its subscriptions, preferences and tasks; a password
-      reset or an email change deletes the subscriptions too.
+      change, password reset or email change deletes the subscriptions too.
 - [x] **Specs:** unit — the policy, the content, the dispatcher, the service, the Web Push
       gateway, the contracts, the PWA helpers; e2e — `push.e2e-spec.ts` over the routes, the
       relay, the worker and the cleanup; the browser suite — push preferences kept after a

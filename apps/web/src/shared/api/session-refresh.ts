@@ -27,9 +27,21 @@ const SESSION_REFRESH_LOCK = "booking:session-refresh";
 const REFRESH_MARK_KEY = "booking:session-refreshed-at";
 
 let refreshInFlight: Promise<boolean> | null = null;
+let sessionOperation: Promise<unknown> = Promise.resolve();
+
+export async function withSessionRefreshLock<T>(
+  task: () => Promise<T>,
+): Promise<T> {
+  const locks = globalThis.navigator?.locks;
+  if (locks !== undefined)
+    return await locks.request(SESSION_REFRESH_LOCK, task);
+
+  const result = sessionOperation.then(task);
+  sessionOperation = result.catch(() => undefined);
+  return result;
+}
 
 async function runRefresh(): Promise<boolean> {
-  const locks = globalThis.navigator?.locks;
   // Read before the wait and compared after it. The mark is not evidence that a rotation
   // happened recently — it is evidence that one happened *while this call was queued*,
   // which is the only reading that survives a logout: cookies can be thrown away without
@@ -37,18 +49,7 @@ async function runRefresh(): Promise<boolean> {
   // that no longer exists. Sampling it here is what dates it to this attempt.
   const before = readRefreshMark();
 
-  // An insecure context or an old browser has no Web Locks. The promise above still keeps
-  // this tab honest, and what a second tab then costs is an extra rotation rather than a
-  // broken session: the API burns the token it is handed and the next tab spends its
-  // successor.
-  if (locks === undefined) return await attemptRefresh(before);
-
-  // The lib types the callback's result as the value of the lock, so the promise it
-  // hands back is one layer deeper than it looks.
-  return await locks.request(
-    SESSION_REFRESH_LOCK,
-    async () => await attemptRefresh(before),
-  );
+  return withSessionRefreshLock(() => attemptRefresh(before));
 }
 
 async function attemptRefresh(before: string | null): Promise<boolean> {
@@ -104,7 +105,7 @@ function readRefreshMark(): string | null {
   }
 }
 
-function markRefreshed(): void {
+export function markRefreshed(): void {
   try {
     // Only ever compared for equality, so what it has to be is different from the last
     // one rather than a time. Two rotations in the same millisecond would otherwise read

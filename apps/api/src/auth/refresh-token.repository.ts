@@ -28,7 +28,7 @@ export class RefreshTokenRepository {
   ): Promise<boolean> {
     return this.prismaService.$transaction(async (tx) => {
       if (!(await currentSession(tx, userId, version))) return false;
-      await tx.refreshToken.create({ data: toRow(userId, token) });
+      await tx.refreshToken.create({ data: refreshTokenRow(userId, token) });
       return true;
     });
   }
@@ -81,7 +81,7 @@ export class RefreshTokenRepository {
 
       if (count === 0) return false;
 
-      await tx.refreshToken.create({ data: toRow(userId, next) });
+      await tx.refreshToken.create({ data: refreshTokenRow(userId, next) });
 
       return true;
     });
@@ -122,7 +122,7 @@ async function currentSession(
   return row !== undefined;
 }
 
-function toRow(
+export function refreshTokenRow(
   userId: string,
   token: IssuedRefreshToken,
 ): Prisma.RefreshTokenUncheckedCreateInput {

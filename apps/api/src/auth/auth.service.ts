@@ -2,12 +2,14 @@ import { setTimeout as delay } from "node:timers/promises";
 import { randomBytes } from "node:crypto";
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
   UnauthorizedException,
 } from "@nestjs/common";
 import type {
+  ChangePasswordInput,
   CompleteRegistrationInput,
   LoginInput,
   RegisterInput,
@@ -19,6 +21,7 @@ import * as argon2 from "argon2";
 import { isPast } from "date-fns";
 import { apiException } from "../common/api-exception";
 import { RefreshTokenRepository } from "./refresh-token.repository";
+import type { AuthenticatedSession } from "./auth.types";
 import { TokenService, type TokenPair } from "./token.service";
 import { UserRepository } from "../user/user.repository";
 import {
@@ -99,6 +102,69 @@ export class AuthService {
     await Promise.all([delay(250), this.accountMail.requestReset(email)]);
   }
 
+  async changePassword(
+    user: AuthenticatedSession,
+    refreshToken: string | null,
+    input: ChangePasswordInput,
+  ): Promise<TokenPair> {
+    if (user.id !== input.userId)
+      throw apiException(
+        ConflictException,
+        "SESSION_ACCOUNT_CHANGED",
+        "Your account has changed. Reload the page and try again.",
+      );
+    if (refreshToken === null) throw sessionNotFound();
+    const refresh = await this.tokenService.verifyRefreshToken(refreshToken);
+    if (refresh?.sub !== user.id) throw sessionNotFound();
+    const refreshHash = this.tokenService.hash(refreshToken);
+    const stored = await this.refreshTokenRepository.findByHash(refreshHash);
+    if (stored?.user.id !== user.id) throw sessionNotFound();
+    // A spent token is a copy of the session, answered as `/auth/refresh` answers it.
+    if (stored.revokedAt !== null) {
+      await this.refreshTokenRepository.revokeFamily(stored.familyId);
+      throw refreshTokenReused();
+    }
+
+    const credentials = await this.accountMail.credentials(user.id);
+    if (credentials?.sessionVersion !== user.sessionVersion)
+      throw sessionNotFound();
+    if (credentials.isDemo)
+      throw apiException(
+        ForbiddenException,
+        "DEMO_PASSWORD_CHANGE_FORBIDDEN",
+        "Demo accounts cannot change password",
+      );
+    if (!(await argon2.verify(credentials.passwordHash, input.currentPassword)))
+      throw apiException(
+        ForbiddenException,
+        "PASSWORD_INCORRECT",
+        "The password is incorrect",
+      );
+
+    const version = user.sessionVersion + 1;
+    const passwordHash = await argon2.hash(input.password, {
+      type: argon2.argon2id,
+    });
+    const tokens = await this.accountMail.changePassword(
+      user.id,
+      user.sessionVersion,
+      refreshHash,
+      passwordHash,
+      (account) => this.tokenService.issuePair(account, undefined, version),
+    );
+    if (!tokens) throw sessionNotFound();
+
+    await this.realtime.publish(user.id, {
+      type: "session.changed",
+      sessionVersion: version,
+    });
+    return tokens;
+  }
+
+  passwordResetStatus(token: string): Promise<boolean> {
+    return this.accountMail.hasActiveLink("reset", token);
+  }
+
   async resetPassword(input: ResetPasswordInput): Promise<string> {
     if (!(await this.accountMail.hasActiveLink("reset", input.token)))
       throw invalidAccountLink();
@@ -137,7 +203,11 @@ export class AuthService {
       );
     } catch (error) {
       if (error instanceof DemoEmailChangeError)
-        throw new ForbiddenException("Demo accounts cannot change email");
+        throw apiException(
+          ForbiddenException,
+          "DEMO_EMAIL_CHANGE_FORBIDDEN",
+          "Demo accounts cannot change email",
+        );
       throw error;
     }
   }
@@ -229,11 +299,7 @@ export class AuthService {
 
     if (stored.revokedAt !== null) {
       await this.refreshTokenRepository.revokeFamily(stored.familyId);
-      throw apiException(
-        UnauthorizedException,
-        "REFRESH_TOKEN_REUSED",
-        "Refresh token has already been used",
-      );
+      throw refreshTokenReused();
     }
 
     // The row outlives nothing: the JWT check above already rejects an expired token, and
@@ -261,11 +327,7 @@ export class AuthService {
     // Lost a race with a parallel refresh of the same token — a double-clicked button
     // rather than a replay, so the family survives and only this request fails.
     if (!rotated) {
-      throw apiException(
-        UnauthorizedException,
-        "REFRESH_TOKEN_REUSED",
-        "Refresh token has already been used",
-      );
+      throw refreshTokenReused();
     }
 
     // Only once the successor is safely written: the sweep of dead rows must not hold
@@ -339,6 +401,14 @@ export class AuthService {
       );
     }
   }
+}
+
+function refreshTokenReused() {
+  return apiException(
+    UnauthorizedException,
+    "REFRESH_TOKEN_REUSED",
+    "Refresh token has already been used",
+  );
 }
 
 function invalidAccountLink() {

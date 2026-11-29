@@ -44,6 +44,8 @@ export const ERROR_CODES = [
   // Session and roles.
   "AUTHENTICATION_REQUIRED",
   "SESSION_NOT_FOUND",
+  // The page that sent the request was rendered for another account than the session's.
+  "SESSION_ACCOUNT_CHANGED",
   "ROLE_NOT_ALLOWED",
   "NOT_AN_ADMIN_ANYMORE",
 
@@ -60,9 +62,16 @@ export const ERROR_CODES = [
   "REFRESH_TOKEN_UNKNOWN",
   "REFRESH_TOKEN_REUSED",
 
-  // Deleting one's own account: the password typed again, the last admin, and what is
-  // still open on the account (`ACCOUNT_OPEN_MATTERS`, in the order a refusal names them).
+  // Changing one's own credentials or deleting the account: the password typed again, a
+  // new one equal to it, the demo accounts every visitor shares.
   "PASSWORD_INCORRECT",
+  "PASSWORD_UNCHANGED",
+  "DEMO_PASSWORD_CHANGE_FORBIDDEN",
+  "DEMO_EMAIL_CHANGE_FORBIDDEN",
+  "DEMO_ACCOUNT_DELETE_FORBIDDEN",
+
+  // Deleting one's own account: the last admin, and what is still open on the account
+  // (`ACCOUNT_OPEN_MATTERS`, in the order a refusal names them).
   "LAST_ADMIN_CANNOT_DELETE",
   "ACCOUNT_HAS_OPEN_STAY",
   "ACCOUNT_HAS_OPEN_DISPUTE",

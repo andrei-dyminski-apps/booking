@@ -32,6 +32,8 @@ export class AccountGoneError extends Error {
   }
 }
 
+export class DemoAccountDeletionError extends Error {}
+
 /** The account is the last admin's: the site would be left with nobody to run it. */
 export class LastAdminError extends Error {
   constructor(userId: string) {
@@ -109,26 +111,36 @@ export class AccountRepository {
 
   /**
    * Erases the account or refuses to: `OpenMattersError` while something is open,
-   * `LastAdminError` for the last admin, `AccountGoneError` for an account no session may
-   * act for any more. `placeholderHash` is what the password hash becomes — computed by the
-   * caller, outside the transaction, since an argon2 hash costs what it costs.
+   * `LastAdminError` for the last admin, `DemoAccountDeletionError` for a demo account,
+   * `AccountGoneError` for an account no session may act for any more — or whose password
+   * hash is no longer `verifiedHash`, the one the caller checked the password against: a
+   * password changed in between ended the session asking. `placeholderHash` is what the
+   * password hash becomes — computed by the caller, outside the transaction, since an
+   * argon2 hash costs what it costs.
    */
-  async erase(userId: string, placeholderHash: string): Promise<void> {
+  async erase(
+    userId: string,
+    placeholderHash: string,
+    verifiedHash: string,
+  ): Promise<void> {
     await this.prismaService.$transaction(async (tx) => {
       await lockHostFees(tx, userId);
 
       const [account] = await tx.$queryRaw<LockedAccount[]>`
-        SELECT role, blocked_at, deleted_at, payouts_enabled_at FROM users
+        SELECT role, blocked_at, deleted_at, payouts_enabled_at, is_demo, password_hash FROM users
         WHERE id = ${userId}::uuid FOR UPDATE
       `;
 
       if (
         account === undefined ||
         account.blocked_at !== null ||
-        account.deleted_at !== null
+        account.deleted_at !== null ||
+        account.password_hash !== verifiedHash
       ) {
         throw new AccountGoneError(userId);
       }
+
+      if (account.is_demo) throw new DemoAccountDeletionError();
 
       if (account.role === Role.ADMIN) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${ADMINS_LOCK}, 0))`;
@@ -216,6 +228,8 @@ type LockedAccount = {
   blocked_at: Date | null;
   deleted_at: Date | null;
   payouts_enabled_at: Date | null;
+  is_demo: boolean;
+  password_hash: string;
 };
 
 /**

@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import { resetPasswordSchema, type ResetPasswordInput } from "@repo/contracts";
 import { Button } from "@repo/ui/components/button";
 import { FieldError, FieldGroup } from "@repo/ui/components/field";
@@ -9,19 +8,13 @@ import { useActionForm } from "#shared/lib";
 import { FormField } from "#shared/ui";
 import { resetPasswordAction } from "../api/reset-password-action";
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({ token }: { token: string }) {
   const { form, submit, pending, message } = useActionForm<ResetPasswordInput>({
     action: (_state, values) => resetPasswordAction(values),
     schema: resetPasswordSchema,
-    defaultValues: { password: "", token: "" },
+    defaultValues: { password: "" },
+    bound: { token },
   });
-  const {
-    setValue,
-    formState: { errors },
-  } = form;
-  useEffect(() => {
-    setValue("token", window.location.hash.slice(1));
-  }, [setValue]);
 
   return (
     <form method="post" onSubmit={submit} noValidate>
@@ -41,9 +34,6 @@ export function ResetPasswordForm() {
             />
           )}
         </FormField>
-        {errors.token && (
-          <FieldError>This link is invalid or expired.</FieldError>
-        )}
         {message !== null && <FieldError>{message}</FieldError>}
         <Button type="submit" size="lg" loading={pending}>
           Reset password

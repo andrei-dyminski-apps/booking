@@ -22,7 +22,10 @@ import type {
   PushPreferences,
   PushSubscriptionStatus,
 } from "@repo/contracts";
-import type { AuthenticatedUser } from "../../auth/auth.types";
+import type {
+  AuthenticatedSession,
+  AuthenticatedUser,
+} from "../../auth/auth.types";
 import { CurrentUser } from "../../auth/decorators/current-user.decorator";
 import { Public } from "../../auth/decorators/public.decorator";
 import { ApiErrorDto } from "../../common/dto/api-error.dto";
@@ -79,12 +82,14 @@ export class PushController {
     type: ApiErrorDto,
   })
   subscribe(
-    @CurrentUser() user: AuthenticatedUser,
+    @CurrentUser() user: AuthenticatedSession,
     @Query() query: PushAccountQueryDto,
     @Body() body: PushSubscriptionDto,
   ): Promise<void> {
     this.pushService.requireAccount(user.id, query.accountId);
-    return this.pushService.subscribe(user.id, body);
+    return this.pushService.subscribe(user.id, body, {
+      sessionVersion: user.sessionVersion,
+    });
   }
 
   @Post("subscriptions/status")

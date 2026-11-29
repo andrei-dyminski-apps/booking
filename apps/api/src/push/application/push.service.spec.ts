@@ -46,7 +46,7 @@ describe("PushService", () => {
     const service = await serviceWith(gateway);
 
     expect(service.config()).toEqual({ publicKey: gateway.publicKey });
-    await service.subscribe(ALICE, subscription);
+    await service.subscribe(ALICE, subscription, { sessionVersion: 0 });
     expect(pushRepository.subscriptions).toHaveLength(1);
   });
 
@@ -55,7 +55,7 @@ describe("PushService", () => {
 
     expect(service.config()).toEqual({ publicKey: null });
     await expect(
-      refusalOf(service.subscribe(ALICE, subscription)),
+      refusalOf(service.subscribe(ALICE, subscription, { sessionVersion: 0 })),
     ).resolves.toEqual({
       status: 503,
       code: "PUSH_NOT_CONFIGURED",

@@ -184,6 +184,35 @@ export const requestPasswordResetSchema = z.object({
     ),
   }),
 });
+export const passwordResetTokenSchema = z.object({ token: accountTokenSchema });
+export const passwordResetStatusSchema = z.object({ valid: z.boolean() });
+
+export const changePasswordSchema = z
+  .object({
+    userId: z.uuid(),
+    currentPassword: z
+      .string()
+      .min(1, { error: rule("PASSWORD_REQUIRED", "Password is required") })
+      .max(128, {
+        error: rule(
+          "PASSWORD_TOO_LONG",
+          "Password may not be longer than 128 characters",
+          { maximum: 128 },
+        ),
+      }),
+    password: passwordSchema,
+  })
+  .refine(({ currentPassword, password }) => currentPassword !== password, {
+    path: ["password"],
+    error: rule("PASSWORD_UNCHANGED", "Choose a different password"),
+  });
+export const changePasswordFormSchema = changePasswordSchema
+  .safeExtend({ confirmPassword: z.string() })
+  .refine(({ password, confirmPassword }) => password === confirmPassword, {
+    path: ["confirmPassword"],
+    error: rule("PASSWORDS_DO_NOT_MATCH", "Passwords do not match"),
+  });
+
 export const resetPasswordSchema = z.object({
   token: accountTokenSchema,
   password: passwordSchema,
@@ -213,6 +242,9 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export type CompleteRegistrationInput = z.infer<
   typeof completeRegistrationSchema
 >;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type ChangePasswordFormInput = z.infer<typeof changePasswordFormSchema>;
+export type PasswordResetStatus = z.infer<typeof passwordResetStatusSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type RequestEmailChangeInput = z.infer<typeof requestEmailChangeSchema>;
 export type RegisterFormInput = z.infer<typeof registerFormSchema>;
