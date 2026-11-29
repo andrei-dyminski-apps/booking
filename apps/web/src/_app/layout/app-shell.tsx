@@ -1,4 +1,6 @@
+import { cn } from "@repo/ui/lib/utils";
 import { currentUser } from "#shared/api";
+import { CONTENT_FRAME } from "./content-frame";
 import { Header } from "./header";
 import { Sidebar } from "./sidebar";
 import { SiteFooter } from "./site-footer";
@@ -30,7 +32,7 @@ export const AppShell = async ({ children }: { children: React.ReactNode }) => {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header user={user} />
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:py-10">
+        <main className={cn(CONTENT_FRAME, "flex-1 py-8 lg:py-10")}>
           {children}
         </main>
 
