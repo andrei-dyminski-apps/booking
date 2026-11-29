@@ -8,6 +8,7 @@ import {
   GaugeIcon,
   KeyRoundIcon,
   LayersIcon,
+  MailCheckIcon,
   RadioIcon,
   RocketIcon,
   SearchIcon,
@@ -182,6 +183,13 @@ const HIGHLIGHTS: {
       "Web Push written in the same transaction as the notice and relayed through an outbox with retries; the service worker shows the text only to the account it was sent to, and the site installs as a PWA with an offline page.",
     section: "push-notifications-and-the-installed-app",
     icon: BellRingIcon,
+  },
+  {
+    title: "Mail through an outbox",
+    description:
+      "Sign-up, reset and email-change links leave through an encrypted outbox to Resend, retried under one idempotency key, with signed delivery webhooks, suppressed addresses and replies by email.",
+    section: "transactional-email",
+    icon: MailCheckIcon,
   },
   {
     title: "Feature-sliced frontend",
