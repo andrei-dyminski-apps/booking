@@ -348,6 +348,35 @@ describe("AuthController (e2e)", () => {
     ).toBe(1);
   });
 
+  it("completes a reset and revokes old sessions when the password is reused", async () => {
+    const agent = request.agent(server);
+    await agent
+      .post("/auth/register/complete")
+      .send({ ...testCredentials, token: await registrationToken() })
+      .expect(201);
+    await agent.get("/auth/me").expect(200);
+    await agent.post("/auth/refresh").expect(200);
+
+    await request(server)
+      .post("/auth/password/reset/request")
+      .send({ email: testCredentials.email })
+      .expect(202);
+    const pending = await sentLink("reset", testCredentials.email);
+    const token = accountMailToken(pending.id);
+
+    await request(server)
+      .post("/auth/password/reset/complete")
+      .send({ token, password: testCredentials.password })
+      .expect(204);
+    await request(server)
+      .post("/auth/password/reset/status")
+      .send({ token })
+      .expect(200, { valid: false });
+    await agent.get("/auth/me").expect(401);
+    await agent.post("/auth/refresh").expect(401);
+    await request(server).post("/auth/login").send(testCredentials).expect(200);
+  });
+
   it("changes the password, replaces the caller's session and ends the others", async () => {
     const caller = request.agent(server);
     const registration = await caller
