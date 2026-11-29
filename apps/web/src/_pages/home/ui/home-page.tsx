@@ -8,11 +8,11 @@ import {
   GaugeIcon,
   KeyRoundIcon,
   LayersIcon,
-  MailCheckIcon,
   RadioIcon,
   RocketIcon,
   SearchIcon,
   ShieldCheckIcon,
+  TimerResetIcon,
   type LucideIcon,
 } from "lucide-react";
 import { ActorKind } from "@repo/contracts";
@@ -157,6 +157,13 @@ const HIGHLIGHTS: {
     icon: BanknoteIcon,
   },
   {
+    title: "Leases, not long transactions",
+    description:
+      "Work that calls Stripe holds a per-booking lease on the database clock, renewed every third of its term, so a slow provider never pins a pool connection and a crashed worker cannot hold a stay for good.",
+    section: "interesting-decisions",
+    icon: TimerResetIcon,
+  },
+  {
     title: "One contract, two sides",
     description:
       "Zod schemas validate requests in Nest, parse responses and forms in Next, hold the price and refund rules both sides compute with, and brand money as whole cents.",
@@ -178,18 +185,11 @@ const HIGHLIGHTS: {
     icon: RadioIcon,
   },
   {
-    title: "Push that reaches its owner",
+    title: "Push and mail through outboxes",
     description:
-      "Web Push written in the same transaction as the notice and relayed through an outbox with retries; the service worker shows the text only to the account it was sent to, and the site installs as a PWA with an offline page.",
+      "Push and email leave through Postgres outboxes with retries; a push shows its text only to the account it was sent to, mail keeps one idempotency key, waits out a Resend quota and takes replies by email, and the site installs as a PWA.",
     section: "push-notifications-and-the-installed-app",
     icon: BellRingIcon,
-  },
-  {
-    title: "Mail through an outbox",
-    description:
-      "Sign-up, reset and email-change links leave through an encrypted outbox to Resend, retried under one idempotency key, with signed delivery webhooks, suppressed addresses and replies by email.",
-    section: "transactional-email",
-    icon: MailCheckIcon,
   },
   {
     title: "Feature-sliced frontend",
