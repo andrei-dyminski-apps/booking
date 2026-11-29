@@ -209,21 +209,23 @@ The three catalogue routes are the first cached reads in the application: `GET /
 
 ### Performance
 
-The home page of the live demo scores 100 in all four Lighthouse categories — performance, accessibility, best practices and SEO — on both of PageSpeed Insights' profiles ([report](https://pagespeed.web.dev/analysis/https-staydesk-dev/kxtlf6wpn9abcayd03fvlf?form_factor=mobile), Lighthouse 13.6.0, 2026-11-28):
+The home page and the catalogue of the live demo score 100 in all four Lighthouse categories — performance, accessibility, best practices and SEO — on both of PageSpeed Insights' profiles (reports for [the home page](https://pagespeed.web.dev/analysis/https-staydesk-dev/2qxogk0drgktrn8kzi1lxr?form_factor=mobile) and [the catalogue](https://pagespeed.web.dev/analysis/https-staydesk-dev-listings/tburvpioyway7dax6fyrni?form_factor=mobile), Lighthouse 13.6.0, 2026-11-29):
 
-| Profile                        | FCP   | LCP   | TBT   | CLS | Speed Index |
-| ------------------------------ | ----- | ----- | ----- | --- | ----------- |
-| Mobile (Moto G Power, Slow 4G) | 0.8 s | 0.8 s | 10 ms | 0   | 0.8 s       |
-| Desktop                        | 0.2 s | 0.2 s | 20 ms | 0   | 0.5 s       |
+| Page        | Profile                        | FCP   | LCP   | TBT   | CLS | Speed Index |
+| ----------- | ------------------------------ | ----- | ----- | ----- | --- | ----------- |
+| `/`         | Mobile (Moto G Power, Slow 4G) | 0.8 s | 0.8 s | 10 ms | 0   | 0.8 s       |
+| `/`         | Desktop                        | 0.2 s | 0.2 s | 10 ms | 0   | 0.8 s       |
+| `/listings` | Mobile (Moto G Power, Slow 4G) | 0.8 s | 0.8 s | 40 ms | 0   | 1.0 s       |
+| `/listings` | Desktop                        | 0.2 s | 0.2 s | 0 ms  | 0   | 0.3 s       |
 
-Nothing on it was tuned for the score; it falls out of how the frontend is built:
+Nothing on either was tuned for the score; it falls out of how the frontend is built:
 
-- **The page is HTML from the server.** It is a Server Component, so the tiles arrive as markup and the client JavaScript a stranger loads is the shell's own (the theme switch, the menu, the session check), not the content — and no zod schema among it (see "The shell" in [apps/web/CLAUDE.md](apps/web/CLAUDE.md)).
-- **Nothing is waiting to load.** The faces are the system ones (`packages/ui/src/styles/globals.css`), so no font file holds the first paint, and the page has no images — the largest paint is the heading, drawn with the first byte of CSS.
+- **The pages are HTML from the server.** Server Components render the home tiles and listing cards as markup. Client JavaScript handles the shell's theme switch, menu and session check, plus the catalogue's filter dialog and sort control. The catalogue's browser bundle also includes Zod for parsing API errors. A fresh cache entry lets the frontend serve catalogue data without a new request to the catalogue API.
+- **Nothing is waiting to load.** The faces are the system ones (`packages/ui/src/styles/globals.css`), so no font file holds the first paint, and neither page has images — the largest paint is text, drawn with the first byte of CSS.
 - **Nothing moves.** The shell's size does not depend on the session, and whatever reads the API later has a skeleton of the same size, so the layout shift is 0.
 - **Accessibility and SEO are the same work as the rest.** Labelled landmarks and sections, icons hidden from assistive technology, touch targets padded to size, metadata and JSON-LD on every public page, a sitemap.
 
-These are lab numbers for one page, from a single run: PageSpeed has no field data for the site yet, and the signed-in screens score in the 90s (`docs/lighthouse-2026-11-17.md`, measured on the earlier domain).
+These are lab numbers for two pages, from a single run each: PageSpeed has no field data for the site yet, and the signed-in screens score in the 90s (`docs/lighthouse-2026-11-17.md`, measured on the earlier domain).
 
 ## Endpoints
 
