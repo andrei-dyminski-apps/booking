@@ -125,10 +125,10 @@ test(
         .fill(DEMO_PASSWORD);
       await passwordDialog
         .getByLabel("New password", { exact: true })
-        .fill("a-different-password");
+        .fill("Different-password1!");
       await passwordDialog
         .getByLabel("Confirm new password", { exact: true })
-        .fill("a-different-password");
+        .fill("Different-password1!");
       pages.expectResponse({ path: "/api/auth/password/change", status: 403 });
       await passwordDialog
         .getByRole("button", { name: "Save password" })

@@ -11,9 +11,9 @@ test("a member changes their password and email, then resets the password throug
   const name = "Robin Ashdown";
   const email = `account-${stamp}@e2e.example.net`;
   const newEmail = `New-${stamp}@e2e.example.net`;
-  const initialPassword = "a-new-password";
-  const password = "a-changed-password";
-  const newPassword = "a-replacement-password";
+  const initialPassword = "New-password1!";
+  const password = "Changed-password1!";
+  const newPassword = "Replacement-password1!";
 
   await page.goto("/register");
   await pages.check();

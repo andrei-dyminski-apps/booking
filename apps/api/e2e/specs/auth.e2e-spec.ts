@@ -32,7 +32,11 @@ import { MailOutboxRelay } from "../../src/mail/infrastructure/mail-outbox.relay
 import { EventStream } from "../support/event-stream";
 import { waitUntil } from "../support/wait-until";
 
-const testCredentials = { ...fixtureCredentials, email: "e2e@mail.test" };
+const testCredentials = {
+  ...fixtureCredentials,
+  email: "e2e@mail.test",
+  password: "Registration1!",
+};
 
 describe("AuthController (e2e)", () => {
   let app: INestApplication<App>;
@@ -160,7 +164,7 @@ describe("AuthController (e2e)", () => {
       .send({
         ...testCredentials,
         token: await registrationToken(),
-        password: "short",
+        password: "Short1!",
       })
       .expect(400);
 
@@ -171,7 +175,7 @@ describe("AuthController (e2e)", () => {
       expect.objectContaining({
         path: ["password"],
         code: "PASSWORD_TOO_SHORT",
-        params: { minimum: 8 },
+        params: { minimum: 12 },
       }),
     ]);
   });
@@ -313,7 +317,7 @@ describe("AuthController (e2e)", () => {
       where: { id: pending.id },
       data: { expiresAt: pending.expiresAt },
     });
-    const password = "a-different-password";
+    const password = "Different-password1!";
     const other = await signIn(app, fixtureCredentials);
     await endsEventStream(async () => {
       const response = await other
@@ -354,7 +358,7 @@ describe("AuthController (e2e)", () => {
 
     const other = request.agent(server);
     await other.post("/auth/login").send(testCredentials).expect(200);
-    const password = "a-replacement-password";
+    const password = "Replacement-password1!";
     const input = {
       userId,
       currentPassword: testCredentials.password,
@@ -430,7 +434,7 @@ describe("AuthController (e2e)", () => {
       .send({
         userId,
         currentPassword: testCredentials.password,
-        password: "a-replacement-password",
+        password: "Replacement-password1!",
       })
       .expect(401)
       .expect(hasCode("REFRESH_TOKEN_REUSED"));
@@ -518,7 +522,7 @@ describe("AuthController (e2e)", () => {
       .send({
         userId: demo.id,
         currentPassword: credentials.password,
-        password: "a-new-password",
+        password: "New-password1!",
       })
       .expect(403)
       .expect(hasCode("DEMO_PASSWORD_CHANGE_FORBIDDEN"));

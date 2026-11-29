@@ -32,7 +32,7 @@ export class CompleteRegistrationDto extends createZodDto(
   withExample(completeRegistrationSchema, {
     token: exampleToken,
     name: "Ada Lovelace",
-    password: "correct-horse-battery",
+    password: "Correct-horse-battery1!",
   }),
 ) {}
 export class RequestPasswordResetDto extends createZodDto(
@@ -41,8 +41,8 @@ export class RequestPasswordResetDto extends createZodDto(
 export class ChangePasswordDto extends createZodDto(
   withExample(changePasswordSchema, {
     userId: "6d0f2c1e-1a2b-4c3d-8e5f-9a0b1c2d3e4f",
-    currentPassword: "correct-horse-battery",
-    password: "a-different-password",
+    currentPassword: "Correct-horse-battery1!",
+    password: "Different-password1!",
   }),
 ) {}
 export class PasswordResetTokenDto extends createZodDto(
@@ -55,7 +55,7 @@ export class PasswordResetStatusDto extends createZodDto(
 export class ResetPasswordDto extends createZodDto(
   withExample(resetPasswordSchema, {
     token: exampleToken,
-    password: "correct-horse-battery",
+    password: "Correct-horse-battery1!",
   }),
 ) {}
 export class RequestEmailChangeDto extends createZodDto(

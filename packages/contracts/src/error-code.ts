@@ -85,6 +85,7 @@ export const ERROR_CODES = [
   "EMAIL_RECEIVES_NO_MAIL",
   "PASSWORD_TOO_SHORT",
   "PASSWORD_TOO_LONG",
+  "PASSWORD_MISSING_CHARACTER_TYPES",
   "PASSWORD_REQUIRED",
   "PASSWORDS_DO_NOT_MATCH",
   "NAME_REQUIRED",
@@ -312,7 +313,7 @@ const ruleStampSchema = z.object({
  * The `error` of a zod rule that names its code:
  *
  * ```ts
- * z.string().min(8, { error: rule("PASSWORD_TOO_SHORT", "Password must be at least 8 characters long") })
+ * z.string().min(12, { error: rule("PASSWORD_TOO_SHORT", "Password must be at least 12 characters long") })
  * ```
  *
  * It answers with the sentence, as a plain string `error` would, and stamps the code and

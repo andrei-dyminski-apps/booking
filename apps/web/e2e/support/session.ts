@@ -66,7 +66,7 @@ export async function registerThroughForm(
   pages: Pages,
   name: string,
 ): Promise<Account> {
-  const password = "a-new-password";
+  const password = "New-password1!";
   const account: Account = {
     name,
     email: `${name.toLowerCase().replaceAll(/\W+/g, "-")}-${String(Date.now())}@e2e.example.net`,

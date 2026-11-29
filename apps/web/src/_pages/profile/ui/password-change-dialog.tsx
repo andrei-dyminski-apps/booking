@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   changePasswordFormSchema,
+  passwordRequirements,
   type ChangePasswordFormInput,
 } from "@repo/contracts";
 import { Button } from "@repo/ui/components/button";
@@ -152,7 +153,7 @@ const PasswordChangeForm = ({
             form={form}
             name="password"
             label="New password"
-            description="At least 8 characters."
+            description={passwordRequirements}
           >
             {(control) => (
               <PasswordInput

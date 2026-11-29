@@ -159,7 +159,7 @@ describe("Push (e2e)", () => {
       .send({
         userId: id,
         currentPassword: testCredentials.password,
-        password: "a-replacement-password",
+        password: "Replacement-password1!",
       })
       .expect(204);
 

@@ -55,7 +55,7 @@ describe("toApiError", () => {
     const result = completeRegistrationSchema.safeParse({
       name: "Ann",
       token: "a".repeat(64),
-      password: "short",
+      password: "Short1!",
     });
 
     if (result.success) throw new Error("The body was expected to be refused");
@@ -68,9 +68,9 @@ describe("toApiError", () => {
       errors: [
         {
           path: ["password"],
-          message: "Password must be at least 8 characters long",
+          message: "Password must be at least 12 characters long",
           code: "PASSWORD_TOO_SHORT",
-          params: { minimum: 8 },
+          params: { minimum: 12 },
         },
       ],
     });

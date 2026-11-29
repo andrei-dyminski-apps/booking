@@ -1,6 +1,10 @@
 "use client";
 
-import { resetPasswordSchema, type ResetPasswordInput } from "@repo/contracts";
+import {
+  passwordRequirements,
+  resetPasswordSchema,
+  type ResetPasswordInput,
+} from "@repo/contracts";
 import { Button } from "@repo/ui/components/button";
 import { FieldError, FieldGroup } from "@repo/ui/components/field";
 import { PasswordInput } from "@repo/ui/components/password-input";
@@ -23,7 +27,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           form={form}
           name="password"
           label="New password"
-          description="At least 8 characters."
+          description={passwordRequirements}
         >
           {(control) => (
             <PasswordInput

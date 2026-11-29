@@ -226,6 +226,7 @@ export {
   userSchema,
   emailSchema,
   authRequestAcceptedSchema,
+  passwordRequirements,
   registerSchema,
   completeRegistrationSchema,
   requestPasswordResetSchema,
