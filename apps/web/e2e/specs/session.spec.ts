@@ -112,8 +112,7 @@ test(
     ).toBeVisible();
     await pages.check();
 
-    // A demo address never receives mail: the contract refuses the link, and the dialog says why.
-    // On the deployment the guest is the suite's own, whose address does get a link.
+    // The live target signs in with a test-owned account instead of the seeded demo guest.
     if (TARGET !== "live") {
       await details.getByRole("button", { name: "Change password" }).click();
 
@@ -122,7 +121,17 @@ test(
       });
 
       await passwordDialog
-        .getByRole("button", { name: "Send reset link" })
+        .getByLabel("Current password", { exact: true })
+        .fill(DEMO_PASSWORD);
+      await passwordDialog
+        .getByLabel("New password", { exact: true })
+        .fill("Different-password1!");
+      await passwordDialog
+        .getByLabel("Confirm new password", { exact: true })
+        .fill("Different-password1!");
+      pages.expectResponse({ path: "/api/auth/password/change", status: 403 });
+      await passwordDialog
+        .getByRole("button", { name: "Save password" })
         .click();
       await expect(passwordDialog.getByRole("alert")).toContainText(
         "Demo accounts cannot change password",

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Inject,
@@ -14,19 +15,21 @@ import {
   ApiAcceptedResponse,
   ApiCookieAuth,
   ApiCreatedResponse,
+  ApiConflictResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiSecurity,
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import type { Request, Response } from "express";
-import type { User } from "@repo/contracts";
+import type { PasswordResetStatus, User } from "@repo/contracts";
 import { ApiErrorDto } from "../common/dto/api-error.dto";
 import { AUTH_CONFIG, type AuthConfig } from "./auth.config";
 import { AuthService, type AuthResult } from "./auth.service";
-import type { AuthenticatedUser } from "./auth.types";
+import type { AuthenticatedSession, AuthenticatedUser } from "./auth.types";
 import {
   ACCESS_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE,
@@ -40,12 +43,15 @@ import { Public } from "./decorators/public.decorator";
 import { RefreshToken } from "./decorators/refresh-token.decorator";
 import {
   AuthRequestAcceptedDto,
+  ChangePasswordDto,
   CompleteRegistrationDto,
   ConfirmEmailChangeDto,
   LoginDto,
   RegisterDto,
   RequestEmailChangeDto,
   RequestPasswordResetDto,
+  PasswordResetStatusDto,
+  PasswordResetTokenDto,
   ResetPasswordDto,
   UserDto,
 } from "./dto/auth.dto";
@@ -108,6 +114,50 @@ export class AuthController {
   ): Promise<AuthRequestAcceptedDto> {
     await this.authService.requestPasswordReset(dto.email);
     return { accepted: true };
+  }
+
+  @Public()
+  @Throttle({ default: { ttl: minutes(1), limit: 10 } })
+  @Post("password/reset/status")
+  @HttpCode(HttpStatus.OK)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary: "Check whether a password reset link is still usable",
+  })
+  @ApiOkResponse({ type: PasswordResetStatusDto })
+  async passwordResetStatus(
+    @Body() dto: PasswordResetTokenDto,
+  ): Promise<PasswordResetStatus> {
+    return { valid: await this.authService.passwordResetStatus(dto.token) };
+  }
+
+  @Throttle({ default: { ttl: minutes(1), limit: 10 } })
+  @Post("password/change")
+  @ApiSecurity({ [ACCESS_TOKEN_COOKIE]: [], [REFRESH_TOKEN_COOKIE]: [] })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: "Change the password and replace the caller's session",
+  })
+  @ApiNoContentResponse()
+  @ApiForbiddenResponse({
+    description: "Wrong current password or a demo account",
+    type: ApiErrorDto,
+  })
+  @ApiConflictResponse({
+    description: "The request names another account than the session's",
+    type: ApiErrorDto,
+  })
+  async changePassword(
+    @CurrentUser() user: AuthenticatedSession,
+    @RefreshToken() refreshToken: string | null,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    setAuthCookies(
+      res,
+      this.authConfig,
+      await this.authService.changePassword(user, refreshToken, dto),
+    );
   }
 
   @Public()

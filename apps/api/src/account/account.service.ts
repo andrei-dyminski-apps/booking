@@ -14,6 +14,7 @@ import { UserRepository } from "../user/user.repository";
 import {
   AccountGoneError,
   AccountRepository,
+  DemoAccountDeletionError,
   LastAdminError,
   OpenMattersError,
 } from "./account.repository";
@@ -40,7 +41,10 @@ export class AccountService {
    * and sign the person out for a typo.
    *
    * An account with no session left to act for it — gone, blocked, erased already — is the
-   * `401` of `/auth/me`, before the password and after it alike.
+   * `401` of `/auth/me`, before the password and after it alike. So is a password changed
+   * between the check and the erasure: the repository erases only while the row still holds
+   * the hash the password was verified against, and the change ended this session anyway.
+   * A demo account is a `403` of its own — every visitor shares it.
    *
    * The hash the password becomes is argon2's own over random bytes, made before the
    * transaction: nothing can match it, and a login that somehow reached the row would verify
@@ -69,7 +73,11 @@ export class AccountService {
     });
 
     try {
-      await this.accountRepository.erase(user.id, placeholderHash);
+      await this.accountRepository.erase(
+        user.id,
+        placeholderHash,
+        passwordHash,
+      );
     } catch (error) {
       if (error instanceof OpenMattersError) {
         const { open, asGuest, asHost } = error.matters;
@@ -83,6 +91,14 @@ export class AccountService {
           first,
           OPEN_MATTER_MESSAGES[first],
           { open: [...open], asGuest: [...asGuest], asHost: [...asHost] },
+        );
+      }
+
+      if (error instanceof DemoAccountDeletionError) {
+        throw apiException(
+          ForbiddenException,
+          "DEMO_ACCOUNT_DELETE_FORBIDDEN",
+          "Demo accounts cannot be deleted",
         );
       }
 

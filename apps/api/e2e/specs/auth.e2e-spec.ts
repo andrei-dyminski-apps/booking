@@ -8,14 +8,14 @@ import {
   DEMO_ACCOUNT_EMAILS,
   userSchema,
 } from "@repo/contracts";
-import { addHours } from "date-fns";
+import { addHours, subMinutes } from "date-fns";
 import { AppModule } from "../../src/app.module";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import {
   ACCESS_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE,
 } from "../../src/auth/cookies";
-import { issueCodesOf } from "../support/api-error";
+import { hasCode, issueCodesOf } from "../support/api-error";
 import { resetDatabase } from "../support/database";
 import {
   hostCredentials,
@@ -32,7 +32,11 @@ import { MailOutboxRelay } from "../../src/mail/infrastructure/mail-outbox.relay
 import { EventStream } from "../support/event-stream";
 import { waitUntil } from "../support/wait-until";
 
-const testCredentials = { ...fixtureCredentials, email: "e2e@mail.test" };
+const testCredentials = {
+  ...fixtureCredentials,
+  email: "e2e@mail.test",
+  password: "Registration1!",
+};
 
 describe("AuthController (e2e)", () => {
   let app: INestApplication<App>;
@@ -108,7 +112,7 @@ describe("AuthController (e2e)", () => {
       expect.stringContaining(`${REFRESH_TOKEN_COOKIE}=`),
     ]);
     expect(String(cookies)).toContain("HttpOnly");
-    // The refresh token is scoped to the two routes that consume it.
+    // The refresh token is scoped to auth routes.
     expect(readSetCookie(response, REFRESH_TOKEN_COOKIE)).not.toBeNull();
     expect(String(cookies)).toContain("Path=/auth");
   });
@@ -160,7 +164,7 @@ describe("AuthController (e2e)", () => {
       .send({
         ...testCredentials,
         token: await registrationToken(),
-        password: "short",
+        password: "Short1!",
       })
       .expect(400);
 
@@ -171,7 +175,7 @@ describe("AuthController (e2e)", () => {
       expect.objectContaining({
         path: ["password"],
         code: "PASSWORD_TOO_SHORT",
-        params: { minimum: 8 },
+        params: { minimum: 12 },
       }),
     ]);
   });
@@ -299,7 +303,21 @@ describe("AuthController (e2e)", () => {
     const pending = await sentLink("reset", testCredentials.email);
     expect(pending.email).toBe(testCredentials.email);
     const token = accountMailToken(pending.id);
-    const password = "a-different-password";
+
+    const status = () =>
+      request(server).post("/auth/password/reset/status").send({ token });
+
+    await status().expect(200, { valid: true });
+    await db.accountMail.update({
+      where: { id: pending.id },
+      data: { expiresAt: subMinutes(new Date(), 1) },
+    });
+    await status().expect(200, { valid: false });
+    await db.accountMail.update({
+      where: { id: pending.id },
+      data: { expiresAt: pending.expiresAt },
+    });
+    const password = "Different-password1!";
     const other = await signIn(app, fixtureCredentials);
     await endsEventStream(async () => {
       const response = await other
@@ -315,6 +333,7 @@ describe("AuthController (e2e)", () => {
       .post("/auth/password/reset/complete")
       .send({ token, password })
       .expect(400);
+    await status().expect(200, { valid: false });
     await agent.get("/auth/me").expect(401);
     await agent.post("/auth/refresh").expect(401);
     await request(server).post("/auth/login").send(testCredentials).expect(401);
@@ -327,6 +346,102 @@ describe("AuthController (e2e)", () => {
         where: { kind: "passwordChanged", email: testCredentials.email },
       }),
     ).toBe(1);
+  });
+
+  it("changes the password, replaces the caller's session and ends the others", async () => {
+    const caller = request.agent(server);
+    const registration = await caller
+      .post("/auth/register/complete")
+      .send({ ...testCredentials, token: await registrationToken() })
+      .expect(201);
+    const { id: userId } = userSchema.parse(registration.body);
+
+    const other = request.agent(server);
+    await other.post("/auth/login").send(testCredentials).expect(200);
+    const password = "Replacement-password1!";
+    const input = {
+      userId,
+      currentPassword: testCredentials.password,
+      password,
+    };
+
+    const change = (values: typeof input) =>
+      caller.post("/auth/password/change").send(values);
+
+    await change({ ...input, currentPassword: "incorrect" })
+      .expect(403)
+      .expect(hasCode("PASSWORD_INCORRECT"));
+    const same = await change({
+      ...input,
+      password: input.currentPassword,
+    }).expect(400);
+    expect(issueCodesOf(same)).toContain("PASSWORD_UNCHANGED");
+    await change({ ...input, userId: randomUUID() })
+      .expect(409)
+      .expect(hasCode("SESSION_ACCOUNT_CHANGED"));
+
+    await caller
+      .post("/auth/password/reset/request")
+      .send({ email: testCredentials.email })
+      .expect(202);
+    const resetToken = accountMailToken(
+      (await sentLink("reset", testCredentials.email)).id,
+    );
+
+    await endsEventStream(async () => {
+      const changed = await change(input).expect(204);
+      expect(readSetCookie(changed, ACCESS_TOKEN_COOKIE)).not.toBeNull();
+      expect(readSetCookie(changed, REFRESH_TOKEN_COOKIE)).not.toBeNull();
+    });
+    await caller.get("/auth/me").expect(200);
+    await caller.post("/auth/refresh").expect(200);
+    await other.get("/auth/me").expect(401);
+    await other.post("/auth/refresh").expect(401);
+    await request(server)
+      .post("/auth/password/reset/status")
+      .send({ token: resetToken })
+      .expect(200, { valid: false });
+    await request(server).post("/auth/login").send(testCredentials).expect(401);
+    await request(server)
+      .post("/auth/login")
+      .send({ ...testCredentials, password })
+      .expect(200);
+    expect(
+      await app.get(PrismaService).accountMail.count({
+        where: { userId, kind: "passwordChanged" },
+      }),
+    ).toBe(1);
+  });
+
+  it("refuses a password change with a spent refresh token and ends its family", async () => {
+    const caller = request.agent(server);
+    const registration = await caller
+      .post("/auth/register/complete")
+      .send({ ...testCredentials, token: await registrationToken() })
+      .expect(201);
+    const { id: userId } = userSchema.parse(registration.body);
+    const spent = readSetCookie(registration, REFRESH_TOKEN_COOKIE);
+    const access = readSetCookie(registration, ACCESS_TOKEN_COOKIE);
+
+    await caller.post("/auth/refresh").expect(200);
+
+    await request(server)
+      .post("/auth/password/change")
+      .set("Cookie", [
+        `${ACCESS_TOKEN_COOKIE}=${access ?? ""}`,
+        `${REFRESH_TOKEN_COOKIE}=${spent ?? ""}`,
+      ])
+      .send({
+        userId,
+        currentPassword: testCredentials.password,
+        password: "Replacement-password1!",
+      })
+      .expect(401)
+      .expect(hasCode("REFRESH_TOKEN_REUSED"));
+
+    // The current token of the family is dead too, and the password is unchanged.
+    await caller.post("/auth/refresh").expect(401);
+    await request(server).post("/auth/login").send(testCredentials).expect(200);
   });
 
   it("requires the current password and confirmation before replacing the email address", async () => {
@@ -397,12 +512,32 @@ describe("AuthController (e2e)", () => {
       email: DEMO_ACCOUNT_EMAILS.admin,
     };
     const agent = await signInAs(app, "ADMIN", credentials);
+    const db = app.get(PrismaService);
+    const demo = await db.user.update({
+      where: { email: credentials.email },
+      data: { isDemo: true },
+    });
+    await agent
+      .post("/auth/password/change")
+      .send({
+        userId: demo.id,
+        currentPassword: credentials.password,
+        password: "New-password1!",
+      })
+      .expect(403)
+      .expect(hasCode("DEMO_PASSWORD_CHANGE_FORBIDDEN"));
+    await agent
+      .delete("/users/me")
+      .send({ password: credentials.password })
+      .expect(403)
+      .expect(hasCode("DEMO_ACCOUNT_DELETE_FORBIDDEN"));
+    await agent.get("/auth/me").expect(200);
     const email = "another-address@mail.test";
     await agent
       .post("/auth/email/change/request")
       .send({ email, password: credentials.password })
-      .expect(403);
-    const db = app.get(PrismaService);
+      .expect(403)
+      .expect(hasCode("DEMO_EMAIL_CHANGE_FORBIDDEN"));
     expect(await db.accountMail.count({ where: { kind: "change" } })).toBe(0);
 
     const { id: userId, sessionVersion } = await db.user.findUniqueOrThrow({

@@ -221,6 +221,7 @@ describe("OpenAPI document (e2e)", () => {
       ["/auth/register", "post"],
       ["/auth/register/complete", "post"],
       ["/auth/password/reset/request", "post"],
+      ["/auth/password/reset/status", "post"],
       ["/auth/password/reset/complete", "post"],
       ["/auth/email/change/complete", "post"],
       ["/auth/login", "post"],

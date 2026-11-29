@@ -5,7 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@repo/ui/components/card";
-import { ResetPasswordForm } from "./reset-password-form";
+import { ResetPasswordLink } from "./reset-password-link";
 
 export const metadata: Metadata = {
   title: "Reset password",
@@ -19,7 +19,7 @@ export function ResetPasswordPage() {
         <CardTitle>Reset password</CardTitle>
       </CardHeader>
       <CardContent>
-        <ResetPasswordForm />
+        <ResetPasswordLink />
       </CardContent>
     </Card>
   );

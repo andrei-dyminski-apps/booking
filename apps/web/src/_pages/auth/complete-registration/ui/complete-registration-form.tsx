@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { registerFormSchema, type RegisterFormInput } from "@repo/contracts";
+import {
+  passwordRequirements,
+  registerFormSchema,
+  type RegisterFormInput,
+} from "@repo/contracts";
 import { Button } from "@repo/ui/components/button";
 import { FieldError, FieldGroup } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
@@ -60,7 +64,7 @@ export function CompleteRegistrationForm({ next }: { next: string }) {
           form={form}
           name="password"
           label="Password"
-          description="At least 8 characters."
+          description={passwordRequirements}
         >
           {(control) => (
             <PasswordInput

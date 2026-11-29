@@ -38,6 +38,9 @@ export const MAX_PUSH_SUBSCRIPTIONS = 10;
 export class InactivePushAccountError extends Error {}
 export class PushSubscriptionReuseError extends Error {}
 
+export type PushSubscriptionAuthorization =
+  { sessionVersion: number } | { previousAuth: string };
+
 export const pushEndpointHash = (endpoint: string): string =>
   createHash("sha256").update(endpoint).digest("hex");
 
@@ -61,16 +64,26 @@ export class PushRepository {
   async save(
     userId: string,
     { endpoint, keys, previousEndpoint }: PushRegistration,
-    previousAuth?: string,
+    authorization: PushSubscriptionAuthorization,
   ): Promise<void> {
+    const previousAuth =
+      "previousAuth" in authorization ? authorization.previousAuth : undefined;
     await this.prismaService.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`push-endpoint:${endpoint}`}, 0))`;
-      const owners = await tx.$queryRaw<{ id: string; active: boolean }[]>`
-        SELECT id, blocked_at IS NULL AND deleted_at IS NULL AS active FROM users
+      const [owner] = await tx.$queryRaw<
+        { active: boolean; sessionVersion: number }[]
+      >`
+        SELECT blocked_at IS NULL AND deleted_at IS NULL AS active,
+          session_version AS "sessionVersion" FROM users
         WHERE id = ${userId}::uuid
         FOR NO KEY UPDATE
       `;
-      if (!owners.some((owner) => owner.id === userId && owner.active)) {
+      // Credential changes hold the user row while revoking subscriptions.
+      if (
+        !owner?.active ||
+        ("sessionVersion" in authorization &&
+          owner.sessionVersion !== authorization.sessionVersion)
+      ) {
         if (previousAuth !== undefined) throw new PushSubscriptionReuseError();
         throw new InactivePushAccountError();
       }

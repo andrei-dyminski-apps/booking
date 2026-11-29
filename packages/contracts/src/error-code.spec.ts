@@ -77,7 +77,7 @@ describe("rule", () => {
       issuesOf(registerFormSchema, {
         name: "Ann",
         token: "a".repeat(64),
-        password: "long enough",
+        password: "Long-enough1",
         confirmPassword: "different",
       }),
     ).toEqual([
@@ -106,15 +106,15 @@ describe("toApiIssue", () => {
       issuesOf(completeRegistrationSchema, {
         token: "a".repeat(64),
         name: "",
-        password: "short",
+        password: "Short1!",
       }),
     ).toEqual([
       { path: ["name"], message: "Enter your name", code: "NAME_REQUIRED" },
       {
         path: ["password"],
-        message: "Password must be at least 8 characters long",
+        message: "Password must be at least 12 characters long",
         code: "PASSWORD_TOO_SHORT",
-        params: { minimum: 8 },
+        params: { minimum: 12 },
       },
     ]);
 
@@ -192,6 +192,43 @@ describe("the reset request rule", () => {
   });
 });
 
+describe("new password rules", () => {
+  const registration = { token: "a".repeat(64), name: "Ann" };
+
+  it.each(["abcdefghij1!", "абвгдежзий1!", "abcdefghij1😀"])(
+    "accepts %s at the minimum length",
+    (password) => {
+      expect(
+        completeRegistrationSchema.safeParse({ ...registration, password })
+          .success,
+      ).toBe(true);
+    },
+  );
+
+  it.each(["12345678901!", "abcdefghijk!", "abcdefghij1 "])(
+    "requires all three character types for %s",
+    (password) => {
+      expect(
+        issuesOf(completeRegistrationSchema, { ...registration, password }),
+      ).toEqual([
+        expect.objectContaining({
+          path: ["password"],
+          code: "PASSWORD_MISSING_CHARACTER_TYPES",
+        }),
+      ]);
+    },
+  );
+
+  it("counts a supplementary character once", () => {
+    expect(
+      issuesOf(completeRegistrationSchema, {
+        ...registration,
+        password: "abcdefghi1😀",
+      }),
+    ).toEqual([expect.objectContaining({ code: "PASSWORD_TOO_SHORT" })]);
+  });
+});
+
 describe("toErrorCode", () => {
   it("passes a code the list holds", () => {
     expect(toErrorCode("PASSWORD_TOO_SHORT")).toBe("PASSWORD_TOO_SHORT");
@@ -222,7 +259,7 @@ describe("the listing rules", () => {
       issuesOf(createListingSchema, {
         ...listing,
         title: "ab",
-        description: "short",
+        description: "Short1!",
         capacity: 51,
         pricePerNightCents: 0,
         nonRefundableDiscountBps: 5_001,

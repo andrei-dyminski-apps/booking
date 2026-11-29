@@ -17,6 +17,7 @@ import { cents } from "../../src/payment/domain/money";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { PushGateway } from "../../src/push/application/ports/push-gateway";
 import { PushDispatcher } from "../../src/push/application/push-dispatcher";
+import { PushService } from "../../src/push/application/push.service";
 import { pushExpiresAt } from "../../src/push/domain/push-policy";
 import { PushOutboxRepository } from "../../src/push/infrastructure/push-outbox.repository";
 import { PushProcessor } from "../../src/push/infrastructure/push.processor";
@@ -33,6 +34,7 @@ import {
   hostCredentials,
   signIn,
   signInAs,
+  testCredentials,
   type Agent,
 } from "../support/session";
 import { waitUntil } from "../support/wait-until";
@@ -142,6 +144,34 @@ describe("Push (e2e)", () => {
       .send(browser("x"))
       .expect(401)
       .expect(hasCode("UNAUTHORIZED"));
+  });
+
+  it("refuses to save a subscription authorized before the password changed", async () => {
+    const db = app.get(PrismaService);
+    const { id, sessionVersion } = await db.user.findUniqueOrThrow({
+      where: { email: testCredentials.email },
+      select: { id: true, sessionVersion: true },
+    });
+    const subscription = browser("stale-session");
+    await guest.post("/push/subscriptions").send(subscription).expect(204);
+    await guest
+      .post("/auth/password/change")
+      .send({
+        userId: id,
+        currentPassword: testCredentials.password,
+        password: "Replacement-password1!",
+      })
+      .expect(204);
+
+    // Use the session version a request had already taken from the guard.
+    const push = app.get(PushService);
+    await expect(
+      push.subscribe(id, subscription, { sessionVersion }),
+    ).rejects.toMatchObject({ status: 401 });
+    await expect(
+      push.subscriptionStatus(id, subscription.endpoint),
+    ).resolves.toEqual({ registered: false });
+    await guest.post("/push/subscriptions").send(subscription).expect(204);
   });
 
   it("pushes a host's notice to the host's browser, worded as the bell words it", async () => {

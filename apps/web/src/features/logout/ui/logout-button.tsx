@@ -15,8 +15,7 @@ import { clearDevicePush, toFormErrors, withDevicePushLock } from "#shared/lib";
  * sidebar of a signed-in visitor ends in it, and having to walk to `/profile` to close a
  * session was the one thing the navigation could not do.
  *
- * The one mutation of the session that cannot be a Server Action, and the cookie scopes
- * are the reason. Ending a session means revoking the refresh family, and the API can only
+ * Ending a session means revoking the refresh family, and the API can only
  * be handed the refresh token by the side that holds it: it is scoped to the `/auth` path
  * of the proxy, so a Server Action — which posts to the URL of the page it sits on — never
  * receives it. The API would then clear the cookies of a family it did not revoke, and a

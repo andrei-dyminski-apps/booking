@@ -536,13 +536,11 @@ their refresh token, and only the browser can turn an expired session into a liv
   schema refuses an obvious mistake before a request is spent. Whether the submit survives
   a page with no JavaScript is what tells the two apart — see "Forms" below. A login is the
   one form on a site that has to, and it is the one that keeps the plain `action={...}`.
-- **Closing one is the exception, and the cookie scope is why**
-  (`features/logout/ui/logout-button.tsx`).
-  Revoking a refresh family means handing the API the refresh token, and only the browser
-  is ever given one: it is scoped to `/api/auth`, so a Server Action — which posts to the
-  URL of the page it sits on — never receives it. An action would clear the cookies of a
-  family nobody revoked, and a stolen token would outlive the "Sign out" by a week. So the
-  logout is a browser call through the BFF, followed by `router.refresh()`.
+- **Logout and signed-in password change go through the BFF in the browser.** Both
+  identify the current refresh family from the cookie scoped to `/api/auth`. A Server
+  Action posts to the URL of the page it sits on and receives only the access cookie.
+  Password change uses the transport's session refresh lock so concurrent refreshes in
+  the browser wait for the replacement cookies. Both flows refresh the rendered shell.
 - **Deleting the account ends the session from a Server Action**
   (`_pages/profile/api/delete-account-action.ts`), unlike a logout: the API needs only the
   access token, which a page's action carries, and deletes every refresh token itself, so
@@ -1275,7 +1273,7 @@ and the "This device" section of `/profile`.
   push off for good on a device whose owner simply signs in again. So the subscription
   stays, renewals go on with its secret, the pushes arrive generic until the same account
   is back, and another account signing in retires it then. What has to stop on a revoked
-  session the API stops itself — a password reset or an email change deletes the account's
+  session the API stops itself — changing the password or email and resetting the password delete the account's
   subscriptions, a blocked account is pushed nothing, an erasure deletes them. An older message of a thread keeps the newer
   notification in its slot without a second alert, and a click opens the same-origin
   destination in a new window rather than taking an existing tab away from its work.

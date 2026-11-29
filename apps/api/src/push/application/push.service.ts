@@ -20,6 +20,7 @@ import {
   InactivePushAccountError,
   PushSubscriptionReuseError,
   PushRepository,
+  type PushSubscriptionAuthorization,
 } from "../infrastructure/push.repository";
 import { PushGateway } from "./ports/push-gateway";
 
@@ -58,7 +59,7 @@ export class PushService {
   async subscribe(
     userId: string,
     input: PushRegistration,
-    previousAuth?: string,
+    authorization: PushSubscriptionAuthorization,
   ): Promise<void> {
     if (this.pushGateway.publicKey === null) {
       throw apiException(
@@ -78,7 +79,7 @@ export class PushService {
 
     try {
       await writeForActiveAccount(
-        this.pushRepository.save(userId, input, previousAuth),
+        this.pushRepository.save(userId, input, authorization),
       );
     } catch (error) {
       if (error instanceof PushSubscriptionReuseError) {
@@ -110,7 +111,7 @@ export class PushService {
     await this.subscribe(
       accountId,
       { ...replacement, previousEndpoint: endpoint },
-      auth,
+      { previousAuth: auth },
     );
   }
 

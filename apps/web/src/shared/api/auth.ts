@@ -3,6 +3,8 @@ import { z } from "zod";
 import { notFound, redirect } from "next/navigation";
 import {
   authRequestAcceptedSchema,
+  passwordResetStatusSchema,
+  type ChangePasswordInput,
   userSchema,
   type DeleteAccountInput,
   type LoginInput,
@@ -34,6 +36,8 @@ import { mirrorSessionCookies } from "./session-cookies";
  *   of the page it sits on — is never given it, and the API would have nothing to revoke.
  *   It is called from the browser and reaches the API through the BFF, which mirrors the
  *   cleared cookies the same way it mirrors the issued ones.
+ * - `changePassword` also needs the refresh cookie. The browser calls it through the BFF
+ *   and serializes cookie replacement with refreshes.
  * - `refresh` is the same case and is not here at all: the transport has to spend it in
  *   the middle of somebody else's request (`refreshSession` in `session-refresh.ts`).
  * - `me` needs only the access cookie, which both sides have.
@@ -69,6 +73,26 @@ export const authApi = {
       schema: authRequestAcceptedSchema,
       body: { email },
       retryOnUnauthorized: false,
+    }),
+
+  passwordResetStatus: (token: string, signal: AbortSignal) =>
+    apiRequest({
+      method: "POST",
+      path: "/auth/password/reset/status",
+      schema: passwordResetStatusSchema,
+      body: { token },
+      read: { cache: "no-store" },
+      retryOnUnauthorized: false,
+      signal,
+    }),
+
+  changePassword: (input: ChangePasswordInput): Promise<void> =>
+    apiRequest({
+      method: "POST",
+      path: "/auth/password/change",
+      schema: z.void(),
+      body: input,
+      rotatesSession: true,
     }),
 
   resetPassword: (input: ResetPasswordInput) =>

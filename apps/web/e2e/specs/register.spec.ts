@@ -30,7 +30,7 @@ test("a new visitor registers and lands signed in under their own name", async (
   ).toBeVisible();
   await pages.check();
 
-  await fillRegistration(page, pages, name, email, "a-new-password");
+  await fillRegistration(page, pages, name, email, "New-password1!");
 
   await expect(page).toHaveURL("/profile");
 

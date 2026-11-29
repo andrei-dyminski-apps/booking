@@ -16,7 +16,8 @@ import {
 import { canSendTo } from "../mail/domain/mail-policy";
 import { recordMailTask } from "../mail/infrastructure/mail-outbox.repository";
 import { toUser } from "../user/user.repository";
-import { isDemoEmail } from "./demo-accounts";
+import type { AuthenticatedUser, IssuedRefreshToken } from "./auth.types";
+import { refreshTokenRow } from "./refresh-token.repository";
 
 type AccountMailKind =
   "register" | "reset" | "change" | "emailChanged" | "passwordChanged";
@@ -31,12 +32,26 @@ export class AccountMailRepository {
   credentials(userId: string) {
     return this.prisma.user.findFirst({
       where: { id: userId, deletedAt: null, blockedAt: null },
-      select: { passwordHash: true, sessionVersion: true },
+      select: { passwordHash: true, sessionVersion: true, isDemo: true },
     });
   }
 
   async hasActiveLink(kind: "register" | "reset", token: string) {
-    return (await readLink(this.prisma, kind, token)) !== null;
+    const link = await readLink(this.prisma, kind, token);
+    if (!link || kind === "register") return link !== null;
+    if (!link.userId || link.sessionVersion === null) return false;
+    return (
+      (await this.prisma.user.findFirst({
+        where: {
+          id: link.userId,
+          sessionVersion: link.sessionVersion,
+          blockedAt: null,
+          deletedAt: null,
+          isDemo: false,
+        },
+        select: { id: true },
+      })) !== null
+    );
   }
 
   requestRegistration(email: string, nextPath?: string) {
@@ -55,7 +70,7 @@ export class AccountMailRepository {
       >`
         SELECT id, email::text AS email, session_version AS "sessionVersion"
         FROM users WHERE email = ${email}::citext AND blocked_at IS NULL
-          AND deleted_at IS NULL AND email_verified_at IS NOT NULL
+          AND deleted_at IS NULL AND email_verified_at IS NOT NULL AND NOT is_demo
         FOR SHARE
       `;
       if (user && !(await reusableRequest(tx, "reset", user.email, user))) {
@@ -84,7 +99,7 @@ export class AccountMailRepository {
           user.sessionVersion !== expectedVersion
         )
           return;
-        if (isDemoEmail(user.email)) throw new DemoEmailChangeError();
+        if (user.isDemo) throw new DemoEmailChangeError();
         const owner = await tx.user.findUnique({
           where: { email },
           select: { id: true },
@@ -151,6 +166,44 @@ export class AccountMailRepository {
     }
   }
 
+  changePassword<Session extends { refresh: IssuedRefreshToken }>(
+    userId: string,
+    version: number,
+    refreshHash: string,
+    passwordHash: string,
+    issueSession: (user: AuthenticatedUser) => Promise<Session>,
+  ): Promise<Session | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const user = await lockUser(tx, userId);
+      if (!user || user.isDemo || user.sessionVersion !== version) return null;
+
+      // The caller must still have a live refresh session when the account is locked.
+      const current = await tx.refreshToken.deleteMany({
+        where: {
+          userId,
+          tokenHash: refreshHash,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+      });
+      if (current.count !== 1) return null;
+
+      await tx.user.update({
+        where: { id: userId },
+        data: { passwordHash, sessionVersion: { increment: 1 } },
+      });
+      await revokeCredentials(tx, userId);
+      // Start a fresh family so replaying a pre-change cookie cannot end the new session.
+      const session = await issueSession(user);
+      await tx.refreshToken.create({
+        data: refreshTokenRow(userId, session.refresh),
+      });
+      if (user.emailVerifiedAt)
+        await queue(tx, "passwordChanged", user.email, { userId });
+      return session;
+    });
+  }
+
   async reset(token: string, passwordHash: string) {
     return this.changeCredentials("reset", token, async (tx, user) => {
       await tx.user.update({
@@ -208,26 +261,26 @@ export class AccountMailRepository {
       if (
         !user ||
         user.sessionVersion !== link.sessionVersion ||
-        (kind === "change" && isDemoEmail(user.email)) ||
+        user.isDemo ||
         !(await consume(tx, link.id))
       )
         return null;
       await update(tx, user, link.email);
-      await tx.refreshToken.deleteMany({ where: { userId: user.id } });
-      // A browser subscribed under a stolen session would go on being pushed the account's
-      // notices and messages. The endpoint holds keep another account off the endpoints.
-      await tx.pushSubscription.deleteMany({ where: { userId: user.id } });
-      await tx.mailReplyToken.updateMany({
-        where: { userId: user.id, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-      await removeAccountMail(tx, {
-        userId: user.id,
-        tokenHash: { not: null },
-      });
+      await revokeCredentials(tx, user.id);
       return { userId: user.id, sessionVersion: user.sessionVersion + 1 };
     });
   }
+}
+
+async function revokeCredentials(tx: Prisma.TransactionClient, userId: string) {
+  await tx.refreshToken.deleteMany({ where: { userId } });
+  // A subscription made by a revoked session must stop receiving private updates.
+  await tx.pushSubscription.deleteMany({ where: { userId } });
+  await tx.mailReplyToken.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+  await removeAccountMail(tx, { userId, tokenHash: { not: null } });
 }
 
 function canDeliver(email: string) {
@@ -307,16 +360,17 @@ function lockMailRequests(
   return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
 }
 
-type LockedUser = {
-  id: string;
-  email: string;
+type LockedUser = AuthenticatedUser & {
   passwordHash: string;
   sessionVersion: number;
+  isDemo: boolean;
+  emailVerifiedAt: Date | null;
 };
 
 async function lockUser(tx: Prisma.TransactionClient, userId: string) {
   const [user] = await tx.$queryRaw<LockedUser[]>`
-    SELECT id, email::text AS email, password_hash AS "passwordHash", session_version AS "sessionVersion"
+    SELECT id, email::text AS email, role, password_hash AS "passwordHash", session_version AS "sessionVersion",
+      is_demo AS "isDemo", email_verified_at AS "emailVerifiedAt"
     FROM users WHERE id = ${userId}::uuid AND blocked_at IS NULL AND deleted_at IS NULL
     FOR UPDATE
   `;

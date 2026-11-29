@@ -78,7 +78,7 @@ export const ProfilePage = async () => {
         )}
 
         <EmailChangeDialog />
-        <PasswordChangeDialog email={user.email} />
+        <PasswordChangeDialog userId={user.id} />
         <Suspense fallback={null}>
           <ProfileEmailSettings />
         </Suspense>

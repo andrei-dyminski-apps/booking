@@ -266,7 +266,7 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
         in: "cookie",
         name: REFRESH_TOKEN_COOKIE,
         description:
-          "Read only by `POST /auth/refresh` and `POST /auth/logout`",
+          "Used to rotate the session (`POST /auth/refresh`), replace it (`POST /auth/password/change`), or end it (`POST /auth/logout`)",
       },
       REFRESH_TOKEN_COOKIE,
     )

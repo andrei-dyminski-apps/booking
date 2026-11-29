@@ -148,7 +148,7 @@ describe("Transactional mail", () => {
     if (!token) throw new Error("Missing password reset token");
     await request(app.getHttpServer())
       .post("/auth/password/reset/complete")
-      .send({ token, password: "replacement-password" })
+      .send({ token, password: "Replacement-password1!" })
       .expect(204);
   }
 
@@ -728,7 +728,7 @@ describe("Transactional mail", () => {
     const again = request.agent(app.getHttpServer());
     await again
       .post("/auth/login")
-      .send({ email: address, password: "replacement-password" })
+      .send({ email: address, password: "Replacement-password1!" })
       .expect(200);
     await again
       .post("/push/subscriptions/status")

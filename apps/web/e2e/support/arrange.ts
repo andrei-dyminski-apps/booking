@@ -41,7 +41,7 @@ export type Arrange = {
   host(): Promise<Account>;
 };
 
-const HOST_PASSWORD = "e2e-host-password";
+const HOST_PASSWORD = "E2E-host-password1!";
 
 /**
  * State a scenario should not click its way to, arranged by the application's own means —

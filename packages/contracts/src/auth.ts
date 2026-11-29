@@ -79,27 +79,47 @@ const registrableEmailSchema = emailSchema.refine(
   { error: emailFormat },
 );
 
-/**
- * The lower bound is the only rule worth enforcing — a composition rule ("one digit,
- * one capital") narrows the search space instead of widening it. The upper bound guards
- * the hashing itself: argon2 has no input limit, so without it a request could ask the
- * server to hash a megabyte.
- */
+const minimumPasswordLength = 12;
+const maximumPasswordLength = 128;
+const passwordCharacterRequirements =
+  "Include at least one letter, one digit, and one special character such as ! or #.";
+
+const passwordLength = (password: string) => [...password].length;
+
+export const passwordRequirements = `Use ${minimumPasswordLength} to ${maximumPasswordLength} characters. ${passwordCharacterRequirements}`;
+
 const passwordSchema = z
   .string()
-  .min(8, {
+  .refine((password) => passwordLength(password) >= minimumPasswordLength, {
     error: rule(
       "PASSWORD_TOO_SHORT",
-      "Password must be at least 8 characters long",
-      { minimum: 8 },
+      `Password must be at least ${minimumPasswordLength} characters long`,
+      { minimum: minimumPasswordLength },
     ),
   })
-  .max(128, {
+  .refine((password) => passwordLength(password) <= maximumPasswordLength, {
     error: rule(
       "PASSWORD_TOO_LONG",
-      "Password may not be longer than 128 characters",
-      { maximum: 128 },
+      `Password may not be longer than ${maximumPasswordLength} characters`,
+      { maximum: maximumPasswordLength },
     ),
+  })
+  .refine(
+    (password) =>
+      /\p{L}/u.test(password) &&
+      /\p{Nd}/u.test(password) &&
+      /[\p{P}\p{S}]/u.test(password),
+    {
+      error: rule(
+        "PASSWORD_MISSING_CHARACTER_TYPES",
+        passwordCharacterRequirements,
+      ),
+    },
+  )
+  .meta({
+    description: passwordRequirements,
+    minLength: minimumPasswordLength,
+    maxLength: maximumPasswordLength,
   });
 
 /**
@@ -184,6 +204,36 @@ export const requestPasswordResetSchema = z.object({
     ),
   }),
 });
+export const passwordResetTokenSchema = z.object({ token: accountTokenSchema });
+export const passwordResetStatusSchema = z.object({ valid: z.boolean() });
+
+export const changePasswordSchema = z
+  .object({
+    userId: z.uuid(),
+    currentPassword: z
+      .string()
+      .min(1, { error: rule("PASSWORD_REQUIRED", "Password is required") })
+      .refine((password) => passwordLength(password) <= maximumPasswordLength, {
+        error: rule(
+          "PASSWORD_TOO_LONG",
+          `Password may not be longer than ${maximumPasswordLength} characters`,
+          { maximum: maximumPasswordLength },
+        ),
+      })
+      .meta({ maxLength: maximumPasswordLength }),
+    password: passwordSchema,
+  })
+  .refine(({ currentPassword, password }) => currentPassword !== password, {
+    path: ["password"],
+    error: rule("PASSWORD_UNCHANGED", "Choose a different password"),
+  });
+export const changePasswordFormSchema = changePasswordSchema
+  .safeExtend({ confirmPassword: z.string() })
+  .refine(({ password, confirmPassword }) => password === confirmPassword, {
+    path: ["confirmPassword"],
+    error: rule("PASSWORDS_DO_NOT_MATCH", "Passwords do not match"),
+  });
+
 export const resetPasswordSchema = z.object({
   token: accountTokenSchema,
   password: passwordSchema,
@@ -213,6 +263,9 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export type CompleteRegistrationInput = z.infer<
   typeof completeRegistrationSchema
 >;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type ChangePasswordFormInput = z.infer<typeof changePasswordFormSchema>;
+export type PasswordResetStatus = z.infer<typeof passwordResetStatusSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type RequestEmailChangeInput = z.infer<typeof requestEmailChangeSchema>;
 export type RegisterFormInput = z.infer<typeof registerFormSchema>;

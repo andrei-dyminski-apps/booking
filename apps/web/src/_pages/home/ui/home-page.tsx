@@ -12,6 +12,7 @@ import {
   RocketIcon,
   SearchIcon,
   ShieldCheckIcon,
+  TimerResetIcon,
   type LucideIcon,
 } from "lucide-react";
 import { ActorKind } from "@repo/contracts";
@@ -109,7 +110,7 @@ export const HomePage = async ({ searchParams }: PageProps<"/">) => {
                 <CardHeader className="flex items-center gap-3">
                   <span
                     aria-hidden
-                    className="grid size-8 place-items-center rounded-lg bg-muted"
+                    className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted"
                   >
                     <Icon className="size-4" />
                   </span>
@@ -156,6 +157,13 @@ const HIGHLIGHTS: {
     icon: BanknoteIcon,
   },
   {
+    title: "Leases instead of locks",
+    description:
+      "Work that calls Stripe holds a per-booking lease on the database clock, renewed every third of its term, so a slow provider never pins a pool connection and a crashed worker cannot hold a stay for good.",
+    section: "leases",
+    icon: TimerResetIcon,
+  },
+  {
     title: "One contract, two sides",
     description:
       "Zod schemas validate requests in Nest, parse responses and forms in Next, hold the price and refund rules both sides compute with, and brand money as whole cents.",
@@ -177,9 +185,9 @@ const HIGHLIGHTS: {
     icon: RadioIcon,
   },
   {
-    title: "Push that reaches its owner",
+    title: "Push and mail outboxes",
     description:
-      "Web Push written in the same transaction as the notice and relayed through an outbox with retries; the service worker shows the text only to the account it was sent to, and the site installs as a PWA with an offline page.",
+      "Push and email leave through Postgres outboxes with retries; a push shows its text only to the account it was sent to, mail keeps one idempotency key, waits out a Resend quota and takes replies by email, and the site installs as a PWA.",
     section: "push-notifications-and-the-installed-app",
     icon: BellRingIcon,
   },

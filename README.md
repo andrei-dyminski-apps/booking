@@ -54,7 +54,7 @@ The browser never talks to the API: it calls `/api` on the frontend's own origin
 - **Money is whole cents, named by its unit.** Columns are `*_cents`, contract fields `*Cents`, and both sides parse them into a branded `Cents` type, so a dollar figure where cents are meant does not compile. Turning cents into a currency happens at one edge in the frontend.
 - **Rules both sides read live in the contract.** `nightlyPrice`, `refundQuote` and `hostShare` are pure functions in `@repo/contracts`: the screen states a refund by the same function the API pays it by.
 - **Sessions are hand-written and rotate.** argon2id, a JWT pair in httpOnly cookies scoped to different paths, refresh tokens burned on every use with reuse detection that revokes the whole family. [Authentication](#authentication).
-- **Long work holds a lease, not a transaction.** Anything that calls Stripe runs under a per-booking lease the holder renews, so a slow provider never pins a database connection and a crashed worker cannot hold a stay for good.
+- **Long work holds a lease, not a transaction.** Anything that calls Stripe runs under a per-booking lease the holder renews, so a slow provider never pins a database connection and a crashed worker cannot hold a stay for good. [Leases](#leases).
 
 ## Try it
 
@@ -136,9 +136,19 @@ export class CreateBookingDto extends createZodDto(createBookingSchema) {}
 const parsed = createBookingSchema.safeParse(raw);
 ```
 
+The contract holds rules as well as shapes. `nightlyPrice` and `refundQuote` are pure functions of `@repo/contracts`, so the listing page quotes a stay and the cancellation dialog states a refund by the same functions the API charges and refunds by. Money crosses the wire as whole cents named by their unit (`amountCents`, `pricePerNightCents`), and both sides parse it into a branded `Cents` type, so a dollar figure where cents are meant does not compile.
+
 Change the data format — change the schema; `pnpm check-types` shows what fell out of sync on both sides. Details on why this package is built while `@repo/ui` is not — in [packages/contracts/README.md](packages/contracts/README.md).
 
 ## Interface
+
+`apps/web` is laid out by **Feature-Sliced Design**: routing stays in Next.js's `app/`, whose
+files are one-line re-exports, and the code lives in `src/` as layers that import downwards
+only (`_app → _pages → features → entities → shared`), each slice reached through its public
+`index.ts`. New code starts in the page that uses it and moves down a layer only once a second
+page does. [Steiger](https://github.com/feature-sliced/steiger) checks all of it inside
+`pnpm lint` (see [Commands](#commands)); the layout is described in
+[apps/web/README.md](apps/web/README.md).
 
 The frontend is built on **Tailwind CSS 4** and **shadcn/ui** over Base UI primitives (preset `base-nova`, icons from `lucide-react`). Forms are **react-hook-form** with the contract schema as its resolver, submitting to a Server Action — everywhere except the login form, which stays a plain `action={...}` so that it works before React has hydrated. shadcn is a generator rather than a dependency: the components land in `packages/ui/src/components` as ordinary source files of this repository, so the design system is versioned and reviewed along with everything else.
 
@@ -226,6 +236,8 @@ of the catalogue and a listing's reviews is behind the global `JwtAuthGuard` and
 | `POST`   | `/auth/register`                   | request a sign-up link                                                                                         |
 | `POST`   | `/auth/register/complete`          | choose a password and start a session using the emailed token                                                  |
 | `POST`   | `/auth/password/reset/request`     | request a reset link                                                                                           |
+| `POST`   | `/auth/password/reset/status`      | check whether a reset link is still usable                                                                     |
+| `POST`   | `/auth/password/change`            | change the password and replace the caller's session                                                           |
 | `POST`   | `/auth/password/reset/complete`    | replace the password and end old sessions using the emailed token                                              |
 | `POST`   | `/auth/email/change/request`       | request a link to a new address with the current password                                                      |
 | `POST`   | `/auth/email/change/complete`      | verify the new address and end old sessions using the emailed token                                            |
@@ -351,6 +363,8 @@ The same section turns on Web Push for that browser. While it is on, every notic
 message that is news to the account is also sent to it as a system notification, worded as
 the bell words it and opening the page it is about — even with no tab open. The API keeps one
 row per browser (`push_subscriptions`, at most ten per account, the oldest dropped first).
+The same notices can also go out by email, through an outbox of their own — see
+[Transactional email](#transactional-email).
 
 A push is delivered at least once. The notice or the message writes a task into Postgres in
 its own transaction (`push_tasks`, with the current subscription ids), and a relay
@@ -466,6 +480,19 @@ The answer is `{ items, nextCursor }`, and `nextCursor` is `null` on the last pa
   not a catalogue, and the frontend caches those answers in a store keyed by URL and shared
   between visitors, so a read that needed a session could not be cached at all. Nothing
   personal is in them.
+- **The frontend caches them by what a write changes.** Each read carries a tag —
+  the catalogue, one listing's row, its availability, its reviews — and the Server Action
+  behind a write invalidates the tags it touched and nothing else: editing a listing
+  refetches its row and the catalogue but no calendar, a booking its availability but not
+  the row. A hold lapses with no request on the frontend's side, so the catalogue and the
+  availability also expire after a minute, the interval of the sweep that releases holds.
+- **A crawler reads the catalogue the way a person does.** The bare `/listings` is indexed
+  and every search, ordering and cursor page is `noindex, follow`, so near-identical
+  addresses do not compete with it; `sitemap.xml` names every listing with its `updatedAt`,
+  since the pages past the first are not indexed. The catalogue carries an `ItemList` of the
+  rows it drew as JSON-LD, a listing a `VacationRental` with its offer and rating, both a
+  `BreadcrumbList`. Details are in "Metadata and structured data" of
+  [apps/web/CLAUDE.md](apps/web/CLAUDE.md).
 
 ### The stays list
 
@@ -619,6 +646,34 @@ Test cards, with any future expiry date, any CVC and any postcode:
 | `4000 0025 0000 3155` | asks for 3-D Secure, then is authorized       |
 | `4000 0000 0000 9995` | is declined (insufficient funds)              |
 | `4000 0000 0000 0002` | is declined (generic decline)                 |
+
+### Leases
+
+Cancelling a stay, refunding it and paying its host all call Stripe, and none of them runs
+inside a transaction that locks the booking: a lock held across a provider call pins a pool
+connection per caller for as long as Stripe takes, and a worker that dies mid-call takes the
+lock with it only when its connection finally drops. Each of them holds a lease instead — a
+column of the booking row saying until when it is taken (`whileLeased` in
+`apps/api/src/booking/infrastructure/booking-lease.ts`):
+
+- **Two leases per stay, one per kind of work.** `cancelling_until` is taken by a
+  cancellation, an early end, an admin's partial refund, the refund job and the payment
+  webhooks, so a webhook reporting a refund waits instead of reading the stay half way;
+  `settling_until` by the payout of the host's share. A cancellation lease lasts 60 s, a
+  settlement lease 30 s.
+- **The clock is the database's.** The deadline is `now()` in Postgres, so instances whose
+  clocks drift apart still agree on it, and the deadline itself is the token: a release or a
+  renewal only touches the row while it still holds the value this run wrote.
+- **The holder renews it every third of its term**, so only a run that died or froze loses
+  it. Taking a busy lease is retried with a doubling pause and then given up: a cancellation
+  answers `409` `BOOKING_BUSY` within the three seconds that keep it inside the frontend's
+  ten, while a job or a webhook delivery comes again later.
+- **A lost lease is survivable.** It is logged, and the writes under it are conditional and
+  every call to Stripe goes under an idempotency key, so a second run that took over repeats
+  nothing that already happened.
+
+Push tasks and deliveries are claimed the same way, by a `leased_until` column the relay sets
+before handing them to the queue.
 
 ## Authentication
 
@@ -860,6 +915,8 @@ In `apps/web` the same script runs [Steiger](https://github.com/feature-sliced/s
 
 The **checks** job carries Turbo's local cache (`.turbo/cache`) between runs with `actions/cache`, so a package whose inputs did not change replays its result instead of running again. `TURBO_CACHE_MAX_AGE` and `TURBO_CACHE_MAX_SIZE` on the job keep it from growing with every run: Turbo evicts entries older than a week, then the oldest ones until the cache fits in 1 GB. The e2e job has no cache to carry, since `test:e2e` is never cached. A newer push to a pull request cancels its run in progress — on `main` every commit's run finishes, so each merge keeps a status of its own — and a job that runs past 20 minutes is stopped (the browser job past ten).
 
+What ships afterwards is in [Deployment](#deployment): the frontend to Vercel, the API to Railway from `.railway/railway.ts`, with the committed migrations applied before the new instance starts.
+
 [`.github/workflows/payout-countries.yml`](.github/workflows/payout-countries.yml) runs every Monday at 06:00 UTC and on demand: it runs `stripe:sync-countries` and, when the payout countries snapshot changed, pushes it to the `payout-countries-sync` branch and opens a pull request into `main` — merging it is the decision to offer the countries it adds. It needs two repository secrets: `STRIPE_COUNTRIES_KEY`, a key of the platform's Stripe account (a restricted one allowed to read the account and the country specs is enough), and optionally `PAYOUT_COUNTRIES_PR_TOKEN`, a token with read and write access to contents and pull requests — a pull request the workflow's own token opens starts no workflow, so without it CI runs on the proposal only once its branch is pushed to by hand. "Allow GitHub Actions to create and approve pull requests" has to be on in the repository's Actions settings.
 
 ## Installing dependencies
@@ -876,9 +933,13 @@ Internal packages are wired in as `"@repo/ui": "workspace:*"`.
 
 ## Transactional email
 
-Open Mailpit at `http://localhost:8025` after starting Compose. Sign-up emails carry a 24-hour link. Opening it lets the mailbox owner choose their name and password and create the verified account. Sign-up and password reset requests answer the same way for existing and unknown addresses. Reset links last 30 minutes and require a verified mailbox. Changing email requires the current password and confirmation at the new address. The seed's public demo accounts keep their assigned addresses so the documented logins work for everyone. No mail is ever sent to `@example.com`, `.net` or `.org` addresses, the demo accounts' among them, so a reset request for one is refused with `400` `EMAIL_RECEIVES_NO_MAIL` (`requestPasswordResetSchema` in `@repo/contracts`, so the forgot-password form says so under its box) — the rule reads the domain alone and reveals no account — and the profile's password dialog shows the same refusal when its button is pressed; register an address of your own to try the reset. Successful changes notify the prior mailbox. Password resets and email changes invalidate all existing access and refresh sessions and close their open event streams.
+Open Mailpit at `http://localhost:8025` after starting Compose. Sign-up emails carry a 24-hour link. Opening it lets the mailbox owner choose their name and password and create the verified account. Sign-up and password reset requests answer the same way for existing and unknown eligible addresses. Reset links last 30 minutes and require a verified mailbox. The reset page checks the link before showing the form. A successful reset ends existing sessions and asks the member to sign in again.
 
-Mail preserves the local part as typed, normalizes the domain using IDNA, and uses case-insensitive account lookup and uniqueness. New addresses use an ASCII dot-atom local part of at most 64 octets and a DNS address of at most 254 octets after normalization. Existing accounts keep their stored address and sign-in access. The profile can still verify legacy addresses. Demo addresses at example.com stay unconfirmed. Booking, payment, waitlist and unread conversation emails are off by default. Each group can be enabled in the profile.
+To change a known password, enter the current password and choose a new one in the profile. The caller receives a fresh session, every other session ends, and a notice goes to the verified address. Changing email requires the current password and confirmation at the new address, sends a notice to the previous mailbox, and ends existing sessions. All three credential changes revoke outstanding account links, reply tokens and push subscriptions.
+
+The seed marks demo accounts so visitors cannot change their passwords or email addresses or delete them. No mail is sent to addresses on the reserved example domains. The forgot-password form refuses these addresses with `400` `EMAIL_RECEIVES_NO_MAIL` based on the domain alone.
+
+Mail preserves the local part as typed, normalizes the domain using IDNA, and uses case-insensitive account lookup and uniqueness. New addresses use an ASCII dot-atom local part of at most 64 octets and a DNS address of at most 254 octets after normalization. Existing accounts keep their stored address and sign-in access. The profile can still verify legacy addresses. Demo addresses at example.com stay unconfirmed. Booking, payment, waitlist and unread conversation emails are off by default. Each group can be enabled in the profile. The same news reaches a browser as Web Push through an outbox of its own — see [Push notifications and the installed app](#push-notifications-and-the-installed-app).
 
 The production sending and receiving domain is `mail.staydesk.dev`, verified in Resend (Ireland). To recreate its setup, copy the region-specific SPF, DKIM, return-path MX and receiving MX records shown by Resend into the Vercel DNS zone. Publish `v=DMARC1; p=quarantine; rua=mailto:support@staydesk.dev` at `_dmarc.mail.staydesk.dev` and check domain verification in Resend. Register the API's `/webhooks/mail` for `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.failed`, `email.bounced`, `email.complained`, `email.suppressed` and `email.received`. Set the mail variables above on the API and use the public site as its `WEB_ORIGIN`. Email links use `SITE_ORIGIN` when valid, then the first valid `WEB_ORIGIN`. The Resend adapter requires one of these origins at startup.
 

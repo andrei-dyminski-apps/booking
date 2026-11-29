@@ -52,7 +52,7 @@ export class AccountController {
       "The account is erased: the person is scrubbed, the stays and the money they rest on stay, and the session is over",
   })
   @ApiForbiddenResponse({
-    description: "The password is not right",
+    description: "The password is not right or the account is a demo account",
     type: ApiErrorDto,
   })
   @ApiConflictResponse({
