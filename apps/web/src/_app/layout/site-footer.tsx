@@ -22,7 +22,7 @@ const LINK_CLASS = "inline-flex py-0.5 items-center hover:text-foreground";
  */
 export const SiteFooter = () => (
   <footer className="border-t border-border">
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-start sm:justify-between sm:px-6">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-start sm:justify-between sm:px-6">
       <div className="flex flex-col gap-2">
         <p>
           {SITE_NAME} — a portfolio project. Payments run in Stripe test mode:

@@ -110,7 +110,7 @@ export const HomePage = async ({ searchParams }: PageProps<"/">) => {
                 <CardHeader className="flex items-center gap-3">
                   <span
                     aria-hidden
-                    className="grid size-8 place-items-center rounded-lg bg-muted"
+                    className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted"
                   >
                     <Icon className="size-4" />
                   </span>
