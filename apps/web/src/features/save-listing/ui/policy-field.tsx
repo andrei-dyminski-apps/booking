@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { useController, type UseFormReturn } from "react-hook-form";
 import type { CreateListingInput } from "@repo/contracts";
 import { Field, FieldError } from "@repo/ui/components/field";
@@ -48,6 +49,9 @@ export const PolicyField = ({
     "What a guest's cancellation refunds, and until when. A stay keeps the policy it was booked under, whatever this says later.",
   );
   const errorId = messages === undefined ? undefined : `${ID}-error`;
+  // Opening moves focus from the trigger into the listbox; that blur is not the field
+  // being left, as in `CountryPicker`.
+  const openRef = useRef(false);
 
   return (
     <Field data-invalid={fieldState.invalid}>
@@ -59,11 +63,16 @@ export const PolicyField = ({
         }}
         items={CANCELLATION_POLICY_LABELS}
         disabled={pending}
+        onOpenChange={(open) => {
+          openRef.current = open;
+        }}
       >
         <SelectTrigger
           id={ID}
           ref={ref}
-          onBlur={onBlur}
+          onBlur={() => {
+            if (!openRef.current) onBlur();
+          }}
           aria-invalid={fieldState.invalid}
           aria-describedby={
             [hint?.id, errorId].filter(Boolean).join(" ") || undefined

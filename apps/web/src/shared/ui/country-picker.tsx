@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type Ref } from "react";
+import { useId, useRef, useState, type Ref } from "react";
 import { XIcon } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -56,6 +56,9 @@ export const CountryPicker = ({
   const selected = countries.find((country) => country.value === code) ?? null;
   const errorId = errors === undefined ? undefined : `${id}-error`;
   const hint = hintOf(id, description);
+  // Opening moves focus from the trigger into the popup's search box; that blur is not the
+  // field being left, and reporting it would mark an empty field invalid before a choice.
+  const openRef = useRef(false);
 
   const choose = (next: string) => {
     if (value === undefined) setLocalValue(next);
@@ -75,12 +78,17 @@ export const CountryPicker = ({
           onValueChange={(country) => choose(country?.value ?? "")}
           disabled={disabled}
           autoHighlight
+          onOpenChange={(open) => {
+            openRef.current = open;
+          }}
         >
           <ComboboxTrigger
             id={id}
             ref={inputRef}
             render={<Button variant="outline" />}
-            onBlur={onBlur}
+            onBlur={() => {
+              if (!openRef.current) onBlur?.();
+            }}
             aria-invalid={errorId !== undefined}
             aria-describedby={
               [hint?.id, errorId].filter(Boolean).join(" ") || undefined
