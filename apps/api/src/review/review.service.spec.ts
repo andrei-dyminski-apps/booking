@@ -284,6 +284,8 @@ class FakeListingRepository implements Pick<
       ownerId: OWNER_ID,
       title: "Loft above the harbour",
       description: "Two rooms under the roof and a wall of glass.",
+      city: "Lisbon",
+      country: "PT",
       pricePerNightCents: cents(12_000),
       capacity: 4,
       cancellationPolicy: "FLEXIBLE",

@@ -33,6 +33,8 @@ import { issueCodesOf } from "../support/api-error";
 const input: CreateListingInput = {
   title: "Loft above the harbour",
   description: "Two rooms under the roof and a wall of glass facing the water.",
+  city: "Bergen",
+  country: "NO",
   pricePerNightCents: cents(12_000),
   capacity: 4,
 };
@@ -100,6 +102,48 @@ describe("ListingController (e2e)", () => {
 
   afterEach(async () => {
     await app.close();
+  });
+
+  it("filters public listings by city and country, reflects location edits and refuses clearing them", async () => {
+    const lisbon = await publish({ city: " Lisbon ", country: "PT" });
+    const sameCity = await publish({
+      city: "Lisbon",
+      country: "US",
+    });
+    const sameCountry = await publish({ city: "Porto", country: "PT" });
+
+    const ids = async (query: string) =>
+      (await catalogue(query)).items.map((listing) => listing.id).sort();
+
+    expect(await ids("?city=LIS")).toEqual([lisbon, sameCity].sort());
+    expect(await ids("?country=pt")).toEqual([lisbon, sameCountry].sort());
+    expect(await ids("?city=lis&country=pt")).toEqual([lisbon]);
+    expect(await ids("?city=%25%25%25")).toEqual([]);
+    await anyone().get("/listings?city=li").expect(400);
+    await anyone().get("/listings?country=XX").expect(400);
+    expect(await ids("")).toContain(listingId);
+
+    const detail = await anyone().get(`/listings/${lisbon}`).expect(200);
+    expect(listingDetailSchema.parse(detail.body)).toMatchObject({
+      city: "Lisbon",
+      country: "PT",
+    });
+
+    const cleared = await owner
+      .patch(`/listings/${lisbon}`)
+      .send({ city: null, country: "" })
+      .expect(400);
+    expect(issueCodesOf(cleared)).toEqual([
+      "CITY_REQUIRED",
+      "COUNTRY_REQUIRED",
+    ]);
+
+    await owner
+      .patch(`/listings/${lisbon}`)
+      .send({ city: "Sintra" })
+      .expect(200);
+    expect(await ids("?city=lis&country=pt")).toEqual([]);
+    expect(await ids("?country=pt")).toEqual([lisbon, sameCountry].sort());
   });
 
   it("answers with a body matching the contract schema and an owner taken from the session", async () => {

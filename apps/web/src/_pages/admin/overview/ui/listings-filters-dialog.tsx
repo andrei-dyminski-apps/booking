@@ -3,7 +3,7 @@
 import { LookupKind, type LookupOption } from "@repo/contracts";
 import { ListingFilterFields } from "#features/listing-search";
 import { ROUTES } from "#shared/config";
-import type { FieldErrors } from "#shared/lib";
+import type { CountryOption, FieldErrors } from "#shared/lib";
 import { FiltersDialog, LookupField } from "#shared/ui";
 import {
   listingsHref,
@@ -19,6 +19,7 @@ export const ListingsFiltersDialog = ({
   values,
   errors,
   earliest,
+  countries,
   count,
   owner,
 }: {
@@ -26,6 +27,8 @@ export const ListingsFiltersDialog = ({
   errors: FieldErrors;
   /** The earliest today of any zone, from the server — see `CatalogueToolbar`. */
   earliest: string;
+  /** `countryOptions()`, from the server — see `CountryPicker`. */
+  countries: CountryOption[];
   /** How many filters are on, for the badge on the button that opens this. */
   count: number;
   /** The owner, where the page resolved `ownerId` to an account. */
@@ -37,6 +40,8 @@ export const ListingsFiltersDialog = ({
     href={(fields) =>
       listingsHref({
         ownerId: fields.ownerId ?? "",
+        city: fields.city ?? "",
+        country: fields.country ?? "",
         from: fields.from ?? "",
         to: fields.to ?? "",
         minPrice: fields.minPrice ?? "",
@@ -60,6 +65,11 @@ export const ListingsFiltersDialog = ({
       placeholder="A name or an address, or an account's id"
       description="Any part of the owner's name or email, or the whole id from the address of their page."
     />
-    <ListingFilterFields values={values} errors={errors} earliest={earliest} />
+    <ListingFilterFields
+      values={values}
+      errors={errors}
+      earliest={earliest}
+      countries={countries}
+    />
   </FiltersDialog>
 );

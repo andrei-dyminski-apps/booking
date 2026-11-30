@@ -130,6 +130,8 @@ export function arrangement(
               title: `${`A stay for ${name}`.slice(0, 89)} · ${stamp}`,
               description:
                 "A quiet room the browser suite arranged for one of its scenarios.",
+              city: "Bergen",
+              country: "NO",
               pricePerNightCents: 10_000,
               capacity: 2,
               ...fields,

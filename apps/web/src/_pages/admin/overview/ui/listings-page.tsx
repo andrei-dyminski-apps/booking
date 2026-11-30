@@ -37,7 +37,7 @@ import { ListingsToolbar } from "./listings-toolbar";
  * guest's is; what differs is the link on each card, and the API is what decides that it
  * works — `PATCH` and `DELETE` let an admin through on any row.
  *
- * The filters are the catalogue's — dates, prices, guests and the ordering — plus
+ * The filters are the catalogue's — city, country, dates, prices, guests and the ordering — plus
  * `ownerId`, and they live in the URL with the shape every other list here has: one search
  * at one address, a refusal shown under its box, a page that reads `no-store`. `ownerId`
  * is how an account's own page links to what it offers; an id that parses and names

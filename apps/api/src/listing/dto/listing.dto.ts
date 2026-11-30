@@ -23,6 +23,8 @@ export class CreateListingDto extends createZodDto(
     title: "Sunny loft by the canal",
     description:
       "A top-floor loft with a balcony over the water, a full kitchen and a desk by the window.",
+    city: "Lisbon",
+    country: "PT",
     pricePerNightCents: 12_000,
     capacity: 3,
     cancellationPolicy: "MODERATE",

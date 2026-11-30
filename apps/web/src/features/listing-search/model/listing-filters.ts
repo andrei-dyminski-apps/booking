@@ -8,6 +8,7 @@ import {
 import {
   centsFromInput,
   countOf,
+  countryName,
   dayLabelOrAny,
   formatMoney,
   toFieldErrors,
@@ -27,6 +28,8 @@ import type { FilterChip, SortOption } from "#shared/ui";
  * every link a slice writes has to carry it or a chip would silently reorder the list.
  */
 export type ListingFilterValues = {
+  city: string;
+  country: string;
   from: string;
   to: string;
   minPrice: string;
@@ -35,12 +38,33 @@ export type ListingFilterValues = {
   sort: string;
 };
 
+/**
+ * The place boxes as the contract will read them — the city trimmed and NFC-normalized, the
+ * country trimmed and upper-cased. Applied both to what a URL holds and to every link
+ * written, so `?country=pt` and `?country=PT` are one search at one address rather than a
+ * canonicalising redirect away from each other.
+ */
+export function normalizeListingLocation({
+  city,
+  country,
+}: Pick<ListingFilterValues, "city" | "country">): Pick<
+  ListingFilterValues,
+  "city" | "country"
+> {
+  return {
+    city: city.trim().normalize(),
+    country: country.trim().toUpperCase(),
+  };
+}
+
 /** The same values with nothing filtered — every box blank, the ordering kept. */
 export function withoutListingFilters<Values extends ListingFilterValues>(
   values: Values,
 ): Values {
   return {
     ...values,
+    city: "",
+    country: "",
     from: "",
     to: "",
     minPrice: "",
@@ -121,6 +145,22 @@ export function listingFilterChips<Values extends ListingFilterValues>(
   href: (values: Values) => string,
 ): FilterChip[] {
   const chips: FilterChip[] = [];
+
+  if (values.city !== "") {
+    chips.push({
+      key: "city",
+      label: `City ${values.city}`,
+      href: href({ ...values, city: "" }),
+    });
+  }
+
+  if (values.country !== "") {
+    chips.push({
+      key: "country",
+      label: countryName(values.country),
+      href: href({ ...values, country: "" }),
+    });
+  }
 
   if (values.from !== "" || values.to !== "") {
     chips.push({

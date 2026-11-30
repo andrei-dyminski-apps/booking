@@ -7,6 +7,8 @@ const listing = listingSchema.parse({
   ownerId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
   title: "Loft by the river",
   description: "A bright loft with a view over the water.",
+  city: "Berlin",
+  country: "DE",
   pricePerNightCents: 12_050,
   capacity: 4,
   cancellationPolicy: "FLEXIBLE",
@@ -48,6 +50,14 @@ describe("listingJsonLd", () => {
     expect(rentalOf(listingJsonLd(listing, null)).containsPlace).toEqual({
       "@type": "Accommodation",
       occupancy: { "@type": "QuantitativeValue", maxValue: 4 },
+    });
+  });
+
+  it("states where the place is as a postal address of its city and country", () => {
+    expect(rentalOf(listingJsonLd(listing, null)).address).toEqual({
+      "@type": "PostalAddress",
+      addressLocality: "Berlin",
+      addressCountry: "DE",
     });
   });
 

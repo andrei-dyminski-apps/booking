@@ -24,6 +24,8 @@ import { centsFromInput, inputOfCents } from "#shared/lib";
 export type ListingFormValues = {
   title: string;
   description: string;
+  city: string;
+  country: string;
   pricePerNightCents: string;
   /** `setValueAs: toNumber` has already made it a number, or `undefined` for an empty box. */
   capacity: number | undefined;
@@ -61,6 +63,8 @@ export const listingFormSchema = z
     // contract's "required" rather than zod's own "expected string".
     title: z.custom<string>(),
     description: z.custom<string>(),
+    city: z.custom<string>(),
+    country: z.custom<string>(),
     pricePerNightCents: priceBox,
     capacity: z.custom<number | undefined>(),
     cancellationPolicy: z.custom<PolicyName>(),
@@ -119,6 +123,8 @@ export function listingFormValues(
   return {
     title: listing?.title ?? "",
     description: listing?.description ?? "",
+    city: listing?.city ?? "",
+    country: listing?.country ?? "",
     pricePerNightCents:
       listing === undefined ? "" : inputOfCents(listing.pricePerNightCents),
     capacity: listing?.capacity,

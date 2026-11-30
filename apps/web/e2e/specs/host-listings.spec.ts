@@ -15,7 +15,7 @@ test(
     // stays of their own and earlier runs' pages are still cached, the run's own (`livePrice`).
     const dollars =
       TARGET === "live" ? livePrice("hostListing") : randomInt(1_000, 2_000);
-    const search = `/listings?minPrice=${String(dollars)}&maxPrice=${String(dollars)}`;
+    const search = `/listings?city=Porto&country=PT&minPrice=${String(dollars)}&maxPrice=${String(dollars)}`;
     const title = `Boathouse at $${String(dollars)}`;
     const renamed = `Boathouse with a new roof at $${String(dollars)}`;
 
@@ -50,6 +50,16 @@ test(
     await page
       .getByLabel("Description", { exact: true })
       .fill("A room over the water, with a ladder down to it.");
+    await page.getByLabel("City", { exact: true }).fill("Porto");
+    await page.getByLabel("Country", { exact: true }).click();
+    await page
+      .getByRole("combobox", { name: "Search countries" })
+      .fill("portu");
+    await page.getByRole("option", { name: "Portugal", exact: true }).click();
+    // A listing requires its country, so the form offers no way back to none.
+    await expect(
+      page.getByRole("button", { name: "Clear country" }),
+    ).toHaveCount(0);
     await page
       .getByLabel("Default price per night", { exact: true })
       .fill(String(dollars));
@@ -60,13 +70,44 @@ test(
     await expect(page.getByText(title, { exact: true })).toBeVisible();
     await pages.check();
 
-    await expectInCatalogue(page, pages, search, title);
+    await page.goto("/listings");
+    await page.getByRole("button", { name: "Filters" }).click();
+    const filters = page.getByRole("dialog", { name: "Filter the catalogue" });
+
+    await filters.getByLabel("City", { exact: true }).fill("Porto");
+    await filters.getByLabel("Country", { exact: true }).click();
+    await page
+      .getByRole("combobox", { name: "Search countries" })
+      .fill("portu");
+    await page
+      .getByRole("combobox", { name: "Search countries" })
+      .press("Enter");
+    await filters
+      .getByRole("spinbutton", { name: "Price from" })
+      .fill(String(dollars));
+    await filters
+      .getByRole("spinbutton", { name: "Price to" })
+      .fill(String(dollars));
+    await filters.getByRole("button", { name: "Show stays" }).click();
+
+    await expect(page).toHaveURL(search);
+    await expect(
+      page.getByRole("link", { name: title, exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Porto, Portugal", { exact: true }),
+    ).toBeVisible();
+    await pages.check();
 
     // Edited.
     await sidebarLink(page, "Dashboard").click();
     await editLink(title).click();
     await expect(page).toHaveURL(/\/dashboard\/listings\/[0-9a-f-]{36}$/);
     await expect(page.getByLabel("Title", { exact: true })).toHaveValue(title);
+    await expect(page.getByLabel("City", { exact: true })).toHaveValue("Porto");
+    await expect(page.getByLabel("Country", { exact: true })).toHaveText(
+      "Portugal",
+    );
     await pages.check();
 
     await page.getByLabel("Title", { exact: true }).fill(renamed);

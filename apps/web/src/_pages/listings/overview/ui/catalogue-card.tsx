@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@repo/ui/components/card";
+import { ListingPlace } from "#entities/listing";
 import { ROUTES } from "#shared/config";
 import { formatMoney } from "#shared/lib";
 
@@ -34,6 +35,7 @@ export const CatalogueCard = ({ listing }: { listing: Listing }) => (
           {listing.title}
         </Link>
       </CardTitle>
+      <ListingPlace listing={listing} />
       <CardDescription className="flex items-center gap-1.5">
         <UsersIcon className="size-3.5" />
         Sleeps {listing.capacity}

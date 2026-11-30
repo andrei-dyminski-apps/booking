@@ -19,6 +19,7 @@ import {
   type Listing as ListingRow,
 } from "../generated/prisma/client";
 import { afterCreatedAt, CREATED_AT_ORDER, type Page } from "../common/paging";
+import { escapeLike } from "../prisma/escape-like";
 import {
   isCheckViolation,
   isPrismaError,
@@ -259,11 +260,16 @@ function catalogueWhere(
   query: ListingQuery,
   cursor: CatalogueCursor | null,
 ): Prisma.ListingWhereInput {
-  const { from, to } = query;
+  const { city, country, from, to } = query;
 
   return {
     ...STILL_OFFERED,
     ownerId: query.ownerId,
+    city:
+      city === undefined
+        ? undefined
+        : { contains: escapeLike(city), mode: "insensitive" },
+    country,
     capacity: { gte: query.guests },
     pricePerNightCents: { gte: query.minPriceCents, lte: query.maxPriceCents },
     ...(from !== undefined && to !== undefined
@@ -355,6 +361,8 @@ function toListing(row: ListingRow): Listing {
     ownerId: row.ownerId,
     title: row.title,
     description: row.description,
+    city: row.city,
+    country: row.country,
     pricePerNightCents: cents(row.pricePerNightCents),
     capacity: row.capacity,
     cancellationPolicy: row.cancellationPolicy,

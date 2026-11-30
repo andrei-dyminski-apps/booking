@@ -85,6 +85,8 @@ describe("UserController (e2e)", () => {
   it("reads one account with the stays it took and the listings it still offers", async () => {
     const listing = {
       description: "Two rooms under the roof and a wall of glass.",
+      city: "Lisbon",
+      country: "PT",
       pricePerNightCents: 12_000,
       capacity: 4,
     };

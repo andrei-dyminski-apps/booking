@@ -16,6 +16,7 @@ import {
   CANCELLATION_POLICY_LABELS,
   sharePercent,
 } from "#entities/booking";
+import { ListingPlace } from "#entities/listing";
 import { currentUser, listingsApi } from "#shared/api";
 import { availabilityTag, HOLD_SWEEP_REVALIDATE, ROUTES } from "#shared/config";
 import {
@@ -126,6 +127,7 @@ export const ListingPage = async ({ params }: PageProps<"/listings/[id]">) => {
           <h1 className="text-3xl font-semibold tracking-tight text-balance">
             {listing.title}
           </h1>
+          <ListingPlace listing={listing} />
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary" className="h-6">
               {formatMoney(listing.pricePerNightCents)} a night

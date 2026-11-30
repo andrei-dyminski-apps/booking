@@ -69,6 +69,8 @@ describe("BookingRepository foreign keys (e2e)", () => {
         ownerId: owner.id,
         title: "Cabin by the lake",
         description: "Two rooms, a jetty and no neighbours.",
+        city: "Lisbon",
+        country: "PT",
         pricePerNightCents: 12_000,
         capacity: 4,
       },

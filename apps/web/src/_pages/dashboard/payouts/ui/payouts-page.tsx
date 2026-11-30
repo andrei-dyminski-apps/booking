@@ -17,10 +17,9 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { HostFees } from "#entities/host-fee";
 import { hostFeesApi, payoutsApi, requireRole } from "#shared/api";
 import { ROUTES, stripePublishableKey } from "#shared/config";
-import { countOf, readerTimeZone } from "#shared/lib";
+import { countOf, countryOptions, readerTimeZone } from "#shared/lib";
 import { BackLink, PageHeading } from "#shared/ui";
 import { readPayoutCountries } from "../api/read-payout-countries";
-import { countryOptions } from "../lib/country-options";
 import { OpenAccountForm } from "./open-account-form";
 import { PayoutsPanel } from "./payouts-panel";
 

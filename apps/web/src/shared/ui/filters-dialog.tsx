@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -34,6 +34,7 @@ export const FiltersDialog = ({
   title,
   description = "A search is a link: whatever is applied here ends up in the address bar.",
   action,
+  externalTriggerId,
   href,
   sort,
   clearHref,
@@ -46,6 +47,12 @@ export const FiltersDialog = ({
   description?: string;
   /** The route of the list, where the form posts without JavaScript. */
   action: string;
+  /**
+   * Lets a control elsewhere open the dialog: a URL fragment of this name opens it on
+   * mount (and is removed), and a cancelable window event of this name opens it while it
+   * is mounted — see `FindStayLink`. Also the trigger's `id`.
+   */
+  externalTriggerId?: string;
   /** The canonical address of the submitted fields — see `FilterForm`. */
   href: (fields: Record<string, string>) => string;
   /**
@@ -65,9 +72,42 @@ export const FiltersDialog = ({
 }) => {
   const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    if (externalTriggerId === undefined) return;
+
+    const openDialog = (event: Event) => {
+      event.preventDefault();
+      setOpen(true);
+    };
+
+    window.addEventListener(externalTriggerId, openDialog);
+
+    let frame: number | undefined;
+    const hash = `#${externalTriggerId}`;
+
+    if (window.location.hash === hash) {
+      frame = window.requestAnimationFrame(() => {
+        if (window.location.hash !== hash) return;
+
+        // Consume the fragment so a reload keeps only the catalogue search.
+        const { pathname, search } = window.location;
+        window.history.replaceState(null, "", pathname + search);
+        setOpen(true);
+      });
+    }
+
+    return () => {
+      window.removeEventListener(externalTriggerId, openDialog);
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
+    };
+  }, [externalTriggerId]);
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" size="sm" />}>
+      <DialogTrigger
+        id={externalTriggerId}
+        render={<Button variant="outline" size="sm" />}
+      >
         <SlidersHorizontalIcon />
         Filters
         {count > 0 && (
@@ -77,7 +117,7 @@ export const FiltersDialog = ({
         )}
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -88,7 +128,9 @@ export const FiltersDialog = ({
           href={href}
           onNavigate={() => setOpen(false)}
         >
-          <div className="grid gap-4">{children}</div>
+          <div className="-mx-4 grid gap-4 overflow-y-auto overscroll-contain px-4 py-1">
+            {children}
+          </div>
 
           {sort !== undefined && (
             <input type="hidden" name="sort" defaultValue={sort} />

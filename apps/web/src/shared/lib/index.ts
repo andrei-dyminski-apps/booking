@@ -1,5 +1,10 @@
 export { badgeCount } from "./badge-count";
 export {
+  countryName,
+  countryOptions,
+  type CountryOption,
+} from "./country-name";
+export {
   addDays,
   browserTimeZone,
   dayLabelOrAny,

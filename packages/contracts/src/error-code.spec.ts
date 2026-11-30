@@ -244,6 +244,8 @@ describe("the listing rules", () => {
   const listing = {
     title: "Seaside flat",
     description: "A bright flat two minutes from the beach.",
+    city: "Lisbon",
+    country: "PT",
     pricePerNightCents: 12_000,
     capacity: 2,
     nonRefundableDiscountBps: null,
@@ -341,6 +343,36 @@ describe("the listing rules", () => {
     expect(codesOf(createListingSchema, { ...listing, timeZone: "" })).toEqual([
       { path: ["timeZone"], code: "TIME_ZONE_REQUIRED" },
     ]);
+  });
+
+  it("names a city and a country left out or empty, and a country not on the list", () => {
+    for (const place of [
+      { city: undefined, country: undefined },
+      { city: " ", country: "" },
+    ]) {
+      expect(codesOf(createListingSchema, { ...listing, ...place })).toEqual([
+        { path: ["city"], code: "CITY_REQUIRED" },
+        { path: ["country"], code: "COUNTRY_REQUIRED" },
+      ]);
+    }
+    expect(codesOf(createListingSchema, { ...listing, country: "XX" })).toEqual(
+      [{ path: ["country"], code: "COUNTRY_UNKNOWN" }],
+    );
+    expect(
+      codesOf(createListingSchema, { ...listing, city: "a".repeat(101) }),
+    ).toEqual([{ path: ["city"], code: "CITY_TOO_LONG" }]);
+    expect(
+      codesOf(createListingSchema, { ...listing, city: "Lis\0bon" }),
+    ).toEqual([{ path: ["city"], code: "CITY_INVALID" }]);
+    expect(codesOf(listingQuerySchema, { city: "Li" })).toEqual([
+      { path: ["city"], code: "CITY_SEARCH_TOO_SHORT" },
+    ]);
+    expect(codesOf(updateListingSchema, { city: null, country: null })).toEqual(
+      [
+        { path: ["city"], code: "CITY_REQUIRED" },
+        { path: ["country"], code: "COUNTRY_REQUIRED" },
+      ],
+    );
   });
 
   it("names the ceilings of a title and a description, and a check-in time left empty", () => {

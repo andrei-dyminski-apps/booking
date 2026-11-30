@@ -67,6 +67,8 @@ describe("WaitlistController (e2e)", () => {
       .send({
         title: "Loft above the harbour",
         description: "Two rooms under the roof and a wall of glass.",
+        city: "Lisbon",
+        country: "PT",
         pricePerNightCents: 12_000,
         capacity: 4,
       })

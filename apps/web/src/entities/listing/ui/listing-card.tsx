@@ -14,6 +14,7 @@ import {
 import { ROUTES } from "#shared/config";
 import { countOf, formatMoney } from "#shared/lib";
 import { ButtonLink } from "#shared/ui";
+import { ListingPlace } from "./listing-place";
 
 /**
  * A listing as somebody who may change it sees it — its owner on the dashboard, the admin
@@ -35,6 +36,7 @@ export const ListingCard = ({
   <Card className="h-full">
     <CardHeader>
       <CardTitle>{listing.title}</CardTitle>
+      <ListingPlace listing={listing} />
       <CardDescription className="flex items-center gap-1.5">
         <UsersIcon className="size-3.5" />
         {countOf(listing.capacity, "guest")}

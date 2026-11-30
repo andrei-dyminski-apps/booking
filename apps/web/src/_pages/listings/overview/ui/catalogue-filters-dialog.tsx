@@ -1,8 +1,8 @@
 "use client";
 
 import { ListingFilterFields } from "#features/listing-search";
-import { ROUTES } from "#shared/config";
-import type { FieldErrors } from "#shared/lib";
+import { CATALOGUE_FILTERS_ID, ROUTES } from "#shared/config";
+import type { CountryOption, FieldErrors } from "#shared/lib";
 import { FiltersDialog } from "#shared/ui";
 import {
   catalogueHref,
@@ -24,12 +24,15 @@ export const CatalogueFiltersDialog = ({
   values,
   errors,
   earliest,
+  countries,
   count,
 }: {
   values: FilterValues;
   errors: FieldErrors;
   /** The earliest today of any zone, from the server — see `CatalogueToolbar`. */
   earliest: string;
+  /** `countryOptions()`, from the server — see `CountryPicker`. */
+  countries: CountryOption[];
   /** How many filters are on, for the badge on the button that opens this. */
   count: number;
 }) => (
@@ -37,8 +40,11 @@ export const CatalogueFiltersDialog = ({
     title="Filter the catalogue"
     description="A search is a link: whatever is applied here ends up in the address bar and can be sent to somebody else."
     action={ROUTES.catalogue}
+    externalTriggerId={CATALOGUE_FILTERS_ID}
     href={(fields) =>
       catalogueHref({
+        city: fields.city ?? "",
+        country: fields.country ?? "",
         from: fields.from ?? "",
         to: fields.to ?? "",
         minPrice: fields.minPrice ?? "",
@@ -52,6 +58,11 @@ export const CatalogueFiltersDialog = ({
     submitLabel="Show stays"
     count={count}
   >
-    <ListingFilterFields values={values} errors={errors} earliest={earliest} />
+    <ListingFilterFields
+      values={values}
+      errors={errors}
+      earliest={earliest}
+      countries={countries}
+    />
   </FiltersDialog>
 );

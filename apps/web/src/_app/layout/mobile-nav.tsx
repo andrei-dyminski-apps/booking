@@ -54,15 +54,17 @@ export const MobileNav = ({ user }: { user: User | null }) => {
       </SheetTrigger>
 
       <SheetContent side="left" className="w-68">
-        <SheetHeader>
+        <SheetHeader className="shrink-0">
           <SheetTitle>{SITE_NAME}</SheetTitle>
           <SheetDescription>Rooms, dates and guests.</SheetDescription>
         </SheetHeader>
 
-        <NavLinks user={user} className="px-3" onNavigate={close} />
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain">
+          <NavLinks user={user} className="shrink-0 px-3" onNavigate={close} />
 
-        <div className="mt-auto border-t border-border p-3">
-          <AccountPanel user={user} onDone={close} />
+          <div className="mt-auto shrink-0 border-t border-border p-3">
+            <AccountPanel user={user} onDone={close} />
+          </div>
         </div>
       </SheetContent>
     </Sheet>

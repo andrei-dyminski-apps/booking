@@ -8,6 +8,8 @@ const listing = (id: string, title: string): Listing =>
     ownerId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
     title,
     description: "A place to stay for a while.",
+    city: "Berlin",
+    country: "DE",
     pricePerNightCents: 10_000,
     capacity: 2,
     cancellationPolicy: "FLEXIBLE",

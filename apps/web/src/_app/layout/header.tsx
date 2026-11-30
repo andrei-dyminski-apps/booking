@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { SearchIcon } from "lucide-react";
 import type { User } from "@repo/contracts";
 import { ROUTES, SITE_NAME } from "#shared/config";
 import { ButtonLink } from "#shared/ui";
 import { AccountNotifications } from "./account-notifications";
 import { BrandMark } from "./brand-mark";
+import { FindStayLink } from "./find-stay-link";
 import { MobileNav } from "./mobile-nav";
 import { ServiceWorker } from "./service-worker";
 import { SessionRecovery } from "./session-recovery";
@@ -43,15 +43,7 @@ export const Header = ({ user }: { user: User | null }) => (
       <ServiceWorker userId={user?.id ?? null} />
 
       <div className="ml-auto flex items-center gap-2">
-        {/*
-          The catalogue is offered to everybody, signed in or not: the three reading routes
-          behind it are `@Public()` for the same reason — a catalogue nobody may see
-          before signing up is not a catalogue.
-        */}
-        <ButtonLink href={ROUTES.catalogue} variant="ghost" size="sm">
-          <SearchIcon />
-          <span className="sr-only sm:not-sr-only">Find a stay</span>
-        </ButtonLink>
+        <FindStayLink />
 
         {user === null && (
           <>

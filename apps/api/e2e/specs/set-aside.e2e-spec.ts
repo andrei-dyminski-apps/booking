@@ -67,6 +67,8 @@ describe("What the money paths set aside (e2e)", () => {
         ownerId: host.id,
         title: "Cabin by the lake",
         description: "Two rooms, a jetty and no neighbours.",
+        city: "Lisbon",
+        country: "PT",
         pricePerNightCents: 12_000,
         capacity: 4,
       },
