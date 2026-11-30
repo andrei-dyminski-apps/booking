@@ -1103,19 +1103,20 @@ penalises, and that drift is what a shared schema exists to prevent.
   `ItemList` of the rows the catalogue drew under its search's address, the cursor left
   off as the shared link leaves it (none on an empty page), the listing's
   `VacationRental` — the `Accommodation` it lets with its `occupancy`, an `Offer` at the
-  default nightly price as a `UnitPriceSpecification`, an `AggregateRating` off the review
+  default nightly price as a `UnitPriceSpecification`, a `PostalAddress` of its city and
+  country, an `AggregateRating` off the review
   summary once somebody has rated it, rounded through the summary's own `toFixed(1)` — and a `BreadcrumbList` on both. `availability` is
   left out: the calendar answers it per night, and a document cannot promise dates for a
   listing as a whole. Each builder takes the parsed contract type the page renders, never
   fields assembled by hand or a read of its own.
 - **What it earns is a crawler's reading, not a rich result.** Google's vacation-rental
   result is a partner programme, and outside it the listing's markup is incomplete by
-  Google's rules — it wants photos, an address and coordinates, which the contract does
-  not hold — so Search Console reports it as such and an `Offer` nested in it draws no
+  Google's rules — it wants photos, a street address and coordinates, which the contract
+  does not hold — so Search Console reports it as such and an `Offer` nested in it draws no
   price in the results. The `AggregateRating` sits on a `LocalBusiness` subtype rated on
   its own site, which Google treats as self-serving and draws no stars for. Both are
-  still valid schema.org that states the page's facts; when the contract gains photos and
-  a location, they are the fields to add.
+  still valid schema.org that states the page's facts; when the contract gains photos, a
+  street and coordinates, they are the fields to add.
 - **It is untrusted text inside a `<script>`.** An owner writes the title and the
   description, and an HTML parser closes a script at the first `</script` whatever its
   type, so `JsonLd` (`shared/ui/json-ld.tsx`) writes through `serializeJsonLd`
@@ -1391,7 +1392,7 @@ list for the platform (`payoutsApi.countries`, read by the server render only in
 — `readPayoutCountries`, which answers `null` rather than throwing, so an API that cannot
 answer costs the form and not the page; an empty list gets its own card, since a select with
 nothing in it cannot be filled — and streamed in a `Suspense` boundary, so the heading and
-the fees do not wait for it). Their names are built by the server render (`countryOptions`,
+the fees do not wait for it). Their names are built by the server render (`countryOptions` in `shared/lib`,
 `Intl.DisplayNames`) and handed to the form, so the browser's ICU never disagrees with the
 markup. Opening the account is the one request that waits past the transport's ten seconds
 (`timeoutMs` on `payoutsApi.open`): Stripe takes over four to open one. The action asks
@@ -1586,7 +1587,7 @@ rather than in `src/shared`.
 component that knows this application's `FieldErrors`, or one whose whole job is to
 navigate with `useRouter`. The test is the dependency, not the size — anything that would
 have to import from `#shared/*` or from `next/*` is not a primitive and does not go into
-the package. Twenty-two are exported from there: `PageHeading` — the title and the line
+the package. Twenty-three are exported from there: `PageHeading` — the title and the line
 under it at the top of a list screen —, `BackLink` — the ghost arrow link above a detail
 screen's heading, back to the list it was opened from —, `ButtonLink` — a `<Link>`
 wearing the button classes, the one spelling of "a link that looks like a button" (see
@@ -1603,7 +1604,9 @@ personal list when the event stream says it changed, and `FilterField`, `FilterS
 screen — the catalogue, the stays and the admin's listings and users — searches and pages
 with. `DateRange` and `NightCount` draw a range of days and the nights it spans — on the
 stay's page and card, the waitlist's card and the admin's stuck stays and bounced refunds.
-`JsonLd` writes a page's structured data (see "Metadata and structured data"). One more
+`JsonLd` writes a page's structured data (see "Metadata and structured data").
+`CountryPicker` is the searchable country box of the listing form, the listing filters and
+the payout form, over the names `countryOptions` (`shared/lib`) builds on the server. One more
 is internal to the boxes and not exported: `CharacterCount`, the room left in a bounded
 `FormField`. A component only one screen uses stays in that screen's slice, exactly as
 "pages first" says.

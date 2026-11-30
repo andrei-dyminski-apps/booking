@@ -109,6 +109,8 @@ const listings: Array<{
   owner: UserKey;
   title: string;
   description: string;
+  city: string;
+  country: string;
   pricePerNightCents: number;
   capacity: number;
   cancellationPolicy: CancellationPolicy;
@@ -127,6 +129,8 @@ const listings: Array<{
     pricePerNightCents: 12_000,
     capacity: 4,
     cancellationPolicy: CancellationPolicy.FLEXIBLE,
+    city: "Lisbon",
+    country: "PT",
     timeZone: "Europe/Lisbon",
     checkInTime: "15:00",
     nonRefundableDiscountBps: 1_000,
@@ -144,6 +148,8 @@ const listings: Array<{
     pricePerNightCents: 8_500,
     capacity: 6,
     cancellationPolicy: CancellationPolicy.MODERATE,
+    city: "Oslo",
+    country: "NO",
     timeZone: "Europe/Oslo",
     checkInTime: "16:00",
     weekdayPrices: { mon: 7_000, tue: 7_000, wed: 7_000, thu: 7_000 },
@@ -156,6 +162,8 @@ const listings: Array<{
     pricePerNightCents: 5_400,
     capacity: 2,
     cancellationPolicy: CancellationPolicy.FLEXIBLE,
+    city: "Prague",
+    country: "CZ",
     timeZone: "Europe/Prague",
     checkInTime: "14:00",
   },
@@ -167,6 +175,8 @@ const listings: Array<{
     pricePerNightCents: 21_000,
     capacity: 12,
     cancellationPolicy: CancellationPolicy.FIRM,
+    city: "Hudson",
+    country: "US",
     timeZone: "America/New_York",
     checkInTime: "15:00",
     nonRefundableDiscountBps: 1_500,
@@ -179,6 +189,8 @@ const listings: Array<{
     pricePerNightCents: 3_900,
     capacity: 1,
     cancellationPolicy: CancellationPolicy.LIMITED,
+    city: "Amsterdam",
+    country: "NL",
     timeZone: "Europe/Amsterdam",
     checkInTime: "15:00",
   },
@@ -190,6 +202,8 @@ const listings: Array<{
     pricePerNightCents: 16_500,
     capacity: 8,
     cancellationPolicy: CancellationPolicy.FIRM,
+    city: "Honolulu",
+    country: "US",
     timeZone: "Pacific/Honolulu",
     checkInTime: "16:00",
     weekdayPrices: { sat: 19_500, sun: 19_500 },
@@ -203,6 +217,8 @@ const listings: Array<{
     pricePerNightCents: 9_800,
     capacity: 3,
     cancellationPolicy: CancellationPolicy.MODERATE,
+    city: "Adelaide",
+    country: "AU",
     timeZone: "Australia/Adelaide",
     checkInTime: "14:00",
   },
@@ -214,6 +230,8 @@ const listings: Array<{
     pricePerNightCents: 7_200,
     capacity: 4,
     cancellationPolicy: CancellationPolicy.LIMITED,
+    city: "Vancouver",
+    country: "CA",
     timeZone: "America/Vancouver",
     checkInTime: "15:00",
   },

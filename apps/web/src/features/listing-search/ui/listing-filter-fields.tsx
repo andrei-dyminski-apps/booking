@@ -1,24 +1,42 @@
-import type { FieldErrors } from "#shared/lib";
-import { FilterField } from "#shared/ui";
+import { CITY_SEARCH_MIN_LENGTH } from "@repo/contracts";
+import type { CountryOption, FieldErrors } from "#shared/lib";
+import { CountryPicker, FilterField } from "#shared/ui";
 import type { ListingFilterValues } from "../model/listing-filters";
 
 /**
  * The boxes of `listingQuerySchema`, as the filter dialog of either listings screen draws
- * them — dates, prices and guests, one to a row in the grid the dialog puts them in. The
- * ordering is not one of them: it is the toolbar's select, carried by the form as a hidden
- * box of the dialog's own.
+ * them — city, country, dates, prices and guests, one to a row in the grid the dialog puts
+ * them in. The ordering is not one of them: it is the toolbar's select, carried by the
+ * form as a hidden box of the dialog's own.
  */
 export const ListingFilterFields = ({
   values,
   errors,
   earliest,
+  countries,
 }: {
   values: ListingFilterValues;
   errors: FieldErrors;
   /** The earliest today of any zone, from the server — see `CatalogueToolbar`. */
   earliest: string;
+  /** `countryOptions()`, from the server — see `CountryPicker`. */
+  countries: CountryOption[];
 }) => (
   <>
+    <FilterField
+      name="city"
+      label="City"
+      type="text"
+      value={values.city}
+      error={errors.city}
+      description={`Any part of the city's name, at least ${CITY_SEARCH_MIN_LENGTH} characters.`}
+    />
+    <CountryPicker
+      countries={countries}
+      name="country"
+      defaultValue={values.country}
+      errors={errors.country}
+    />
     <FilterField
       name="from"
       label="Check in"

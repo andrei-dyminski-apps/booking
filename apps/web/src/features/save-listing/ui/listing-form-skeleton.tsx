@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
 /**
- * The wait of `ListingForm`, box for box — the four fields, the time zone and the check-in
+ * The wait of `ListingForm`, box for box — the listing fields, the time zone and the check-in
  * beside each other, both price groups and the button row. It draws the form and nothing
  * around it: the card, the title and the line under it belong to each screen, which puts
  * this inside the same frame its page draws the form in, so the two cannot drift apart.
@@ -22,6 +22,10 @@ export const ListingFormSkeleton = ({
     <div className="flex flex-col gap-5">
       <BoxSkeleton label="w-12" />
       <BoxSkeleton label="w-24" box="h-24" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <BoxSkeleton label="w-10" />
+        <BoxSkeleton label="w-16" />
+      </div>
       <BoxSkeleton label="w-40" />
       <BoxSkeleton label="w-20" />
       <div className="grid gap-4 sm:grid-cols-2">

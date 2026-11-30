@@ -8,6 +8,8 @@ import {
 } from "./catalogue-search";
 
 const NO_FILTERS = {
+  city: "",
+  country: "",
   from: "",
   to: "",
   minPrice: "",
@@ -37,6 +39,31 @@ describe("readCatalogueSearch", () => {
     expect(query).toEqual({ limit: 20, sort: "newest" });
   });
 
+  it("keeps the destination in canonical links and removes its filters independently", () => {
+    const { query, values, canonical } = readCatalogueSearch({
+      country: "cz",
+      city: " Prague ",
+      sort: "priceAsc",
+      cursor: "next",
+    });
+
+    expect(query).toMatchObject({ city: "Prague", country: "CZ" });
+    expect(canonical).toBe(
+      "/listings?city=Prague&country=CZ&sort=priceAsc&cursor=next",
+    );
+    expect(activeFilters(values)).toContainEqual({
+      key: "city",
+      label: "City Prague",
+      href: "/listings?country=CZ&sort=priceAsc",
+    });
+    expect(activeFilters(values)).toContainEqual({
+      key: "country",
+      label: "Czechia",
+      href: "/listings?city=Prague&sort=priceAsc",
+    });
+    expect(clearedFiltersHref(values)).toBe("/listings?sort=priceAsc");
+  });
+
   it("reads the prices in the currency and asks the contract in cents", () => {
     const { query } = readCatalogueSearch({
       minPrice: "50",
@@ -51,6 +78,18 @@ describe("readCatalogueSearch", () => {
       maxPriceCents: 20_050,
       guests: 3,
     });
+  });
+
+  it("uses the same city spelling in URL reads and submitted links", () => {
+    const city = "Montre\u0301al";
+    const href = "/listings?city=Montr%C3%A9al";
+    const { query, values, canonical } = readCatalogueSearch({ city });
+
+    expect(query?.city).toBe("Montréal");
+    expect(values.city).toBe("Montréal");
+    expect(canonical).toBe(href);
+    expect(catalogueHref({ ...NO_FILTERS, city })).toBe(href);
+    expect(readCatalogueSearch({ city: "Montréal" }).canonical).toBeNull();
   });
 
   it("keeps half a date range out of the API and reports it under the second box", () => {
@@ -300,6 +339,8 @@ describe("catalogueHref", () => {
 
   it("round-trips: the link it writes parses back to the same question", () => {
     const values = {
+      city: "Prague",
+      country: "CZ",
       from: "2030-01-02",
       to: "2030-01-09",
       minPrice: "50",

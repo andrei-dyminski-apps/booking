@@ -29,6 +29,8 @@ const UNKNOWN_ID = "0b6f7f6e-2f4c-4a52-9a5e-8f1f6d2c3b4a";
 const input: CreateListingInput = {
   title: "Loft above the harbour",
   description: "Two rooms under the roof and a wall of glass facing the water.",
+  city: "Lisbon",
+  country: "PT",
   pricePerNightCents: cents(12_000),
   capacity: 4,
 };

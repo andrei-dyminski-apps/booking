@@ -46,6 +46,11 @@ test(
 
     // The way out is in the menu too, and leaves the visitor a stranger on the home page —
     // whose menu, checked once here rather than before every sign-in, is a stranger's.
+    // A short screen, where the menu sheet has to scroll to reach the account panel.
+    if (test.info().project.name === "phone") {
+      await page.setViewportSize({ width: 375, height: 375 });
+    }
+
     await signOutFromMenu(page);
 
     await expect(page).toHaveURL("/");

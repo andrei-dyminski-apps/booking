@@ -211,6 +211,8 @@ const chargeIdOf = (bookingId: string): string =>
 const listingInput: CreateListingInput = {
   title: "Loft above the harbour",
   description: "Two rooms under the roof and a wall of glass facing the water.",
+  city: "Lisbon",
+  country: "PT",
   pricePerNightCents: cents(12_035),
   capacity: 4,
 };

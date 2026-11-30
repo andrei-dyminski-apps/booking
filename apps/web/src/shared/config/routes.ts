@@ -33,6 +33,7 @@ export const ACCOUNT_DELETED_COOKIE = {
 } as const;
 
 export const DEMO_LOGIN_PARAM = "demo";
+export const CATALOGUE_FILTERS_ID = "catalogue-filters";
 
 /**
  * Every path of this application in one place: the proxy guards them, the pages link to

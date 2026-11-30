@@ -1,7 +1,6 @@
 import { randomInt } from "node:crypto";
 import { livePrice } from "../support/catalogue";
 import { expect, test } from "../support/fixtures";
-import { openFromMenu } from "../support/shell";
 import { EVERY_TARGET, TARGET } from "../target";
 import type { Page } from "@playwright/test";
 
@@ -51,7 +50,13 @@ test(
 
     await page.goto("/");
     await pages.check();
-    await openFromMenu(page, "Stays");
+    const findStay = page.getByRole("link", { name: "Find a stay" });
+    const dialog = page.getByRole("dialog", { name: "Filter the catalogue" });
+
+    await findStay.click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
 
     await expect(page).toHaveURL("/listings");
     await expect(
@@ -60,8 +65,6 @@ test(
     await pages.check();
 
     await page.getByRole("button", { name: "Filters" }).click();
-
-    const dialog = page.getByRole("dialog", { name: "Filter the catalogue" });
 
     await dialog
       .getByRole("spinbutton", { name: "Price from" })
@@ -81,6 +84,13 @@ test(
     ).toBeVisible();
     await expect(stays(page)).toHaveCount(20);
     await pages.check();
+
+    await findStay.click();
+    await expect(
+      dialog.getByRole("spinbutton", { name: "Price from" }),
+    ).toHaveValue(String(dollars));
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
 
     await page.getByRole("combobox", { name: "Sort by" }).click();
     await page.getByRole("option", { name: "Price: low to high" }).click();

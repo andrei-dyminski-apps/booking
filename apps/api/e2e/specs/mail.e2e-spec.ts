@@ -210,6 +210,8 @@ describe("Transactional mail", () => {
           .send({
             title: "Harbour loft",
             description: "A quiet loft above the harbour.",
+            city: "Lisbon",
+            country: "PT",
             pricePerNightCents: 12000,
             capacity: 4,
           })

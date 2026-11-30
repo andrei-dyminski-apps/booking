@@ -10,6 +10,7 @@ import {
   storedTimeZoneSchema,
   timeZoneSchema,
 } from "./check-in.js";
+import { COUNTRY_CODES } from "./country.js";
 import { dayMessage, earliestToday, isDay } from "./day.js";
 import { rule } from "./error-code.js";
 import { BASIS_POINTS, MAX_CHARGE } from "./money.js";
@@ -147,6 +148,67 @@ const nightPrice = (subject: string) =>
     .brand<"Cents">();
 
 /**
+ * A city as the host spells it, matched by the catalogue as a part of it in any case. It is
+ * NFC-normalized so that "Montréal" typed with a combining accent is the same city as the
+ * one typed with a precomposed letter, and refuses NUL, which PostgreSQL text cannot hold.
+ */
+const citySchema = z
+  .string({ error: rule("CITY_REQUIRED", "A city is required") })
+  .trim()
+  .normalize()
+  .min(1, { error: rule("CITY_REQUIRED", "A city is required") })
+  .max(100, {
+    error: rule(
+      "CITY_TOO_LONG",
+      "The city may not be longer than 100 characters",
+      { maximum: 100 },
+    ),
+  })
+  .refine((value) => !value.includes("\0"), {
+    error: rule("CITY_INVALID", "Enter a valid city"),
+  });
+
+/**
+ * The shortest city the catalogue searches for. It is matched as a part of the column, and
+ * three characters are exactly one trigram — the unit of `listings_city_trgm_idx`, so a
+ * shorter search could not use the index at all. The same floor as `LOOKUP_MIN_LENGTH`,
+ * which this module cannot import: `lookup.ts` reaches it through `booking.ts`.
+ */
+export const CITY_SEARCH_MIN_LENGTH = 3;
+
+const citySearchSchema = citySchema.min(CITY_SEARCH_MIN_LENGTH, {
+  error: rule(
+    "CITY_SEARCH_TOO_SHORT",
+    `Type at least ${CITY_SEARCH_MIN_LENGTH} characters of the city`,
+    { minimum: CITY_SEARCH_MIN_LENGTH },
+  ),
+});
+
+/** An ISO 3166-1 alpha-2 code, upper-cased: `listings_country_code_format` holds the column to it. */
+const countryCodes = new Set(COUNTRY_CODES);
+const countrySchema = z
+  .string({ error: rule("COUNTRY_REQUIRED", "A country is required") })
+  .trim()
+  .toUpperCase()
+  .min(1, {
+    error: rule("COUNTRY_REQUIRED", "A country is required"),
+    // An empty box is one refusal, not also a code off the list.
+    abort: true,
+  })
+  .refine((code) => countryCodes.has(code), {
+    error: rule("COUNTRY_UNKNOWN", "Choose a country from the list"),
+  });
+
+/**
+ * A country as a response carries it: what the API stored, which the database holds to two
+ * upper-case letters. Not checked against `COUNTRY_CODES` again on the way in, for the
+ * reason `storedTimeZoneSchema` is not: the reader's build of the list is not the API's —
+ * a web deployed before or after the API may not know a code the other does, and refusing
+ * it would take down a whole page or list over one field.
+ */
+const storedCountrySchema = z.string().length(2);
+
+/**
  * A place to stay, owned by exactly one account.
  *
  * `pricePerNightCents` is in whole cents of `CURRENCY` — 12050 is a hundred and twenty
@@ -188,6 +250,12 @@ export const listingSchema = z.object({
         { maximum: 2000 },
       ),
     }),
+  /**
+   * Where the place is: both required, because a guest choosing a stay needs to know where it
+   * is, and the catalogue's destination filter reads them.
+   */
+  city: citySchema,
+  country: storedCountrySchema,
   pricePerNightCents: nightPrice("A price per night"),
   capacity: z
     .int({
@@ -428,6 +496,11 @@ const listingInputFields = listingSchema
     nonRefundableDiscountBps:
       listingSchema.shape.nonRefundableDiscountBps.optional(),
     /**
+     * Checked against `COUNTRY_CODES` on the way in, unlike the stored code a response
+     * carries — see `storedCountrySchema`.
+     */
+    country: countrySchema,
+    /**
      * Optional for the reason the policy is: a listing created without them is in UTC with
      * check-in at 15:00, the database's defaults, and a `PATCH` without them leaves them as
      * they were. The stays already booked keep the ones they copied.
@@ -535,6 +608,8 @@ const queryDay = (subject: string) =>
 export const listingQuerySchema = z
   .object({
     ownerId: blank(z.uuid().optional()),
+    city: blank(citySearchSchema.optional()),
+    country: blank(countrySchema.optional()),
     from: blank(queryDay("A check-in date").optional()),
     to: blank(queryDay("A check-out date").optional()),
     minPriceCents: blank(

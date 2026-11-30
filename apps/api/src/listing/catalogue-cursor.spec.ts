@@ -8,6 +8,8 @@ const listing: Listing = {
   ownerId: "7e1a3d2f-2b3c-4d5e-9f6a-0b1c2d3e4f50",
   title: "Loft above the harbour",
   description: "Two rooms under the roof and a wall of glass facing the water.",
+  city: "Lisbon",
+  country: "PT",
   pricePerNightCents: cents(12_050),
   capacity: 4,
   cancellationPolicy: "FLEXIBLE",

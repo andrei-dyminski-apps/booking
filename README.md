@@ -434,6 +434,8 @@ send:
 
 | Parameter                        | What it narrows                                              |
 | -------------------------------- | ------------------------------------------------------------ |
+| `city`                           | a part of the city's name, in any case                       |
+| `country`                        | an ISO 3166-1 alpha-2 code, in any case                      |
 | `from`, `to`                     | free for those nights — both or neither, check-out exclusive |
 | `minPriceCents`, `maxPriceCents` | the nightly price, in whole cents like the column            |
 | `guests`                         | listings that hold at least that many                        |

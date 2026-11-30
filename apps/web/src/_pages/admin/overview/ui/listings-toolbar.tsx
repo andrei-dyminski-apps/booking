@@ -1,6 +1,11 @@
 import type { LookupOption } from "@repo/contracts";
 import { FieldError } from "@repo/ui/components/field";
-import { fieldMessages, messagesExcept, type FieldErrors } from "#shared/lib";
+import {
+  countryOptions,
+  fieldMessages,
+  messagesExcept,
+  type FieldErrors,
+} from "#shared/lib";
 import { FilterChips, SortSelect } from "#shared/ui";
 import {
   clearedFiltersHref,
@@ -39,6 +44,7 @@ export const ListingsToolbar = ({
           values={values}
           errors={errors}
           earliest={earliest}
+          countries={countryOptions()}
           count={filters.length}
           owner={owner}
         />

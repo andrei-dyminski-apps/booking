@@ -4,7 +4,7 @@ import { catalogueHref, readCatalogueSearch } from "./catalogue-search";
 
 const TITLE = "Stays";
 const DESCRIPTION =
-  "Every listing on offer, searched by dates, price and guests.";
+  "Every listing on offer, searched by destination, dates, price and guests.";
 
 /**
  * What to index of the catalogue is half of its SEO, and the answer is the bare

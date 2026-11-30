@@ -2,6 +2,7 @@ import { listingQuerySchema, type ListingQuery } from "@repo/contracts";
 import {
   listingFilterChips,
   listingSortOptions,
+  normalizeListingLocation,
   parseListingQuery,
   withoutListingFilters,
   type ListingFilterValues,
@@ -49,6 +50,10 @@ export function readListingsSearch(
 ): ListingsSearch {
   const values: FilterValues = {
     ownerId: singleParam(params.ownerId),
+    ...normalizeListingLocation({
+      city: singleParam(params.city),
+      country: singleParam(params.country),
+    }),
     from: singleParam(params.from),
     to: singleParam(params.to),
     minPrice: singleParam(params.minPrice),
@@ -71,7 +76,11 @@ export function readListingsSearch(
 
 /** A link to the admin's listings carrying these filters, and the next page when a cursor is handed over. */
 export function listingsHref(values: FilterValues, cursor?: string): string {
-  return filtersHref(ROUTES.admin, values, cursor);
+  return filtersHref(
+    ROUTES.admin,
+    { ...values, ...normalizeListingLocation(values) },
+    cursor,
+  );
 }
 
 /** The orderings the contract offers, each a link to this same search under it. */

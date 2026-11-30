@@ -22,9 +22,12 @@ import { breadcrumbJsonLd, inputOfCents, type JsonLdNode } from "#shared/lib";
  * value is rounded the way the page's summary rounds it, through `toFixed(1)` itself: a
  * `Math.round(x * 10)` parts with it at an average such as 87 / 20, which is 4.3 there.
  *
+ * The `address` is as much of one as the contract holds: the city and the country's code,
+ * which `addressCountry` takes as it is.
+ *
  * It is what a crawler reads the page by, not a rich result: Google's vacation-rental
- * result is a partner programme that also wants photos, an address and coordinates the
- * contract does not hold, and a rating a business states on its own site is one Google
+ * result is a partner programme that also wants photos, a street address and coordinates
+ * the contract does not hold, and a rating a business states on its own site is one Google
  * draws no stars for.
  */
 export function listingJsonLd(
@@ -41,6 +44,11 @@ export function listingJsonLd(
       url,
       name: listing.title,
       description: listing.description,
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: listing.city,
+        addressCountry: listing.country,
+      },
       containsPlace: {
         "@type": "Accommodation",
         occupancy: {

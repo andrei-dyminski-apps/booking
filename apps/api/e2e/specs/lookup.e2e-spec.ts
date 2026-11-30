@@ -17,6 +17,8 @@ import { hasCode, issueCodesOf } from "../support/api-error";
 
 const LISTING = {
   description: "Two rooms under the roof and a wall of glass.",
+  city: "Lisbon",
+  country: "PT",
   pricePerNightCents: 12_000,
   capacity: 4,
 };

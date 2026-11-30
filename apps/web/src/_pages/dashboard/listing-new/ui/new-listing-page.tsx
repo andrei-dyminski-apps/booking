@@ -2,6 +2,7 @@ import { earliestToday, Role } from "@repo/contracts";
 import { ListingForm } from "#features/save-listing";
 import { requireRole } from "#shared/api";
 import { ROUTES } from "#shared/config";
+import { countryOptions } from "#shared/lib";
 import { NewListingCard } from "./new-listing-card";
 
 export const NewListingPage = async () => {
@@ -9,7 +10,7 @@ export const NewListingPage = async () => {
 
   return (
     <NewListingCard>
-      <ListingForm earliest={earliestToday()} />
+      <ListingForm earliest={earliestToday()} countries={countryOptions()} />
     </NewListingCard>
   );
 };

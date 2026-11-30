@@ -3,7 +3,7 @@ import { DeleteListingButton } from "#features/delete-listing";
 import { ListingForm } from "#features/save-listing";
 import { requireRole } from "#shared/api";
 import { ROUTES } from "#shared/config";
-import { requireId } from "#shared/lib";
+import { countryOptions, requireId } from "#shared/lib";
 import { ownListing } from "../api/own-listing";
 import { EditListingCard } from "./edit-listing-card";
 
@@ -19,6 +19,7 @@ export const EditListingPage = async ({
       <ListingForm
         listing={listing}
         earliest={earliestToday()}
+        countries={countryOptions()}
         extraAction={<DeleteListingButton listingId={listing.id} />}
       />
     </EditListingCard>

@@ -2,6 +2,7 @@ import type { ListingQuery } from "@repo/contracts";
 import {
   listingFilterChips,
   listingSortOptions,
+  normalizeListingLocation,
   parseListingQuery,
   withoutListingFilters,
   type ListingFilterValues,
@@ -60,6 +61,10 @@ export function readCatalogueSearch(
   params: Record<string, string | string[] | undefined>,
 ): CatalogueSearch {
   const values: FilterValues = {
+    ...normalizeListingLocation({
+      city: singleParam(params.city),
+      country: singleParam(params.country),
+    }),
     from: singleParam(params.from),
     to: singleParam(params.to),
     minPrice: singleParam(params.minPrice),
@@ -88,7 +93,11 @@ export function readCatalogueSearch(
  * and every link below is written without one for that reason.
  */
 export function catalogueHref(values: FilterValues, cursor?: string): string {
-  return filtersHref(ROUTES.catalogue, values, cursor);
+  return filtersHref(
+    ROUTES.catalogue,
+    { ...values, ...normalizeListingLocation(values) },
+    cursor,
+  );
 }
 
 /**

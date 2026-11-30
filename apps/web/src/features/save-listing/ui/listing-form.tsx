@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { useController } from "react-hook-form";
 import { createListingSchema, type ListingDetail } from "@repo/contracts";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -11,8 +12,8 @@ import {
 import { Input } from "@repo/ui/components/input";
 import { Textarea } from "@repo/ui/components/textarea";
 import { ROUTES } from "#shared/config";
-import { useActionForm } from "#shared/lib";
-import { ButtonLink, FormField } from "#shared/ui";
+import { messagesOf, useActionForm, type CountryOption } from "#shared/lib";
+import { ButtonLink, CountryPicker, FormField } from "#shared/ui";
 import { saveListingAction } from "../api/save-listing-action";
 import { toNumber } from "../lib/to-number";
 import {
@@ -41,6 +42,7 @@ import { PricingFields } from "./pricing-fields";
 export const ListingForm = ({
   listing,
   earliest,
+  countries,
   cancelHref = ROUTES.dashboard,
   extraAction,
 }: {
@@ -52,6 +54,8 @@ export const ListingForm = ({
    * passed since it was read — those are left off rather than handed back to be refused.
    */
   earliest: string;
+  /** `countryOptions()`, from the server — see `CountryPicker`. */
+  countries: CountryOption[];
   /** Where "Cancel" leads: the section of whoever is editing — an owner's or the admin's. */
   cancelHref?: string;
   /**
@@ -67,6 +71,19 @@ export const ListingForm = ({
     action: saveListingAction.bind(null, listing?.id ?? null),
     schema: listingFormSchema,
     defaultValues: listingFormValues(listing, earliest),
+  });
+  const {
+    field: {
+      ref: countryRef,
+      name: countryFieldName,
+      value: country,
+      onChange: onCountryChange,
+      onBlur: onCountryBlur,
+    },
+    fieldState: countryState,
+  } = useController({
+    control: form.control,
+    name: "country",
   });
 
   return (
@@ -98,6 +115,31 @@ export const ListingForm = ({
               <Textarea {...control} size="lg" rows={4} disabled={pending} />
             )}
           </FormField>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              form={form}
+              name="city"
+              label="City"
+              limit={createListingSchema.shape.city.maxLength}
+            >
+              {(control) => <Input {...control} size="lg" disabled={pending} />}
+            </FormField>
+            <CountryPicker
+              countries={countries}
+              name={countryFieldName}
+              value={country}
+              onChange={(code) => {
+                // A listing requires a country: a deselection keeps the one chosen.
+                if (code !== "") onCountryChange(code);
+              }}
+              onBlur={onCountryBlur}
+              inputRef={countryRef}
+              errors={messagesOf(countryState.error)}
+              disabled={pending}
+              clearable={false}
+            />
+          </div>
 
           <FormField
             form={form}

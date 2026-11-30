@@ -321,6 +321,11 @@ model Listing {
   ownerId            String             @map("owner_id") @db.Uuid
   title              String
   description        String
+  /// Where the place is, both required — `citySchema` and `countrySchema` in
+  /// `@repo/contracts`. `listings_country_code_format` (raw SQL) holds the country to two
+  /// upper-case letters; which codes exist is the contract's `COUNTRY_CODES`.
+  city               String             @db.VarChar(100)
+  country            String             @db.VarChar(2)
   pricePerNightCents Int                @map("price_per_night_cents")
   capacity           Int
   /// How much a guest's cancellation refunds, and until when — `CANCELLATION_TERMS` in
@@ -372,6 +377,10 @@ model Listing {
   /// Prisma declares no extensions — and three characters, the shortest search the
   /// contract takes, are exactly one trigram.
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "listings_title_trgm_idx")
+  /// The catalogue's `city` filter, matched the same way — any part of it, regardless of
+  /// case (`GET /listings?city=`) — and floored at three characters by the contract for the
+  /// same reason.
+  @@index([city(ops: raw("gin_trgm_ops"))], type: Gin, map: "listings_city_trgm_idx")
   /// The indexes the catalogue reads by are not here, and cannot be: both are partial on
   /// `deleted_at IS NULL` — the condition every read of this table outside a stay carries
   /// — and each is ordered by a pair the keyset cursor of `GET /listings` names,

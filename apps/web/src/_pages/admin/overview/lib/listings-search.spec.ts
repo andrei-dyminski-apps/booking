@@ -9,6 +9,8 @@ import {
 
 const NO_FILTERS = {
   ownerId: "",
+  city: "",
+  country: "",
   from: "",
   to: "",
   minPrice: "",
@@ -63,6 +65,16 @@ describe("readListingsSearch", () => {
     expect(activeFilters(values)).toEqual([
       { key: "ownerId", label: "Owner smith", href: "/admin" },
     ]);
+  });
+
+  it("canonicalizes a decomposed city name in URL reads and submitted links", () => {
+    const city = "Montre\u0301al";
+    const href = "/admin?city=Montr%C3%A9al";
+    const { query, canonical } = readListingsSearch({ city });
+
+    expect(query?.city).toBe("Montréal");
+    expect(canonical).toBe(href);
+    expect(listingsHref({ ...NO_FILTERS, city })).toBe(href);
   });
 
   it("refuses half a date range under the check-out box", () => {
