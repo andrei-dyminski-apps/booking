@@ -1,7 +1,12 @@
 "use server";
 
 import { refresh, revalidateTag, updateTag } from "next/cache";
-import { createListingSchema, type CreateListingInput } from "@repo/contracts";
+import {
+  createListingSchema,
+  updateListingSchema,
+  type CreateListingInput,
+  type ListingAddress,
+} from "@repo/contracts";
 import { listingsApi, redirectToListingsSection } from "#shared/api";
 import { CATALOGUE_TAG, listingTag } from "#shared/config";
 import { toFieldErrors, toFormErrors, type FormErrors } from "#shared/lib";
@@ -9,7 +14,7 @@ import { toFieldErrors, toFormErrors, type FormErrors } from "#shared/lib";
 /**
  * One action for both screens, because the form is one form: creating a listing and
  * editing one submit the same fields — the four of the row and the exceptions to its price
- * — and which of the two happens is decided by whether the page bound an id to it.
+ * — and which of the two happens is decided by whether the form hands it a listing.
  *
  * `createListingSchema` validates both, and it has already validated the same values in
  * the browser — this is the endpoint's own parse, because an action is reachable by
@@ -20,10 +25,18 @@ import { toFieldErrors, toFormErrors, type FormErrors } from "#shared/lib";
  * produce.
  */
 export async function saveListingAction(
-  listingId: string | null,
+  /**
+   * The listing being edited and the `updatedAt` it was read at, or `null` for a new one.
+   * The stamp goes to the API as `expectedUpdatedAt`, so a save made against a copy that
+   * somebody else has saved over since is refused rather than written over theirs.
+   * `keepsAddress` leaves the address out of the `PATCH`, so the API keeps the stored one —
+   * and refuses a move to another city or country that has not said what becomes of it.
+   */
+  edited: { id: string; updatedAt: string; keepsAddress: boolean } | null,
   _state: FormErrors,
   values: CreateListingInput,
 ): Promise<FormErrors> {
+  const listingId = edited?.id ?? null;
   const parsed = createListingSchema.safeParse(values);
 
   if (!parsed.success) {
@@ -31,10 +44,16 @@ export async function saveListingAction(
   }
 
   try {
-    if (listingId === null) {
+    if (edited === null) {
       await listingsApi.create(parsed.data);
     } else {
-      await listingsApi.update(listingId, parsed.data);
+      const { address, ...fields } = parsed.data;
+
+      await listingsApi.update(edited.id, {
+        ...fields,
+        ...(edited.keepsAddress ? {} : { address }),
+        expectedUpdatedAt: edited.updatedAt,
+      });
     }
   } catch (error) {
     return toFormErrors(error);
@@ -63,5 +82,31 @@ export async function saveListingAction(
 
   // Back to the section the author works from — an owner's dashboard, or the admin's list
   // of every listing.
+  return redirectToListingsSection();
+}
+
+export async function correctListingAddressAction(
+  id: string,
+  expectedUpdatedAt: string,
+  _state: FormErrors,
+  values: { address: ListingAddress },
+): Promise<FormErrors> {
+  const parsed = updateListingSchema.safeParse({
+    address: values.address,
+    expectedUpdatedAt,
+  });
+  if (!parsed.success) {
+    return { message: null, fields: toFieldErrors(parsed.error.issues) };
+  }
+
+  try {
+    await listingsApi.update(id, parsed.data);
+  } catch (error) {
+    return toFormErrors(error);
+  }
+
+  updateTag(listingTag(id));
+  refresh();
+
   return redirectToListingsSection();
 }

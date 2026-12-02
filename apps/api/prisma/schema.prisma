@@ -20,6 +20,11 @@ model Booking {
   from      DateTime @map("from_date") @db.Date
   to        DateTime @map("to_date") @db.Date
   createdAt DateTime @default(now()) @map("created_at")
+  /// The address, with its city and country, of a stay no longer ahead: completed, ended
+  /// early, cancelled or expired. Saved the first time the listing's address or place
+  /// changes after that, unless the change is an admin's correction of the address, which
+  /// such a stay takes too. Until then the listing still supplies it.
+  completedAddress Json? @map("completed_address")
 
   /// The lifecycle of the stay. A booking is born a hold (`PENDING_PAYMENT`) that holds
   /// the slot for the length of `expiresAt`; phase 6 turns a paid one `CONFIRMED`.
@@ -326,6 +331,10 @@ model Listing {
   /// upper-case letters; which codes exist is the contract's `COUNTRY_CODES`.
   city               String             @db.VarChar(100)
   country            String             @db.VarChar(2)
+  /// The private street address for check-in, `listingAddressSchema` of the contract, read
+  /// back through `readListingAddress`. Stays still ahead read it from here. A stay no
+  /// longer ahead keeps its old address when this one changes.
+  address            Json
   pricePerNightCents Int                @map("price_per_night_cents")
   capacity           Int
   /// How much a guest's cancellation refunds, and until when — `CANCELLATION_TERMS` in
@@ -723,6 +732,8 @@ enum NotificationType {
   HOST_CANCELLATIONS_THRESHOLD
   REVIEW_RECEIVED
   WAITLIST_AVAILABLE
+  BOOKING_ADDRESS_CORRECTED
+  LISTING_ADDRESS_CORRECTED
 }
 
 /// Something that happened which one account should hear about. `type` and `data` are one

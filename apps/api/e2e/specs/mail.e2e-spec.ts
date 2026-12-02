@@ -212,6 +212,7 @@ describe("Transactional mail", () => {
             description: "A quiet loft above the harbour.",
             city: "Lisbon",
             country: "PT",
+            address: { addressLine1: "1 Quay Street" },
             pricePerNightCents: 12000,
             capacity: 4,
           })

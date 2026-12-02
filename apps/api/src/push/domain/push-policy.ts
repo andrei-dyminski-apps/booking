@@ -24,6 +24,8 @@ export function pushGroupOf(type: NotificationType): PushGroup {
     case "BOOKING_CANCELLED":
     case "BOOKING_EXPIRED":
     case "BOOKING_CONFIRMED":
+    case "BOOKING_ADDRESS_CORRECTED":
+    case "LISTING_ADDRESS_CORRECTED":
     case "STAY_ENDED_EARLY":
       return "stays";
     case "PAYMENT_REFUNDED":

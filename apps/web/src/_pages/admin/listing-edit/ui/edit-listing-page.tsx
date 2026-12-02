@@ -1,6 +1,10 @@
 import { earliestToday, Role } from "@repo/contracts";
 import { DeleteListingButton } from "#features/delete-listing";
-import { ListingForm } from "#features/save-listing";
+import {
+  ListingForm,
+  ListingFormCard,
+  RetiredAddressForm,
+} from "#features/save-listing";
 import { requireRole } from "#shared/api";
 import { ROUTES } from "#shared/config";
 import { countryOptions, requireId } from "#shared/lib";
@@ -22,10 +26,22 @@ export const EditListingPage = async ({
 
   const listing = await anyListing(id);
 
+  if (listing.retired) {
+    return (
+      <ListingFormCard
+        title="Correct check-in address"
+        description={`${listing.title} is retired. The host and guests with confirmed upcoming stays will be notified of changes.`}
+      >
+        <RetiredAddressForm listing={listing} cancelHref={ROUTES.admin} />
+      </ListingFormCard>
+    );
+  }
+
   return (
     <EditListingCard>
       <ListingForm
         listing={listing}
+        canCorrectBookedAddress
         earliest={earliestToday()}
         countries={countryOptions()}
         cancelHref={ROUTES.admin}

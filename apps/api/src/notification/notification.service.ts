@@ -10,7 +10,10 @@ import { readCursor } from "../common/paging";
 import { RealtimeService } from "../realtime/realtime.service";
 import { unreadFieldsOf, type UnreadCounts } from "../unread/unread.types";
 import { decodeCursor, encodeCursor } from "./notification-cursor";
-import { NotificationRepository } from "./notification.repository";
+import {
+  NotificationRepository,
+  type CreatedNotification,
+} from "./notification.repository";
 
 /** The feed has one ordering — see `notificationSortSchema`. */
 const SORT = "newest";
@@ -22,7 +25,8 @@ const SORT = "newest";
  * the event loses nothing but its timing — the next `sync` of the stream restates the
  * count, and the feed is read from the table.
  *
- * Other modules reach it through `notify` alone. The messages between users do not: a
+ * A caller that records its notice in its own transaction calls `publishCreated` after
+ * commit. Other callers go through `notify`. The messages between users do not: a
  * message is a row of its own with an unread state of its own, and a notice per message
  * would bury everything else on the bell — `ConversationService` publishes its events
  * itself.
@@ -53,18 +57,24 @@ export class NotificationService {
       // Nobody to tell: the account is gone or erased, and nothing was stored.
       if (created === null) return;
 
-      const { notification, count } = created;
-
-      await this.realtimeService.publish(userId, {
-        type: "notification.created",
-        notification,
-        ...unreadFieldsOf(count),
-      });
+      await this.publishCreated(userId, created);
     } catch (error) {
       this.logger.error(
         `Could not notify user ${userId} of ${content.type}: ${String(error)}`,
       );
     }
+  }
+
+  /** Announces a notice whose transaction has committed. */
+  publishCreated(
+    userId: string,
+    { notification, count }: CreatedNotification,
+  ): Promise<void> {
+    return this.realtimeService.publish(userId, {
+      type: "notification.created",
+      notification,
+      ...unreadFieldsOf(count),
+    });
   }
 
   /**

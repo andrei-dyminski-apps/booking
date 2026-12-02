@@ -3,7 +3,7 @@ import { ApiResponseError, ApiUnreachableError } from "../../api/http-client";
 import { messagesOf, toFieldErrors, toFormErrors } from "./form-errors";
 
 describe("toFieldErrors", () => {
-  it("groups messages under the first path segment", () => {
+  it("groups the messages of one field under its name", () => {
     expect(
       toFieldErrors([
         { path: ["email"], message: "Invalid email" },
@@ -13,6 +13,18 @@ describe("toFieldErrors", () => {
     ).toEqual({
       email: ["Invalid email", "Required"],
       password: ["Too short"],
+    });
+  });
+
+  it("keys a box inside a group by its dotted path, the name react-hook-form gives it", () => {
+    expect(
+      toFieldErrors([
+        { path: ["address", "latitude"], message: "Enter both" },
+        { path: ["pricing", "dates", 0, "date"], message: "In the past" },
+      ]),
+    ).toEqual({
+      "address.latitude": ["Enter both"],
+      "pricing.dates.0.date": ["In the past"],
     });
   });
 

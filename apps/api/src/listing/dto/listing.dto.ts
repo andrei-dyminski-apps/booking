@@ -2,6 +2,7 @@ import { createZodDto } from "nestjs-zod";
 import {
   availabilityQuerySchema,
   createListingSchema,
+  editableListingSchema,
   listingAvailabilitySchema,
   listingDetailSchema,
   listingPageSchema,
@@ -25,6 +26,7 @@ export class CreateListingDto extends createZodDto(
       "A top-floor loft with a balcony over the water, a full kitchen and a desk by the window.",
     city: "Lisbon",
     country: "PT",
+    address: { addressLine1: "1 Quay Street" },
     pricePerNightCents: 12_000,
     capacity: 3,
     cancellationPolicy: "MODERATE",
@@ -38,6 +40,8 @@ export class CreateListingDto extends createZodDto(
 export class UpdateListingDto extends createZodDto(
   withExample(updateListingSchema, { pricePerNightCents: 13_500, capacity: 4 }),
 ) {}
+
+export class EditableListingDto extends createZodDto(editableListingSchema) {}
 
 export class ListingDto extends createZodDto(listingSchema) {}
 

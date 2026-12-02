@@ -19,6 +19,10 @@ import { PAGING } from "./query.js";
  * - `STAY_ENDED_EARLY` — a stay the recipient is one side of was ended before its check-out
  *   by its guest or an admin; `checkOut` is the day it now ends, and the nights after it are
  *   on offer again. `to` is the check-out it was booked to.
+ * - `BOOKING_ADDRESS_CORRECTED` — the check-in address of a confirmed stay the recipient
+ *   is the guest of was corrected; the stay's page reads the address as it is now.
+ * - `LISTING_ADDRESS_CORRECTED` — somebody other than the recipient (an admin) changed the
+ *   check-in address of the recipient's listing.
  * - `BOOKING_CONFIRMED` — a hold the recipient is one side of was paid and is now a stay;
  *   the payment provider said so rather than either of them, so both sides hear.
  * - `PAYMENT_REFUNDED` — money the guest paid went back to them without a cancellation of
@@ -66,6 +70,8 @@ export const notificationTypeSchema = z.enum([
   "BOOKING_CANCELLED",
   "BOOKING_EXPIRED",
   "BOOKING_CONFIRMED",
+  "BOOKING_ADDRESS_CORRECTED",
+  "LISTING_ADDRESS_CORRECTED",
   "STAY_ENDED_EARLY",
   "PAYMENT_REFUNDED",
   "PAYMENT_DISPUTED",
@@ -109,6 +115,20 @@ const bookingExpiredSchema = z.object({
 const bookingConfirmedSchema = z.object({
   type: z.literal(NotificationType.BOOKING_CONFIRMED),
   data: stayNoticeSchema.extend({ recipient: stayPartySchema }),
+});
+
+const bookingAddressCorrectedSchema = z.object({
+  type: z.literal(NotificationType.BOOKING_ADDRESS_CORRECTED),
+  data: stayNoticeSchema,
+});
+
+const listingAddressCorrectedSchema = z.object({
+  type: z.literal(NotificationType.LISTING_ADDRESS_CORRECTED),
+  data: z.object({
+    listingId: z.uuid(),
+    listingTitle: z.string(),
+    retired: z.boolean().optional(),
+  }),
 });
 
 /**
@@ -294,6 +314,8 @@ export const notificationContentSchema = z.discriminatedUnion("type", [
   bookingCancelledSchema,
   bookingExpiredSchema,
   bookingConfirmedSchema,
+  bookingAddressCorrectedSchema,
+  listingAddressCorrectedSchema,
   stayEndedEarlySchema,
   paymentRefundedSchema,
   paymentDisputedSchema,
@@ -324,6 +346,8 @@ export const notificationSchema = z.discriminatedUnion("type", [
   bookingCancelledSchema.extend(stored),
   bookingExpiredSchema.extend(stored),
   bookingConfirmedSchema.extend(stored),
+  bookingAddressCorrectedSchema.extend(stored),
+  listingAddressCorrectedSchema.extend(stored),
   stayEndedEarlySchema.extend(stored),
   paymentRefundedSchema.extend(stored),
   paymentDisputedSchema.extend(stored),

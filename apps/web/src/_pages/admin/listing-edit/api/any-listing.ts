@@ -1,21 +1,15 @@
-import type { ListingDetail } from "@repo/contracts";
+import type { EditableListing } from "@repo/contracts";
 import { listingsApi } from "#shared/api";
-import { listingTag } from "#shared/config";
 import { orNotFound } from "#shared/lib";
 
 /**
- * The row this screen edits, whoever owns it. The owner's screen narrows the same read to
- * the session's own rows (`own-listing.ts`); an admin's is every row, which is the API's
- * rule written from this side — `ownsOrIsAdmin` lets an admin through on any listing.
+ * The row this screen edits, whoever owns it, with its private check-in address. The same
+ * read as the owner's screen (`own-listing.ts`): the API answers an admin every listing,
+ * which is `ownsOrIsAdmin` written from its side.
  *
- * Cached and tagged like every other read of one listing: the answer is public and the
- * same for everybody, and `updateTag` in the action that saves it is what keeps the admin
- * from editing a stale copy.
+ * Not cached: the address is private, so the answer is personal and `no-store` on both
+ * sides — and a fresh read is also what keeps the admin from editing a stale copy.
  */
-export function anyListing(id: string): Promise<ListingDetail> {
-  return orNotFound(
-    listingsApi.get(id, {
-      next: { revalidate: false, tags: [listingTag(id)] },
-    }),
-  );
+export function anyListing(id: string): Promise<EditableListing> {
+  return orNotFound(listingsApi.editable(id));
 }

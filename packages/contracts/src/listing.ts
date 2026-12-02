@@ -81,6 +81,14 @@ export const RATE_UNDER_NON_REFUNDABLE_POLICY =
   "A listing whose cancellation policy already refunds nothing cannot offer a non-refundable rate";
 
 /**
+ * Why a `PATCH` moving a listing to another city or country without naming its check-in
+ * address is refused (`LISTING_ADDRESS_CONFIRMATION_REQUIRED`). The edit form knows the
+ * refusal before sending and words it with the same sentence.
+ */
+export const LISTING_ADDRESS_CONFIRMATION_REQUIRED =
+  "Confirm or update the check-in address to change the city or country";
+
+/**
  * The two rules every price on this contract obeys, as checks rather than as a wrapper
  * schema: `.check(...MONEY)` leaves each of them a plain number schema, so the one the
  * catalogue coerces out of a query string and the one a body carries stay the kinds they
@@ -467,6 +475,120 @@ export const listingDetailSchema = listingSchema.extend({
   pricing: listingPricingSchema,
 });
 
+const addressText = z
+  .string()
+  .trim()
+  .normalize()
+  // JSONB rejects NUL and unpaired UTF-16 surrogates, even escaped.
+  .refine((value) => !value.includes("\0") && !/[\uD800-\uDFFF]/u.test(value), {
+    error: rule("ADDRESS_FIELD_INVALID", "Enter valid address text"),
+  });
+
+const addressLine = addressText.max(200, {
+  error: rule("ADDRESS_FIELD_TOO_LONG", "Use at most 200 characters", {
+    maximum: 200,
+  }),
+});
+const addressField = addressText.max(100, {
+  error: rule("ADDRESS_FIELD_TOO_LONG", "Use at most 100 characters", {
+    maximum: 100,
+  }),
+});
+
+function coordinate(limit: number, message: string) {
+  const error = rule("ADDRESS_COORDINATES_INVALID", message);
+  return z
+    .number({ error })
+    .min(-limit, { error })
+    .max(limit, { error })
+    .optional();
+}
+
+/** An optional part is left out rather than sent empty, so no stored address holds `""`. */
+const notBlank = {
+  error: rule("ADDRESS_FIELD_INVALID", "Leave the field out instead of empty"),
+};
+
+const addressFields = z.object({
+  addressLine1: addressLine.min(1, {
+    error: rule("ADDRESS_REQUIRED", "Enter the street address"),
+  }),
+  addressLine2: addressLine.min(1, notBlank).optional(),
+  postalCode: addressField.min(1, notBlank).optional(),
+  district: addressField.min(1, notBlank).optional(),
+  latitude: coordinate(90, "Enter a latitude between −90 and 90"),
+  longitude: coordinate(180, "Enter a longitude between −180 and 180"),
+});
+
+const coordinatePairError = rule(
+  "ADDRESS_COORDINATES_INCOMPLETE",
+  "Enter both latitude and longitude",
+);
+
+/**
+ * The private street address a listing is reached by, required of every listing — never on
+ * a public read. Its owner and an admin read it through `GET /listings/:id/edit`; a stay
+ * carries it as `bookingAddressSchema`. The city and the country are the listing's own
+ * fields, so they are not repeated here.
+ */
+export const listingAddressSchema = addressFields
+  .refine(
+    ({ latitude, longitude }) =>
+      longitude === undefined || latitude !== undefined,
+    { error: coordinatePairError, path: ["latitude"] },
+  )
+  .refine(
+    ({ latitude, longitude }) =>
+      latitude === undefined || longitude !== undefined,
+    { error: coordinatePairError, path: ["longitude"] },
+  );
+/**
+ * `locationLocked`: a pending or previously paid booking fixes the city and the country —
+ * a stay's history keeps naming the property it was at. `addressLocked`: a guest with a
+ * stay still ahead (a pending request, or a confirmed stay whose check-out day has not
+ * passed and that was not ended early) is due at the stored address, so only an admin may
+ * correct it.
+ */
+export const editableListingSchema = listingDetailSchema.extend({
+  address: listingAddressSchema,
+  locationLocked: z.boolean(),
+  addressLocked: z.boolean(),
+  retired: z.boolean(),
+});
+
+/**
+ * The listing's address as a stay shows it, with the listing's city and country — read off
+ * the listing while a stay is still ahead, and preserved once it is not — completed, ended
+ * early, cancelled or expired — when the listing's address or place changes. An admin's
+ * correction of the address is not such a change: it reaches every stay still reading it.
+ */
+export const bookingAddressSchema = listingAddressSchema.safeExtend({
+  city: citySchema,
+  country: storedCountrySchema,
+});
+
+export type ListingAddress = z.infer<typeof listingAddressSchema>;
+export type EditableListing = z.infer<typeof editableListingSchema>;
+export type BookingAddress = z.infer<typeof bookingAddressSchema>;
+
+/**
+ * Whether two addresses say the same thing, part by part — an absent optional part and an
+ * empty one alike, the text compared as the schema stores it. The API decides by it whether
+ * a `PATCH` corrected the address; the edit form, whether its boxes still hold the stored one.
+ */
+export function sameAddress(a: ListingAddress, b: ListingAddress): boolean {
+  const text = (value: string | undefined) => (value ?? "").trim().normalize();
+
+  return (
+    text(a.addressLine1) === text(b.addressLine1) &&
+    text(a.addressLine2) === text(b.addressLine2) &&
+    text(a.postalCode) === text(b.postalCode) &&
+    text(a.district) === text(b.district) &&
+    a.latitude === b.latitude &&
+    a.longitude === b.longitude
+  );
+}
+
 /**
  * `ownerId` is omitted rather than optional: the owner is the signed-in user, taken from
  * the session on the server. Accepting it from the client would make the field a way to
@@ -500,6 +622,15 @@ const listingInputFields = listingSchema
      * carries — see `storedCountrySchema`.
      */
     country: countrySchema,
+    /**
+     * Required on create; left out, a `PATCH` keeps the stored address. A `PATCH` that
+     * moves the listing to another city or country has to name the address too — the same
+     * one to keep it — or it is refused (`LISTING_ADDRESS_CONFIRMATION_REQUIRED`). A pending
+     * or previously paid booking locks the city and country. While a guest's stay is still
+     * ahead, only an admin can correct the address. Guests with confirmed stays ahead are
+     * told of a corrected address, and the owner of one corrected by somebody else.
+     */
+    address: listingAddressSchema,
     /**
      * Optional for the reason the policy is: a listing created without them is in UTC with
      * check-in at 15:00, the database's defaults, and a `PATCH` without them leaves them as
@@ -554,9 +685,32 @@ export const createListingSchema = withRateRule(listingInputFields);
 export const updateListingSchema = withRateRule(
   listingInputFields
     .partial()
-    .refine((listing) => Object.keys(listing).length > 0, {
-      error: rule("NO_FIELDS_PROVIDED", "At least one field must be provided"),
-    }),
+    .extend({
+      /**
+       * The listing's `updatedAt` as the caller last read it — the version an edit was made
+       * against. Given, the `PATCH` is refused with `LISTING_CHANGED` (`409`) when the row
+       * has been saved since, so a form opened before somebody else's save cannot write its
+       * stale copy over it. Left out, the last save wins, as before.
+       */
+      expectedUpdatedAt: z.iso
+        .datetime({
+          error: rule(
+            "LISTING_VERSION_MALFORMED",
+            "Send the listing's updatedAt as it was read",
+          ),
+        })
+        .optional(),
+    })
+    .refine(
+      (listing) =>
+        Object.keys(listing).some((key) => key !== "expectedUpdatedAt"),
+      {
+        error: rule(
+          "NO_FIELDS_PROVIDED",
+          "At least one field must be provided",
+        ),
+      },
+    ),
 );
 
 export const listingListSchema = z.array(listingSchema);

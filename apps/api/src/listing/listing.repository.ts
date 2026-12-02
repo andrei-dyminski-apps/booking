@@ -1,8 +1,17 @@
 import { Injectable } from "@nestjs/common";
-import { earliestToday, weekdaySchema, type Weekday } from "@repo/contracts";
+import {
+  BookingStatus,
+  earliestToday,
+  isStayAhead,
+  NotificationType,
+  sameAddress,
+  weekdaySchema,
+  type Weekday,
+} from "@repo/contracts";
 import { cents } from "../payment/domain/money";
 import type {
   CreateListingInput,
+  EditableListing,
   Listing,
   ListingDetail,
   ListingPricing,
@@ -14,11 +23,14 @@ import {
   holdsTheSlot,
   overlapping,
 } from "../booking/infrastructure/booking-where";
-import {
-  type Prisma,
-  type Listing as ListingRow,
-} from "../generated/prisma/client";
+import { Prisma, type Listing as ListingRow } from "../generated/prisma/client";
 import { afterCreatedAt, CREATED_AT_ORDER, type Page } from "../common/paging";
+import { toIsoDate } from "../common/iso-date";
+import {
+  lockNotificationRecipient,
+  recordNotification,
+  type CreatedNotification,
+} from "../notification/notification.repository";
 import { escapeLike } from "../prisma/escape-like";
 import {
   isCheckViolation,
@@ -26,12 +38,27 @@ import {
   PrismaErrorCode,
 } from "../prisma/prisma.errors";
 import { PrismaService } from "../prisma/prisma.service";
+import { readListingAddress } from "./listing-address";
 import {
+  ListingAddressConfirmationRequiredError,
+  ListingChangedError,
+  ListingLocationLockedError,
   OwnerNotFoundError,
   RateUnderNonRefundablePolicyError,
 } from "./listing.errors";
 import { toPricing } from "./listing-pricing";
 import type { CatalogueCursor } from "./catalogue-cursor";
+
+export type ListingUpdate = {
+  listing: Listing;
+  notices: { userId: string; created: CreatedNotification }[];
+};
+
+export type ListingUpdateAccess = {
+  canCorrectBookedAddress: boolean;
+  includeRetired: boolean;
+  ownerToNotify: string | null;
+};
 
 /**
  * Every query the module makes, and the whole of its knowledge about how a listing is
@@ -40,9 +67,10 @@ import type { CatalogueCursor } from "./catalogue-cursor";
  * sees neither Prisma nor a row.
  *
  * It is also where the application keeps its knowledge that a retired listing is a row
- * rather than an absence. The condition is `STILL_OFFERED` below, every read of this
- * class is already narrowed by it, and a caller cannot forget a filter it has no way to
- * spell. That is what makes the soft delete affordable — the rule is written once.
+ * rather than an absence. `STILL_OFFERED` narrows every read and write here unless the
+ * call says otherwise, and only an admin's do: `findEditable` without an owner, and
+ * `findById` and `update` with `includeRetired`, so an admin can correct the address of a
+ * retired listing whose stays still use it.
  *
  * Three queries over `listings` are written outside this file, and each says whether it
  * narrows. `BookingRepository.findByIdWithListingOwner` deliberately does not, because it
@@ -101,13 +129,46 @@ export class ListingRepository {
     return rows.map(toListing);
   }
 
-  /** `null` for a retired row as well: to everyone reading it, that listing is gone. */
-  async findById(id: string): Promise<Listing | null> {
+  async findById(
+    id: string,
+    { includeRetired = false } = {},
+  ): Promise<Listing | null> {
     const row = await this.prismaService.listing.findFirst({
-      where: { id, ...STILL_OFFERED },
+      where: { id, ...(includeRetired ? {} : STILL_OFFERED) },
     });
 
     return row === null ? null : toListing(row);
+  }
+
+  /**
+   * `findDetailById` with the private address beside it — what the edit form reads. Given an
+   * owner, a row of anybody else's is `null`, the same as one that does not exist; an admin's
+   * read passes none.
+   */
+  async findEditable(
+    id: string,
+    ownerId?: string,
+  ): Promise<EditableListing | null> {
+    const row = await this.findDetailRow(
+      id,
+      ownerId === undefined ? {} : { ownerId, ...STILL_OFFERED },
+    );
+
+    if (row === null) return null;
+
+    const retired = row.deletedAt !== null;
+    const [placeLocked, ahead] = await Promise.all([
+      retired ? true : hasPlaceLock(this.prismaService, id),
+      staysAhead(this.prismaService, id, { lock: false }),
+    ]);
+
+    return {
+      ...toListingDetail(row),
+      address: readListingAddress(row.address),
+      retired,
+      locationLocked: placeLocked,
+      addressLocked: ahead.length > 0,
+    };
   }
 
   /**
@@ -119,8 +180,13 @@ export class ListingRepository {
    * the page has to quote it at the price `create` charges.
    */
   async findDetailById(id: string): Promise<ListingDetail | null> {
-    const row = await this.prismaService.listing.findFirst({
-      where: { id, ...STILL_OFFERED },
+    const row = await this.findDetailRow(id, STILL_OFFERED);
+    return row === null ? null : toListingDetail(row);
+  }
+
+  private findDetailRow(id: string, scope: Prisma.ListingWhereInput) {
+    return this.prismaService.listing.findFirst({
+      where: { ...scope, id },
       include: {
         weekdayPrices: true,
         datePrices: {
@@ -129,13 +195,6 @@ export class ListingRepository {
         },
       },
     });
-
-    return row === null
-      ? null
-      : {
-          ...toListing(row),
-          pricing: toPricing(row.weekdayPrices, row.datePrices),
-        };
   }
 
   /**
@@ -147,7 +206,7 @@ export class ListingRepository {
    * retired with the rest, or waits for it and is refused.
    */
   async create(ownerId: string, input: CreateListingInput): Promise<Listing> {
-    const { pricing, ...fields } = input;
+    const { address, pricing, ...fields } = input;
 
     return this.prismaService.$transaction(async (tx) => {
       const owner = await tx.$queryRaw<{ id: string }[]>`
@@ -161,6 +220,7 @@ export class ListingRepository {
       const row = await tx.listing.create({
         data: {
           ...fields,
+          address,
           ownerId,
           ...(pricing === undefined ? {} : pricingRows(pricing)),
         },
@@ -189,21 +249,144 @@ export class ListingRepository {
    * may stand together is the `CHECK`'s to say, in the statement that writes them — two
    * saves at once, one of each, cannot both pass a read made before either.
    */
-  async update(id: string, input: UpdateListingInput): Promise<Listing | null> {
-    const { pricing, ...fields } = input;
+  async update(
+    id: string,
+    input: UpdateListingInput,
+    {
+      canCorrectBookedAddress,
+      includeRetired,
+      ownerToNotify,
+    }: ListingUpdateAccess,
+  ): Promise<ListingUpdate | null> {
+    const { address, pricing, expectedUpdatedAt, ...fields } = input;
+    const editsLocation =
+      address !== undefined ||
+      fields.city !== undefined ||
+      fields.country !== undefined;
 
     try {
-      const row = await this.prismaService.listing.update({
-        where: { id, ...STILL_OFFERED },
-        data: {
-          ...fields,
-          ...(pricing === undefined
-            ? {}
-            : { updatedAt: new Date(), ...pricingRows(pricing, true) }),
-        },
-      });
+      const update = (db: Prisma.TransactionClient) =>
+        db.listing.update({
+          where: { id, ...(includeRetired ? {} : STILL_OFFERED) },
+          data: {
+            ...fields,
+            address,
+            ...(pricing === undefined
+              ? {}
+              : { updatedAt: new Date(), ...pricingRows(pricing, true) }),
+          },
+        });
 
-      return toListing(row);
+      if (!editsLocation && expectedUpdatedAt === undefined) {
+        return {
+          listing: toListing(await update(this.prismaService)),
+          notices: [],
+        };
+      }
+
+      // Every check reads the row under the lock the write then takes over, so another
+      // save cannot land between what they read and what this one writes. Booking creation
+      // takes the same listing lock before inserting its hold.
+      return await this.prismaService.$transaction(async (tx) => {
+        // Account erasure locks the owner before their listings. Acquire the recipient
+        // lock in that order so the owner's notice can commit with the correction.
+        if (address !== undefined && ownerToNotify !== null) {
+          await lockNotificationRecipient(tx, ownerToNotify);
+        }
+
+        const [current] = await tx.$queryRaw<
+          {
+            city: string;
+            country: string;
+            address: Prisma.JsonValue;
+            deleted_at: Date | null;
+            updated_at: Date;
+          }[]
+        >`
+          SELECT city, country, address, updated_at, deleted_at
+          FROM listings WHERE id = ${id}::uuid
+          ${includeRetired ? Prisma.empty : Prisma.sql`AND deleted_at IS NULL`}
+          FOR UPDATE
+        `;
+        if (current === undefined) return null;
+
+        if (
+          expectedUpdatedAt !== undefined &&
+          current.updated_at.getTime() !== new Date(expectedUpdatedAt).getTime()
+        ) {
+          throw new ListingChangedError(id);
+        }
+
+        const currentAddress = readListingAddress(current.address);
+        const placeChanged =
+          (fields.city !== undefined && fields.city !== current.city) ||
+          (fields.country !== undefined && fields.country !== current.country);
+        const addressChanged =
+          address !== undefined && !sameAddress(address, currentAddress);
+
+        if (placeChanged && (await hasPlaceLock(tx, id))) {
+          throw new ListingLocationLockedError(id, "place");
+        }
+
+        const ahead = addressChanged
+          ? await staysAhead(tx, id, { lock: true })
+          : [];
+
+        if (ahead.length > 0 && !canCorrectBookedAddress) {
+          throw new ListingLocationLockedError(id, "address");
+        }
+
+        if (placeChanged && address === undefined) {
+          throw new ListingAddressConfirmationRequiredError(id);
+        }
+
+        // An admin's change of the address alone is a correction of the same property:
+        // the old address was wrong, so the stays that still read the listing — past ones
+        // included — take the corrected one. A stay pinned by an earlier change keeps its
+        // pin, which names an address the property really had.
+        const correction = canCorrectBookedAddress && !placeChanged;
+
+        if (placeChanged || (addressChanged && !correction)) {
+          // Pin the previous address once on every stay that is no longer ahead, whatever
+          // its status: hosts and admins still read a cancelled or expired one, and an
+          // unpaid hold does not lock the city and the country. Stays ahead keep reading
+          // the listing. Booking creation waits on this same listing lock.
+          await tx.booking.updateMany({
+            where: {
+              listingId: id,
+              completedAddress: { equals: Prisma.DbNull },
+              id: { notIn: ahead.map((stay) => stay.id) },
+            },
+            data: {
+              completedAddress: {
+                ...currentAddress,
+                city: current.city,
+                country: current.country,
+              },
+            },
+          });
+        }
+
+        const listing = toListing(await update(tx));
+        const notices = addressChanged
+          ? await recordAddressNotices(tx, listing, ahead)
+          : [];
+
+        if (addressChanged && ownerToNotify !== null) {
+          const created = await recordNotification(tx, ownerToNotify, {
+            type: NotificationType.LISTING_ADDRESS_CORRECTED,
+            data: {
+              listingId: id,
+              listingTitle: listing.title,
+              ...(current.deleted_at !== null ? { retired: true } : {}),
+            },
+          });
+          if (created !== null)
+            notices.push({ userId: ownerToNotify, created });
+        }
+
+        return { listing, notices };
+      });
     } catch (error) {
       if (isPrismaError(error, PrismaErrorCode.RecordNotFound)) return null;
 
@@ -372,6 +555,131 @@ function toListing(row: ListingRow): Listing {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+function toListingDetail(
+  row: Prisma.ListingGetPayload<{
+    include: { weekdayPrices: true; datePrices: true };
+  }>,
+): ListingDetail {
+  return {
+    ...toListing(row),
+    pricing: toPricing(row.weekdayPrices, row.datePrices),
+  };
+}
+
+/**
+ * Whether a booking fixes the listing's city and country: a pending request, or any stay
+ * ever paid for — a past trip's history keeps naming the property it was at.
+ */
+async function hasPlaceLock(
+  db: Pick<Prisma.TransactionClient, "booking">,
+  listingId: string,
+): Promise<boolean> {
+  return (
+    (await db.booking.findFirst({
+      where: {
+        listingId,
+        OR: [
+          {
+            status: {
+              in: [BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED],
+            },
+          },
+          { paidAt: { not: null } },
+        ],
+      },
+      select: { id: true },
+    })) !== null
+  );
+}
+
+type StayAhead = {
+  id: string;
+  guestId: string;
+  from: string;
+  to: string;
+  status: BookingStatus;
+};
+
+/**
+ * The stays still ahead (`isStayAhead` of the contract, which the stay's page reads too).
+ * The SQL narrows by the earliest today of any zone and leaves out stays ended early; the
+ * rule itself, with the listing's own day, is applied after.
+ *
+ * Locked, the rows are taken `FOR NO KEY UPDATE` in guest order: a payment racing with a
+ * correction either confirms before this read and is told, or confirms after commit and
+ * shows the corrected address from the start. Guest order also sets the order of the
+ * recipient locks `recordNotification` takes.
+ */
+async function staysAhead(
+  db: Pick<Prisma.TransactionClient, "$queryRaw">,
+  listingId: string,
+  { lock }: { lock: boolean },
+): Promise<StayAhead[]> {
+  const now = new Date();
+  const rows = await db.$queryRaw<
+    {
+      id: string;
+      guestId: string;
+      from: Date;
+      to: Date;
+      timeZone: string;
+      status: BookingStatus;
+    }[]
+  >`
+    SELECT id, guest_id AS "guestId", from_date AS "from", to_date AS "to",
+           time_zone AS "timeZone", status
+    FROM bookings
+    WHERE listing_id = ${listingId}::uuid
+      AND to_date >= ${earliestToday()}::date
+      AND ended_early_at IS NULL
+      AND status IN (
+        ${BookingStatus.PENDING_PAYMENT}::"BookingStatus",
+        ${BookingStatus.CONFIRMED}::"BookingStatus"
+      )
+    ORDER BY guest_id, id
+    ${lock ? Prisma.sql`FOR NO KEY UPDATE` : Prisma.empty}
+  `;
+
+  return rows
+    .map((row) => ({
+      ...row,
+      from: toIsoDate(row.from),
+      to: toIsoDate(row.to),
+    }))
+    .filter((stay) => isStayAhead({ ...stay, endedEarlyAt: null }, now));
+}
+
+/**
+ * Tells every guest with a confirmed stay ahead that the address they are due at was
+ * corrected, in the transaction that writes it.
+ */
+async function recordAddressNotices(
+  tx: Prisma.TransactionClient,
+  listing: Listing,
+  ahead: StayAhead[],
+): Promise<ListingUpdate["notices"]> {
+  const notices: ListingUpdate["notices"] = [];
+
+  for (const stay of ahead) {
+    if (stay.status !== BookingStatus.CONFIRMED) continue;
+
+    const created = await recordNotification(tx, stay.guestId, {
+      type: NotificationType.BOOKING_ADDRESS_CORRECTED,
+      data: {
+        bookingId: stay.id,
+        listingId: listing.id,
+        listingTitle: listing.title,
+        from: stay.from,
+        to: stay.to,
+      },
+    });
+
+    if (created !== null) notices.push({ userId: stay.guestId, created });
+  }
+
+  return notices;
 }
 
 /**

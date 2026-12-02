@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -12,6 +13,7 @@ import {
 } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
@@ -23,6 +25,7 @@ import {
 import { Throttle } from "@nestjs/throttler";
 import {
   Role,
+  type EditableListing,
   type Listing,
   type ListingAvailability,
   type ListingDetail,
@@ -39,6 +42,7 @@ import { ListingService } from "./listing.service";
 import {
   AvailabilityQueryDto,
   CreateListingDto,
+  EditableListingDto,
   ListingAvailabilityDto,
   ListingDetailDto,
   ListingDto,
@@ -57,14 +61,16 @@ const NOT_YOUR_LISTING =
   "The listing exists but belongs to another owner; an admin passes without owning it";
 
 /**
- * The three reading routes are `@Public()`: a catalogue nobody can see before signing up
+ * The three catalogue reads are `@Public()`: a catalogue nobody can see before signing up
  * is not a catalogue, and the frontend caches those answers in a Data Cache keyed by URL
  * and shared between visitors — a read that needed a session would either have to be left
  * uncached or be served to the next visitor along with it. Nothing personal is in them;
- * what a listing shows is the same for everybody.
+ * what a listing shows is the same for everybody. The fourth read, `GET /listings/:id/edit`,
+ * is the exception that proves it: it adds the private check-in address, so it is behind
+ * the managing roles and answered `no-store`.
  *
  * Writing to the catalogue is the owner's business, and an admin's. Any user may publish a
- * listing — hosting is not a role, it is owning a row — so the two
+ * listing — hosting is not a role, it is owning a row — so the
  * `@Roles(Role.USER, Role.ADMIN)` routes carry a second check inside the service: the role
  * says the caller may edit listings, only the row says which ones.
  */
@@ -136,6 +142,25 @@ export class ListingController {
     return this.listingService.availability(id, window);
   }
 
+  @Get(":id/edit")
+  @Header("Cache-Control", "private, no-store")
+  @ApiOperation({
+    summary: "The listing with its private check-in address, for its edit form",
+  })
+  @Roles(Role.USER, Role.ADMIN)
+  @ApiOkResponse({ type: EditableListingDto })
+  @ApiNotFoundResponse({
+    description:
+      "The listing does not exist, or is retired or belongs to another owner and the caller is not an admin",
+    type: ApiErrorDto,
+  })
+  findEditable(
+    @Param("id", ParseIdPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<EditableListing> {
+    return this.listingService.findEditable(id, user);
+  }
+
   @Post()
   @ApiOperation({ summary: "Create a listing" })
   @Roles(Role.USER)
@@ -148,12 +173,15 @@ export class ListingController {
   }
 
   @Patch(":id")
-  @ApiOperation({ summary: "Change a listing" })
+  @ApiOperation({
+    summary:
+      "Change a listing; an admin can correct the address of a retired listing",
+  })
   @Roles(Role.USER, Role.ADMIN)
   @ApiOkResponse({ type: ListingDto })
   @ApiBadRequestResponse({
     description:
-      "The body breaks the contract, or names a policy or a non-refundable discount that cannot stand beside the other half already on the listing: a listing under the `NON_REFUNDABLE` policy offers no non-refundable rate",
+      "The body breaks the contract, conflicts with the listing's refund policy or rate, or changes the city or country without an explicit decision about the stored check-in address",
     type: ApiErrorDto,
   })
   @ApiNotFoundResponse({
@@ -162,6 +190,11 @@ export class ListingController {
   })
   @ApiForbiddenResponse({
     description: NOT_YOUR_LISTING,
+    type: ApiErrorDto,
+  })
+  @ApiConflictResponse({
+    description:
+      "The listing was saved since the caller read it, or a booking locks the listing's location",
     type: ApiErrorDto,
   })
   update(

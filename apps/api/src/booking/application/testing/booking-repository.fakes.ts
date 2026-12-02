@@ -5,6 +5,7 @@ import {
   type BookedRange,
   type CancellationPolicy,
   type Booking,
+  type BookingAddress,
   type BookingQuery,
   type CreateBookingInput,
   type PricedNight,
@@ -44,6 +45,13 @@ import {
 } from "./booking-fixtures.fakes";
 import { holdOf, type FakeBookingTable } from "./booking-table.fakes";
 
+/** Every listing has a check-in address; the stays of the fake are at this one. */
+const STAY_ADDRESS: BookingAddress = {
+  addressLine1: "1 Quay Street",
+  city: "Lisbon",
+  country: "PT",
+};
+
 /**
  * The repository is faked rather than mocked: what the rules here decide is which rows a
  * caller ends up with and which ones are refused. The overlap semantics, the locking
@@ -81,6 +89,11 @@ export class FakeBookingRepository implements PublicOf<BookingRepository> {
 
   /** The stays whose nights were never recorded — those taken before `store_money_in_cents`. */
   readonly withoutNights = new Set<string>();
+  /**
+   * The check-in address of the stay's listing as `findDetailWithListingOwner` reads it —
+   * `STAY_ADDRESS` unless a spec sets another.
+   */
+  readonly addresses = new Map<string, BookingAddress>();
 
   /**
    * The holds whose deadline has passed. The fake keeps no clock: a spec names the holds it
@@ -149,6 +162,7 @@ export class FakeBookingRepository implements PublicOf<BookingRepository> {
               ? []
               : nightsAddingUpTo(found.booking),
             discountCents: NO_CENTS,
+            address: this.addresses.get(id) ?? STAY_ADDRESS,
           },
     );
   }

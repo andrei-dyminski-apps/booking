@@ -16,9 +16,11 @@ export const NO_FORM_ERRORS: FormErrors = { message: null, fields: {} };
 
 /**
  * The browser and the API refuse a body with the same schema, so both refusals arrive as
- * the same list of zod issues and reduce to one shape here — the first element of `path`
- * is the field the message belongs under, and an issue about the object as a whole (an
- * empty path) has no field to sit next to.
+ * the same list of zod issues and reduce to one shape here — the issue's `path`, dotted,
+ * is the field the message belongs under: `email`, or `address.latitude` and
+ * `pricing.dates.0.date` for a box inside a group, which is how `react-hook-form` names
+ * the same box. An issue about the object as a whole (an empty path) has no field to sit
+ * next to, and neither has one whose path starts at an index.
  */
 export function toFieldErrors(
   issues: Iterable<{ path: readonly PropertyKey[]; message: string }>,
@@ -26,11 +28,15 @@ export function toFieldErrors(
   const fields: FieldErrors = {};
 
   for (const issue of issues) {
-    const [field] = issue.path;
+    const [first] = issue.path;
 
-    if (typeof field !== "string") continue;
+    if (typeof first !== "string") continue;
 
-    (fields[field] ??= []).push(issue.message);
+    const segments = issue.path.filter(
+      (segment) => typeof segment === "string" || typeof segment === "number",
+    );
+
+    (fields[segments.join(".")] ??= []).push(issue.message);
   }
 
   return fields;

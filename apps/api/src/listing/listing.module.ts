@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { BookingModule } from "../booking/booking.module";
+import { NotificationModule } from "../notification/notification.module";
 import { PrismaModule } from "../prisma/prisma.module";
 import { ListingController } from "./listing.controller";
 import { ListingRepository } from "./listing.repository";
@@ -8,7 +9,7 @@ import { ListingService } from "./listing.service";
 @Module({
   // BookingModule for its repository alone: the availability of a listing is read from the
   // bookings against it, and that query belongs to the repository that owns those rows.
-  imports: [PrismaModule, BookingModule],
+  imports: [PrismaModule, BookingModule, NotificationModule],
   controllers: [ListingController],
   providers: [ListingService, ListingRepository],
   // ReviewService asks it whether a listing is still offered before answering for its

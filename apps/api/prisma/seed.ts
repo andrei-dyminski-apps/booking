@@ -8,6 +8,7 @@ import {
   checkInDayEnd,
   DEMO_ACCOUNT_EMAILS,
   quoteStay,
+  type ListingAddress,
   type PricedListing,
 } from "@repo/contracts";
 import { DEMO_FIXTURE_EMAILS } from "../src/auth/demo-accounts";
@@ -115,6 +116,8 @@ const listings: Array<{
   capacity: number;
   cancellationPolicy: CancellationPolicy;
   nonRefundableDiscountBps?: number;
+  /** The private check-in address every listing has. Made up. */
+  address: ListingAddress;
   /** Spread over the clock, so the stays show their windows in zones far from UTC. */
   timeZone: string;
   checkInTime: string;
@@ -131,6 +134,14 @@ const listings: Array<{
     cancellationPolicy: CancellationPolicy.FLEXIBLE,
     city: "Lisbon",
     country: "PT",
+    address: {
+      addressLine1: "Rua do Cais Velho 12",
+      addressLine2: "3rd floor, left",
+      postalCode: "1100-001",
+      district: "Alfama",
+      latitude: 38.7105,
+      longitude: -9.1302,
+    },
     timeZone: "Europe/Lisbon",
     checkInTime: "15:00",
     nonRefundableDiscountBps: 1_000,
@@ -150,6 +161,11 @@ const listings: Array<{
     cancellationPolicy: CancellationPolicy.MODERATE,
     city: "Oslo",
     country: "NO",
+    address: {
+      addressLine1: "Fjordgata 18",
+      postalCode: "0150",
+      district: "Gamle Oslo",
+    },
     timeZone: "Europe/Oslo",
     checkInTime: "16:00",
     weekdayPrices: { mon: 7_000, tue: 7_000, wed: 7_000, thu: 7_000 },
@@ -164,6 +180,10 @@ const listings: Array<{
     cancellationPolicy: CancellationPolicy.FLEXIBLE,
     city: "Prague",
     country: "CZ",
+    address: {
+      addressLine1: "Trhová 7",
+      postalCode: "110 00",
+    },
     timeZone: "Europe/Prague",
     checkInTime: "14:00",
   },
@@ -177,6 +197,12 @@ const listings: Array<{
     cancellationPolicy: CancellationPolicy.FIRM,
     city: "Hudson",
     country: "US",
+    address: {
+      addressLine1: "214 Old Orchard Road",
+      postalCode: "12534",
+      latitude: 42.2529,
+      longitude: -73.7909,
+    },
     timeZone: "America/New_York",
     checkInTime: "15:00",
     nonRefundableDiscountBps: 1_500,
@@ -191,6 +217,12 @@ const listings: Array<{
     cancellationPolicy: CancellationPolicy.LIMITED,
     city: "Amsterdam",
     country: "NL",
+    address: {
+      addressLine1: "Lijnbaansgracht 87",
+      addressLine2: "Attic, fourth floor",
+      postalCode: "1015 GZ",
+      district: "Jordaan",
+    },
     timeZone: "Europe/Amsterdam",
     checkInTime: "15:00",
   },
@@ -204,6 +236,11 @@ const listings: Array<{
     cancellationPolicy: CancellationPolicy.FIRM,
     city: "Honolulu",
     country: "US",
+    address: {
+      addressLine1: "3180 Kalakaua Shore Drive",
+      postalCode: "96815",
+      district: "Diamond Head",
+    },
     timeZone: "Pacific/Honolulu",
     checkInTime: "16:00",
     weekdayPrices: { sat: 19_500, sun: 19_500 },
@@ -219,6 +256,11 @@ const listings: Array<{
     cancellationPolicy: CancellationPolicy.MODERATE,
     city: "Adelaide",
     country: "AU",
+    address: {
+      addressLine1: "41 Press House Lane",
+      district: "McLaren Vale",
+      postalCode: "5171",
+    },
     timeZone: "Australia/Adelaide",
     checkInTime: "14:00",
   },
@@ -232,6 +274,11 @@ const listings: Array<{
     cancellationPolicy: CancellationPolicy.LIMITED,
     city: "Vancouver",
     country: "CA",
+    address: {
+      addressLine1: "9 Timberline Trail",
+      postalCode: "V7R 4K5",
+      district: "North Vancouver",
+    },
     timeZone: "America/Vancouver",
     checkInTime: "15:00",
   },

@@ -69,6 +69,7 @@ describe("What the money paths set aside (e2e)", () => {
         description: "Two rooms, a jetty and no neighbours.",
         city: "Lisbon",
         country: "PT",
+        address: { addressLine1: "1 Quay Street" },
         pricePerNightCents: 12_000,
         capacity: 4,
       },

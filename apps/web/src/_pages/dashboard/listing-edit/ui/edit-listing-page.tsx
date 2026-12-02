@@ -11,8 +11,8 @@ export const EditListingPage = async ({
   params,
 }: PageProps<"/dashboard/listings/[id]">) => {
   const id = requireId((await params).id);
-  const owner = await requireRole(Role.USER, ROUTES.editListing(id));
-  const listing = await ownListing(owner.id, id);
+  await requireRole(Role.USER, ROUTES.editListing(id));
+  const listing = await ownListing(id);
 
   return (
     <EditListingCard>

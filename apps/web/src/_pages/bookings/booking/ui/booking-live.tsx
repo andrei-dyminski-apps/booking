@@ -9,6 +9,7 @@ import {
   cancellerOf,
   DisputeStatus,
   isCancellableOn,
+  isStayAhead,
   mayEndEarly,
   NO_CENTS,
   refundableCents,
@@ -33,12 +34,14 @@ import {
   CancellationTerms,
   HoldDeadline,
 } from "#entities/booking";
+import { ROUTES } from "#shared/config";
 import { formatMomentIn, formatMoney, nightsBreakdown } from "#shared/lib";
-import { DateRange, NightCount } from "#shared/ui";
+import { ButtonLink, DateRange, NightCount } from "#shared/ui";
 import { useBookingLive, type BankAnswer } from "../model/use-booking-live";
 import { earlyEndTerms, endedEarlyNote } from "../model/early-end-note";
 import { BookingAdjustments } from "./booking-adjustments";
 import { CancelStayButton } from "./cancel-stay-button";
+import { CheckInAddress } from "./check-in-address";
 import { EndStayEarlyButton } from "./end-stay-early-button";
 import { PaymentForm } from "./payment-form";
 import { RefundStayButton } from "./refund-stay-button";
@@ -102,7 +105,7 @@ export const BookingLive = ({
   const [endingEarly, setEndingEarly] = useState(false);
   const pending = booking.status === BookingStatus.PENDING_PAYMENT;
   const confirmed = booking.status === BookingStatus.CONFIRMED;
-  const { expiresAt } = booking;
+  const { address, expiresAt } = booking;
   const refundNote = cancellationRefundNote(booking, viewer, clock);
   const canceller = cancellerOf(booking, viewer);
   // The guest's refund reads as part of the stay's state; what cancelling would cost the
@@ -169,6 +172,21 @@ export const BookingLive = ({
               {booking.discountCents > 0 &&
                 ` − ${formatMoney(booking.discountCents, booking.currency)} non-refundable discount`}
             </p>
+          )}
+
+          {address !== null && <CheckInAddress address={address} />}
+          {/* Only while the guest is still due at the listing's address: a stay no
+              longer ahead may keep an address saved by an earlier change, which a
+              correction would not reach. */}
+          {viewer.role === Role.ADMIN && isStayAhead(booking, moment) && (
+            <div>
+              <ButtonLink
+                href={ROUTES.adminListing(booking.listingId)}
+                variant="outline"
+              >
+                Correct check-in address
+              </ButtonLink>
+            </div>
           )}
 
           {pending && paid && (

@@ -19,6 +19,7 @@ const LISTING = {
   description: "Two rooms under the roof and a wall of glass.",
   city: "Lisbon",
   country: "PT",
+  address: { addressLine1: "1 Quay Street" },
   pricePerNightCents: 12_000,
   capacity: 4,
 };

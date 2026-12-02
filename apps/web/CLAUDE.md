@@ -683,12 +683,16 @@ this side decided.
   filters such accounts under the status "Deleted", which "Active" and "Blocked" leave out.
 - **One link is current in the navigation**, the deepest one containing the path —
   `/admin` contains `/admin/users` as surely as the users link does.
-- **Ownership of a row is read, not guessed** (`_pages/dashboard/listing-edit/api/own-listing.ts`).
-  Every signed-in role may read a listing — the catalogue is not a secret — so a row
-  belonging to somebody else comes back with a 200 and would render a form the `PATCH`
-  refuses. Inside the owner's own section that is the same 404 as a row that does not
-  exist. The rule that matters still lives in `ListingService`, which compares the owner
-  on every write.
+- **Ownership of a row is the API's answer, not the page's guess**
+  (`_pages/dashboard/listing-edit/api/own-listing.ts`). Both edit screens read
+  `GET /listings/:id/edit` rather than the public listing: it adds the private check-in
+  address, and the owner gets `404` for a retired listing or somebody else's row,
+  so the owner's section never draws a form the `PATCH` would refuse. It is `no-store` on
+  both sides, the one read of a listing that is never cached or tagged. The rule that
+  matters still lives in `ListingService`, which compares the owner on every write.
+
+- An admin can reach address correction from a booking, including one whose listing is
+  retired. The retired listing's form submits only the private address and the listing version.
 
 ## Forms
 
@@ -743,7 +747,10 @@ What `useActionForm` ties together, and what each third of it owns:
 - **What the server refuses is put back under the fields it names.** `FormErrors` is the
   same shape it always was, and the hook writes each message into field state with
   `setError` — so an API refusal and a schema refusal reach the screen through one line of
-  markup. A name the form does not have is dropped rather than stored under a field nothing
+  markup. The server keys a message by the issue's dotted path (`address.latitude`,
+  `pricing.dates.0.date`), the name `react-hook-form` gives the same box; one deeper than
+  the boxes go — a rule about a whole row — sits under the nearest group the form holds. A
+  name whose group the form does not have is dropped rather than stored under a field nothing
   renders, and `defaultValues` is what says which names those are — it names the boxes, not
   everything the schema needs. What the schema needs and no box holds is `bound` instead
   (the listing a booking is taken against): it goes into the form's values so the browser

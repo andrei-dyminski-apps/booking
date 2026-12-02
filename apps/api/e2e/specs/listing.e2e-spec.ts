@@ -8,6 +8,7 @@ import {
   apiErrorSchema,
   bookingPageSchema,
   earliestToday,
+  editableListingSchema,
   listingAvailabilitySchema,
   listingDetailSchema,
   listingListSchema,
@@ -35,6 +36,7 @@ const input: CreateListingInput = {
   description: "Two rooms under the roof and a wall of glass facing the water.",
   city: "Bergen",
   country: "NO",
+  address: { addressLine1: "1 Quay Street" },
   pricePerNightCents: cents(12_000),
   capacity: 4,
 };
@@ -104,6 +106,109 @@ describe("ListingController (e2e)", () => {
     await app.close();
   });
 
+  it("keeps the address off the public reads, opens it to the owner and an admin, and keeps it through other edits", async () => {
+    const address = {
+      addressLine1: "2 Harbour Lane",
+      addressLine2: "Unit B",
+      postalCode: "0501",
+      district: "Harbour",
+      latitude: 0,
+      longitude: -5.25,
+    };
+    const created = await owner
+      .post("/listings")
+      .send({ ...input, address })
+      .expect(201);
+    expect(created.body).not.toHaveProperty("address");
+    const id = listingSchema.parse(created.body).id;
+    const path = `/listings/${id}`;
+
+    expect((await anyone().get(path).expect(200)).body).not.toHaveProperty(
+      "address",
+    );
+    const publicPage = await anyone().get("/listings").expect(200);
+    expect(JSON.stringify(publicPage.body)).not.toContain(address.addressLine1);
+    const edit = `${path}/edit`;
+    await anyone().get(edit).expect(401);
+    await guest.get(edit).expect(404);
+    expect(
+      editableListingSchema.parse((await admin.get(edit).expect(200)).body)
+        .address,
+    ).toEqual(address);
+    // Moving a listing that holds an address has to say what becomes of it, whoever moves it.
+    const refused = await admin.patch(path).send({ city: "Oslo" }).expect(400);
+    expect(apiErrorSchema.parse(refused.body).code).toBe(
+      "LISTING_ADDRESS_CONFIRMATION_REQUIRED",
+    );
+    await admin.patch(path).send({ city: input.city, capacity: 4 }).expect(200);
+
+    const editable = await owner
+      .get(edit)
+      .expect("Cache-Control", "private, no-store")
+      .expect(200);
+    expect(editableListingSchema.parse(editable.body)).toMatchObject({
+      city: input.city,
+      capacity: 4,
+      address,
+    });
+
+    for (const [coordinates, missing] of [
+      [{ longitude: 10 }, "latitude"],
+      [{ latitude: 0 }, "longitude"],
+    ] as const) {
+      const incomplete = await owner
+        .patch(path)
+        .send({
+          address: { addressLine1: address.addressLine1, ...coordinates },
+        })
+        .expect(400);
+      expect(apiErrorSchema.parse(incomplete.body).errors).toContainEqual(
+        expect.objectContaining({
+          path: ["address", missing],
+          code: "ADDRESS_COORDINATES_INCOMPLETE",
+        }),
+      );
+    }
+
+    await owner.patch(path).send({ city: "Oslo", address }).expect(200);
+    expect(
+      editableListingSchema.parse((await owner.get(edit).expect(200)).body),
+    ).toMatchObject({ city: "Oslo", address });
+
+    // Every listing has an address: it can be corrected, never cleared or left out.
+    await owner.patch(path).send({ address: null }).expect(400);
+    await owner
+      .post("/listings")
+      .send({ ...input, address: undefined })
+      .expect(400);
+  });
+
+  it("refuses an edit made against a version somebody has saved over since", async () => {
+    const path = `/listings/${listingId}`;
+    const opened = editableListingSchema.parse(
+      (await owner.get(`${path}/edit`).expect(200)).body,
+    ).updatedAt;
+
+    await admin.patch(path).send({ capacity: 6 }).expect(200);
+
+    const refused = await owner
+      .patch(path)
+      .send({ capacity: 2, expectedUpdatedAt: opened })
+      .expect(409);
+    expect(codeOf(refused)).toBe("LISTING_CHANGED");
+    expect(
+      listingSchema.parse((await anyone().get(path).expect(200)).body),
+    ).toMatchObject({ capacity: 6 });
+
+    const current = listingSchema.parse(
+      (await anyone().get(path).expect(200)).body,
+    ).updatedAt;
+    await owner
+      .patch(path)
+      .send({ capacity: 2, expectedUpdatedAt: current })
+      .expect(200);
+  });
+
   it("filters public listings by city and country, reflects location edits and refuses clearing them", async () => {
     const lisbon = await publish({ city: " Lisbon ", country: "PT" });
     const sameCity = await publish({
@@ -140,7 +245,7 @@ describe("ListingController (e2e)", () => {
 
     await owner
       .patch(`/listings/${lisbon}`)
-      .send({ city: "Sintra" })
+      .send({ city: "Sintra", address: input.address })
       .expect(200);
     expect(await ids("?city=lis&country=pt")).toEqual([]);
     expect(await ids("?country=pt")).toEqual([lisbon, sameCountry].sort());

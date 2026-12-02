@@ -1,6 +1,6 @@
 import { GUEST } from "../support/demo";
 import { expect, test } from "../support/fixtures";
-import { EVERY_TARGET } from "../target";
+import { EVERY_TARGET, TARGET } from "../target";
 import { signInToListing } from "../support/session";
 import { sidebarLink } from "../support/shell";
 import { dayIn, dayLabel, holdAndPay } from "../support/stay";
@@ -54,5 +54,21 @@ test(
     await expect(stay).toContainText("$150.00");
     await expect(stay.getByText("Confirmed", { exact: true })).toBeVisible();
     await pages.check(hostPage);
+
+    if (TARGET === "hermetic") {
+      await hostPage.goto(`/dashboard/listings/${listing.id}`);
+      await expect(
+        hostPage.getByLabel("City", { exact: true }),
+      ).toHaveAttribute("readonly", "");
+      await expect(hostPage.getByLabel("Street address")).toHaveAttribute(
+        "readonly",
+        "",
+      );
+      await pages.check(hostPage);
+      await hostPage.getByLabel("Capacity", { exact: true }).fill("5");
+      await hostPage.getByRole("button", { name: "Save changes" }).click();
+      await expect(hostPage).toHaveURL("/dashboard");
+      await pages.check(hostPage);
+    }
   },
 );

@@ -1,5 +1,6 @@
 import type {
   Booking,
+  BookingAddress,
   BookingAdjustment,
   ActorKind,
   CheckIn,
@@ -28,6 +29,7 @@ export type BookingWithListingOwner = {
  * off them — what `GET /bookings/:id` answers.
  */
 export type BookingDetailWithListingOwner = BookingWithListingOwner & {
+  address: BookingAddress;
   nights: PricedNight[];
   discountCents: Cents;
 };
