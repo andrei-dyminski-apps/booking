@@ -132,6 +132,7 @@ export function arrangement(
                 "A quiet room the browser suite arranged for one of its scenarios.",
               city: "Bergen",
               country: "NO",
+              address: { addressLine1: "1 Quay Street" },
               pricePerNightCents: 10_000,
               capacity: 2,
               ...fields,

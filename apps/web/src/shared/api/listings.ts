@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  editableListingSchema,
   listingAvailabilitySchema,
   listingDetailSchema,
   listingListSchema,
@@ -55,6 +56,14 @@ export const listingsApi = {
       path: `/listings/${encodeURIComponent(id)}`,
       schema: listingDetailSchema,
       read,
+    }),
+
+  editable: (id: string) =>
+    apiRequest({
+      method: "GET",
+      path: `/listings/${encodeURIComponent(id)}/edit`,
+      schema: editableListingSchema,
+      read: { cache: "no-store" },
     }),
 
   /**

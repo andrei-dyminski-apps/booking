@@ -23,3 +23,40 @@ export class OwnerNotFoundError extends Error {
     this.name = "OwnerNotFoundError";
   }
 }
+
+export class ListingAddressConfirmationRequiredError extends Error {
+  constructor(listingId: string) {
+    super(
+      `Listing ${listingId} needs an explicit address when its city or country changes`,
+    );
+    this.name = "ListingAddressConfirmationRequiredError";
+  }
+}
+
+export class ListingChangedError extends Error {
+  constructor(listingId: string) {
+    super(
+      `Listing ${listingId} was saved since the version the update was made against`,
+    );
+    this.name = "ListingChangedError";
+  }
+}
+
+/**
+ * What a booking's lock on the listing's location refused: moving a listing ever booked to
+ * another city or country, or — while a guest is still to arrive — the street address
+ * changed by somebody other than an admin.
+ */
+export type LocationLockReason = "place" | "address";
+
+export class ListingLocationLockedError extends Error {
+  constructor(
+    listingId: string,
+    readonly reason: LocationLockReason,
+  ) {
+    super(
+      `Listing ${listingId} has its location locked by a booking (${reason})`,
+    );
+    this.name = "ListingLocationLockedError";
+  }
+}

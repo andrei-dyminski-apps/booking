@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
+  bookingAddressSchema,
   BookingRate,
   BookingStatus,
   CancellationPolicy,
@@ -13,7 +14,7 @@ import {
 } from "@repo/contracts";
 import { z } from "zod";
 import { isEqual, parseISO } from "date-fns";
-import type { Prisma } from "../../generated/prisma/client";
+import { Prisma } from "../../generated/prisma/client";
 import {
   isExclusionViolation,
   isPrismaError,
@@ -152,26 +153,48 @@ export class BookingRepository {
   /**
    * `findByIdWithListingOwner` with what each night cost when the hold was quoted, in the
    * order of the stay, and the discount taken off them, read in the same statement. The
-   * nights are empty for a stay taken before they were recorded.
+   * nights are empty for a stay taken before they were recorded. The check-in address
+   * comes with its city and country, for the service to show or withhold.
    */
   async findDetailWithListingOwner(
     id: string,
   ): Promise<BookingDetailWithListingOwner | null> {
-    const row = await this.prismaService.booking.findFirst({
-      where: { id },
-      include: { ...BOOKING_INCLUDE, nights: { orderBy: { date: "asc" } } },
-    });
+    // One snapshot for the stay and its address: a correction pins the old address on
+    // the stays no longer ahead and replaces the listing's in one transaction, and a
+    // payment can confirm the stay meanwhile. Two reads under READ COMMITTED could pair a
+    // status with an address from either side of those commits.
+    const [row, [place]] = await this.prismaService.$transaction(
+      [
+        this.prismaService.booking.findFirst({
+          where: { id },
+          include: {
+            ...BOOKING_INCLUDE,
+            nights: { orderBy: { date: "asc" } },
+          },
+        }),
+        this.prismaService.$queryRaw<{ address: Prisma.JsonValue }[]>`
+          SELECT COALESCE(
+            b.completed_address,
+            l.address || jsonb_build_object('city', l.city, 'country', l.country)
+          ) AS address
+          FROM bookings b JOIN listings l ON l.id = b.listing_id
+          WHERE b.id = ${id}::uuid
+        `,
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
 
-    return row === null
-      ? null
-      : {
-          ...withListingOwner(row),
-          nights: row.nights.map((night) => ({
-            date: toIsoDate(night.date),
-            priceCents: cents(night.priceCents),
-          })),
-          discountCents: cents(row.discountCents),
-        };
+    if (row === null || place === undefined) return null;
+
+    return {
+      ...withListingOwner(row),
+      address: bookingAddressSchema.parse(place.address),
+      nights: row.nights.map((night) => ({
+        date: toIsoDate(night.date),
+        priceCents: cents(night.priceCents),
+      })),
+      discountCents: cents(row.discountCents),
+    };
   }
 
   async exists(id: string): Promise<boolean> {

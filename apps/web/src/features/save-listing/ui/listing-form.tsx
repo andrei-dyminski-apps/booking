@@ -1,15 +1,23 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
-import { useController } from "react-hook-form";
-import { createListingSchema, type ListingDetail } from "@repo/contracts";
+import { useId, useState, type ReactNode } from "react";
+import { FormProvider, useController, useWatch } from "react-hook-form";
+import {
+  createListingSchema,
+  LISTING_ADDRESS_CONFIRMATION_REQUIRED,
+  sameAddress,
+  type EditableListing,
+} from "@repo/contracts";
 import { Button } from "@repo/ui/components/button";
 import {
+  Field,
   FieldError,
   FieldGroup,
+  FieldLabel,
   FieldSeparator,
 } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
+import { Switch } from "@repo/ui/components/switch";
 import { Textarea } from "@repo/ui/components/textarea";
 import { ROUTES } from "#shared/config";
 import { messagesOf, useActionForm, type CountryOption } from "#shared/lib";
@@ -17,9 +25,11 @@ import { ButtonLink, CountryPicker, FormField } from "#shared/ui";
 import { saveListingAction } from "../api/save-listing-action";
 import { toNumber } from "../lib/to-number";
 import {
+  addressFromBoxes,
   listingFormSchema,
   listingFormValues,
 } from "../model/listing-form-schema";
+import { AddressFields } from "./address-fields";
 import { CheckInFields } from "./check-in-fields";
 import { NonRefundableField } from "./non-refundable-field";
 import { PolicyField } from "./policy-field";
@@ -43,10 +53,12 @@ export const ListingForm = ({
   listing,
   earliest,
   countries,
+  canCorrectBookedAddress = false,
   cancelHref = ROUTES.dashboard,
   extraAction,
 }: {
-  listing?: ListingDetail;
+  listing?: EditableListing;
+  canCorrectBookedAddress?: boolean;
   /**
    * The earliest today of any zone (`earliestToday`), from the server — not UTC's, since a
    * listing west of Greenwich still sells tonight after midnight UTC. A date price before it
@@ -67,8 +79,47 @@ export const ListingForm = ({
   extraAction?: ReactNode;
 }) => {
   const formId = useId();
+  const confirmationId = useId();
+  const [confirmedLocation, setConfirmedLocation] = useState<string | null>(
+    null,
+  );
   const { form, submit, pending, message } = useActionForm({
-    action: saveListingAction.bind(null, listing?.id ?? null),
+    // An edit that leaves the address as it was sends none, so the API keeps it — and
+    // refuses a move to another city or country until the switch below says to keep it
+    // there, which sends it back as it is. That refusal is known here already, so it is
+    // answered without the round trip. A changed address is a decision of its own and
+    // always goes. The `updatedAt` the form was opened at goes with an edit, so a save
+    // made since by somebody else is not overwritten by this copy.
+    action: (state, values) => {
+      const untouched =
+        listing !== undefined && sameAddress(values.address, listing.address);
+      const kept =
+        confirmedLocation === locationKey(values.city, values.country);
+
+      if (
+        untouched &&
+        !kept &&
+        locationKey(values.city, values.country) !==
+          locationKey(listing.city, listing.country)
+      ) {
+        return Promise.resolve({
+          message: LISTING_ADDRESS_CONFIRMATION_REQUIRED,
+          fields: {},
+        });
+      }
+
+      return saveListingAction(
+        listing === undefined
+          ? null
+          : {
+              id: listing.id,
+              updatedAt: listing.updatedAt,
+              keepsAddress: untouched && !kept,
+            },
+        state,
+        values,
+      );
+    },
     schema: listingFormSchema,
     defaultValues: listingFormValues(listing, earliest),
   });
@@ -85,6 +136,19 @@ export const ListingForm = ({
     control: form.control,
     name: "country",
   });
+  const city = useWatch({ control: form.control, name: "city" });
+  const addressBoxes = useWatch({ control: form.control, name: "address" });
+  const location = locationKey(city, country);
+  const locationLocked = listing?.locationLocked === true;
+  // A guest still to arrive is due at the stored address.
+  const addressHeld = listing?.addressLocked === true;
+  // Offered only where it decides something: a new place, and the address boxes as they
+  // were — once they are edited, the address sent is the answer.
+  const canKeepAddress =
+    listing !== undefined &&
+    !locationLocked &&
+    location !== locationKey(listing.city, listing.country) &&
+    sameAddress(addressFromBoxes(addressBoxes), listing.address);
 
   return (
     <div className="flex flex-col gap-5">
@@ -123,7 +187,14 @@ export const ListingForm = ({
               label="City"
               limit={createListingSchema.shape.city.maxLength}
             >
-              {(control) => <Input {...control} size="lg" disabled={pending} />}
+              {(control) => (
+                <Input
+                  {...control}
+                  size="lg"
+                  disabled={pending}
+                  readOnly={locationLocked}
+                />
+              )}
             </FormField>
             <CountryPicker
               countries={countries}
@@ -136,10 +207,46 @@ export const ListingForm = ({
               onBlur={onCountryBlur}
               inputRef={countryRef}
               errors={messagesOf(countryState.error)}
-              disabled={pending}
+              disabled={pending || locationLocked}
               clearable={false}
             />
           </div>
+
+          {locationLocked && (
+            <p className="text-sm text-muted-foreground">
+              This listing has been booked, so its city and country stay as they
+              are. Create a new listing for a different property.
+            </p>
+          )}
+
+          <FormProvider {...form}>
+            <AddressFields
+              pending={pending}
+              readOnly={addressHeld && !canCorrectBookedAddress}
+            />
+          </FormProvider>
+          {addressHeld && (
+            <p className="text-sm text-muted-foreground">
+              {canCorrectBookedAddress
+                ? "Guests with upcoming stays are due at this address. Correct it only for the same property: they and the host will be notified."
+                : "Guests with upcoming stays are due at this address. Contact support to correct it."}
+            </p>
+          )}
+          {canKeepAddress && (
+            <Field orientation="horizontal">
+              <Switch
+                id={confirmationId}
+                checked={confirmedLocation === location}
+                onCheckedChange={(checked) =>
+                  setConfirmedLocation(checked ? location : null)
+                }
+                disabled={pending}
+              />
+              <FieldLabel htmlFor={confirmationId}>
+                Keep the existing check-in address for the new city or country
+              </FieldLabel>
+            </Field>
+          )}
 
           <FormField
             form={form}
@@ -218,3 +325,7 @@ export const ListingForm = ({
     </div>
   );
 };
+
+function locationKey(city: string, country: string): string {
+  return JSON.stringify([city.trim().normalize(), country]);
+}

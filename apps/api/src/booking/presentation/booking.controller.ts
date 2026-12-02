@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -140,6 +141,7 @@ export class BookingController {
   }
 
   @Get(":id")
+  @Header("Cache-Control", "private, no-store")
   @ApiOperation({ summary: "One stay with its priced nights" })
   @ApiOkResponse({ type: BookingDetailDto })
   @ApiNotFoundResponse({

@@ -10,6 +10,7 @@ import {
   type HttpException,
 } from "@nestjs/common";
 import {
+  ActorKind,
   BookingStatus,
   CHECK_IN_DAY_PAST,
   NotificationType,
@@ -169,13 +170,24 @@ export class BookingService {
 
   /** The stay with the nights it was quoted by — read only once the caller may read it. */
   async findOne(id: string, user: AuthenticatedUser): Promise<BookingDetail> {
-    const { booking, nights, discountCents } = readerOf(
+    const { found, reader } = readerOf(
       user,
       id,
       await this.bookingRepository.findDetailWithListingOwner(id),
-    ).found;
+    );
+    const { booking, nights, discountCents, address } = found;
+    // Keep arrival details in the guest's confirmed trip history. The repository
+    // preserves what a stay no longer ahead was shown when the listing address changes,
+    // and lets an admin's correction reach it.
+    const mayReadAddress =
+      reader !== ActorKind.GUEST || booking.status === BookingStatus.CONFIRMED;
 
-    return { ...booking, nights, discountCents };
+    return {
+      ...booking,
+      nights,
+      discountCents,
+      address: mayReadAddress ? address : null,
+    };
   }
 
   /**

@@ -44,7 +44,10 @@ The deployed Railway services are stopped and started again by `pnpm railway:sto
 `pnpm railway:start` (`pnpm railway:status`, `pnpm railway` for a menu) — see "Deployment"
 in `README.md`. Both act on a live deployment: run them only when the user asks.
 `pnpm db:seed:railway` reseeds the deployed database — the seed deletes every demo table
-first — so it is run only when the user asks, too.
+first — so it is run only when the user asks, too. Some releases also need the deployed
+database reset before they deploy, because a migration adds a required column without a
+backfill ("Resetting the deployed database before a release" in `README.md`). That reset is
+run only when the user asks, like the seed.
 
 `pnpm --filter @repo/api push:keys` prints a VAPID key pair for Web Push — the three
 `VAPID_*` variables; with none of them set push is off and the profile offers no switch.

@@ -10,7 +10,7 @@ import {
 import { dayMessage, earliestToday, isDay } from "./day.js";
 import { ActorKind } from "./enums.js";
 import { rule } from "./error-code.js";
-import { listingSummarySchema } from "./listing.js";
+import { bookingAddressSchema, listingSummarySchema } from "./listing.js";
 import { centsSchema, currencySchema } from "./money.js";
 import { bookingRateSchema, pricedNightSchema } from "./pricing.js";
 import { blank, PAGING } from "./query.js";
@@ -312,6 +312,26 @@ export const hostCancelBookingSchema = z.object({
 export const bookingListSchema = z.array(bookingSchema);
 
 /**
+ * Whether the guest of a stay is still to arrive at the listing's address, or is there now:
+ * a pending request whatever its deadline (a payment can still confirm it), or a confirmed
+ * stay not ended early whose check-out day has not passed where the listing is. Such a stay
+ * reads its address off the listing, which then only an admin may correct; any other stay
+ * keeps the address it had when the listing's address changes — unless an admin corrects it.
+ */
+export function isStayAhead(
+  booking: Pick<Booking, "status" | "to" | "timeZone" | "endedEarlyAt">,
+  now: Date,
+): boolean {
+  if (booking.status === BookingStatus.PENDING_PAYMENT) return true;
+
+  return (
+    booking.status === BookingStatus.CONFIRMED &&
+    booking.endedEarlyAt === null &&
+    !isCheckInDayPast(booking, booking.to, now)
+  );
+}
+
+/**
  * One stay as its own page reads it: the booking, and what each of its nights cost when the
  * hold was quoted — `amountCents` is their sum less `discountCents`. Only
  * `GET /bookings/:id` answers with it, for the reason a listing's exceptions travel with one
@@ -319,6 +339,11 @@ export const bookingListSchema = z.array(bookingSchema);
  * at. The nights are empty for a stay taken before they were recorded.
  */
 export const bookingDetailSchema = bookingSchema.extend({
+  /**
+   * The booked property's address, available to the guest on confirmed stays including
+   * past trips, and to the host and admins; `null` to a guest of any other stay.
+   */
+  address: bookingAddressSchema.nullable(),
   nights: z.array(pricedNightSchema),
   /**
    * What the stay's rate took off the nights — `amountCents` is their sum less this. Zero

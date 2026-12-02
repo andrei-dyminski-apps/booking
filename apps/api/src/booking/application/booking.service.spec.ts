@@ -332,6 +332,41 @@ describe("BookingService", () => {
     await expect(service.findOne(id, guest)).resolves.toMatchObject({ id });
   });
 
+  it("shows the check-in address to the host, an admin, and the guest of a confirmed stay even after checkout", async () => {
+    const id = await bookedByGuest();
+    const found = bookingTable.rows.get(id);
+
+    if (found === undefined) throw new Error("The hold was not stored");
+
+    const address = {
+      addressLine1: "2 Harbour Lane",
+      city: "Lisbon",
+      country: "PT",
+    };
+
+    const addressFor = async (user: AuthenticatedUser) =>
+      (await service.findOne(id, user)).address;
+
+    bookingRepository.addresses.set(id, address);
+    found.booking.to = "2999-01-01";
+
+    // A hold anybody can take is no way to learn a door.
+    await expect(addressFor(guest)).resolves.toBeNull();
+    await expect(addressFor(owner)).resolves.toEqual(address);
+    await expect(addressFor(admin)).resolves.toEqual(address);
+
+    found.booking.status = BookingStatus.CONFIRMED;
+    await expect(addressFor(guest)).resolves.toEqual(address);
+
+    found.booking.to = "2000-01-01";
+    await expect(addressFor(guest)).resolves.toEqual(address);
+    await expect(addressFor(owner)).resolves.toEqual(address);
+
+    found.booking.to = "2999-01-01";
+    found.booking.status = BookingStatus.CANCELLED;
+    await expect(addressFor(guest)).resolves.toBeNull();
+  });
+
   it("answers one stay with the nights its amount adds up from", async () => {
     const id = await bookedByGuest();
 

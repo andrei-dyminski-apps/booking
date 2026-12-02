@@ -11,7 +11,9 @@ import {
   bookingPageSchema,
   bookingSchema,
   earliestToday,
+  editableListingSchema,
   listingSchema,
+  notificationPageSchema,
   type Booking,
   type BookingPage,
   type CreateBookingInput,
@@ -20,6 +22,7 @@ import {
 } from "@repo/contracts";
 import { cents } from "../../src/payment/domain/money";
 import { AppModule } from "../../src/app.module";
+import * as notificationRecords from "../../src/notification/notification.repository";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { resetDatabase } from "../support/database";
 import { inDays } from "../support/dates";
@@ -41,6 +44,7 @@ const listingInput: CreateListingInput = {
   description: "Two rooms under the roof and a wall of glass facing the water.",
   city: "Lisbon",
   country: "PT",
+  address: { addressLine1: "1 Quay Street" },
   pricePerNightCents: cents(12_000),
   capacity: 4,
 };
@@ -648,6 +652,358 @@ describe("BookingController (e2e)", () => {
     expect(
       read.nights.reduce((total, night) => total + night.priceCents, 0),
     ).toBe(created.amountCents);
+  });
+
+  it("locks the booked property, announces a verified correction, and keeps the address in the guest's confirmed trip history", async () => {
+    const address = { addressLine1: "2 Harbour Lane", postalCode: "0100" };
+    const listingPath = `/listings/${input.listingId}`;
+    await owner.patch(listingPath).send({ address }).expect(200);
+
+    const created = await guest.post("/bookings").send(input).expect(201);
+    expect(created.body).not.toHaveProperty("address");
+    const { id } = bookingSchema.parse(created.body);
+    const path = `/bookings/${id}`;
+    const atFirst = {
+      ...address,
+      city: listingInput.city,
+      country: listingInput.country,
+    };
+
+    const readAddress = async (agent: Agent) =>
+      bookingDetailSchema.parse(
+        (
+          await agent
+            .get(path)
+            .expect("Cache-Control", "private, no-store")
+            .expect(200)
+        ).body,
+      ).address;
+
+    expect(await readAddress(guest)).toBeNull();
+    expect(await readAddress(owner)).toEqual(atFirst);
+    expect(await readAddress(admin)).toEqual(atFirst);
+    await otherGuest.get(path).expect(404);
+
+    expect(
+      editableListingSchema.parse(
+        (await owner.get(`${listingPath}/edit`).expect(200)).body,
+      ),
+    ).toMatchObject({ locationLocked: true, addressLocked: true });
+    const move = {
+      city: "Oslo",
+      country: "NO",
+      address: { addressLine1: "3 River Road" },
+    };
+    expect(codeOf(await owner.patch(listingPath).send(move).expect(409))).toBe(
+      "LISTING_LOCATION_LOCKED",
+    );
+    expect(codeOf(await admin.patch(listingPath).send(move).expect(409))).toBe(
+      "LISTING_LOCATION_LOCKED",
+    );
+
+    const prismaService = app.get(PrismaService);
+    await prismaService.booking.update({
+      where: { id },
+      data: { status: "CONFIRMED", paidAt: new Date() },
+    });
+
+    expect(await readAddress(guest)).toEqual(atFirst);
+    const corrected = { ...address, addressLine2: "Unit B" };
+    expect(
+      codeOf(
+        await owner.patch(listingPath).send({ address: corrected }).expect(409),
+      ),
+    ).toBe("LISTING_LOCATION_LOCKED");
+    await owner
+      .patch(listingPath)
+      .send({ city: listingInput.city, address, capacity: 3 })
+      .expect(200);
+
+    const record = notificationRecords.recordNotification;
+    const rolledBackIds: string[] = [];
+    const failBeforeCommit = jest
+      .spyOn(notificationRecords, "recordNotification")
+      .mockImplementation(async (...args) => {
+        const created = await record(...args);
+        if (created !== null) rolledBackIds.push(created.notification.id);
+        if (args[2].type === "LISTING_ADDRESS_CORRECTED") {
+          throw new Error(
+            "The owner's address correction notice could not commit",
+          );
+        }
+        return created;
+      });
+    try {
+      await admin.patch(listingPath).send({ address: corrected }).expect(500);
+    } finally {
+      failBeforeCommit.mockRestore();
+    }
+
+    expect(await readAddress(guest)).toEqual(atFirst);
+    expect(rolledBackIds).toHaveLength(2);
+    expect(
+      await prismaService.notification.findMany({
+        where: { id: { in: rolledBackIds } },
+      }),
+    ).toEqual([]);
+    expect(
+      await prismaService.mailOutbox.findMany({
+        where: { id: { in: rolledBackIds } },
+      }),
+    ).toEqual([]);
+    expect(
+      await prismaService.pushTask.findMany({
+        where: { id: { in: rolledBackIds } },
+      }),
+    ).toEqual([]);
+
+    await admin.patch(listingPath).send({ address: corrected }).expect(200);
+    await admin.patch(listingPath).send({ address: corrected }).expect(200);
+    const now = { ...atFirst, ...corrected };
+    expect(await readAddress(guest)).toEqual(now);
+    const notices = notificationPageSchema.parse(
+      (await guest.get("/notifications").expect(200)).body,
+    );
+    expect(
+      notices.items
+        .filter((notice) => notice.type === "BOOKING_ADDRESS_CORRECTED")
+        .map((notice) => notice.data.bookingId),
+    ).toEqual([id]);
+    expect(
+      notificationPageSchema
+        .parse((await owner.get("/notifications").expect(200)).body)
+        .items.filter((notice) => notice.type === "LISTING_ADDRESS_CORRECTED")
+        .map((notice) => notice.data.listingId),
+    ).toEqual([input.listingId]);
+
+    await prismaService.booking.update({
+      where: { id },
+      data: { from: new Date(inDays(-10)), to: new Date(inDays(-6)) },
+    });
+    expect(codeOf(await owner.patch(listingPath).send(move).expect(409))).toBe(
+      "LISTING_LOCATION_LOCKED",
+    );
+
+    // The trip is over: nobody is due at the address, so its owner may correct it again,
+    // and nobody is told.
+    expect(
+      editableListingSchema.parse(
+        (await owner.get(`${listingPath}/edit`).expect(200)).body,
+      ),
+    ).toMatchObject({ locationLocked: true, addressLocked: false });
+    const fixedLater = {
+      addressLine1: "35 River Road",
+      addressLine2: "Unit C",
+    };
+    await owner.patch(listingPath).send({ address: fixedLater }).expect(200);
+    expect(await readAddress(guest)).toEqual(now);
+    expect(
+      editableListingSchema.parse(
+        (await owner.get(`${listingPath}/edit`).expect(200)).body,
+      ).address,
+    ).toEqual(fixedLater);
+    expect(
+      notificationPageSchema
+        .parse((await guest.get("/notifications").expect(200)).body)
+        .items.filter((notice) => notice.type === "BOOKING_ADDRESS_CORRECTED"),
+    ).toHaveLength(1);
+
+    // A retired listing is still where the stay is.
+    await owner.delete(listingPath).expect(204);
+    expect(await readAddress(guest)).toEqual(now);
+    expect(
+      JSON.stringify((await guest.get("/bookings").expect(200)).body),
+    ).not.toContain(address.addressLine1);
+
+    await prismaService.booking.update({
+      where: { id },
+      data: { status: "CANCELLED" },
+    });
+    expect(await readAddress(guest)).toBeNull();
+    expect(await readAddress(owner)).toEqual(now);
+  });
+
+  it("allows support to correct a retired listing for a guest who is still due to arrive", async () => {
+    const listingPath = `/listings/${input.listingId}`;
+    const { id } = bookingSchema.parse(
+      (await guest.post("/bookings").send(input).expect(201)).body,
+    );
+    await app.get(PrismaService).booking.update({
+      where: { id },
+      data: { status: "CONFIRMED", paidAt: new Date() },
+    });
+
+    await owner.delete(listingPath).expect(204);
+    await owner.get(`${listingPath}/edit`).expect(404);
+    const editable = editableListingSchema.parse(
+      (await admin.get(`${listingPath}/edit`).expect(200)).body,
+    );
+    expect(editable).toMatchObject({ retired: true, addressLocked: true });
+
+    const address = { addressLine1: "10 Harbour Lane" };
+    await owner.patch(listingPath).send({ address }).expect(404);
+    await admin.patch(listingPath).send({ address, capacity: 3 }).expect(404);
+    await admin
+      .patch(listingPath)
+      .send({ address, expectedUpdatedAt: editable.updatedAt })
+      .expect(200);
+    await admin.get(listingPath).expect(404);
+    expect(
+      bookingDetailSchema.parse(
+        (await guest.get(`/bookings/${id}`).expect(200)).body,
+      ).address,
+    ).toEqual({
+      ...address,
+      city: listingInput.city,
+      country: listingInput.country,
+    });
+    expect(
+      notificationPageSchema.parse(
+        (await owner.get("/notifications").expect(200)).body,
+      ).items,
+    ).toContainEqual(
+      expect.objectContaining({
+        type: "LISTING_ADDRESS_CORRECTED",
+        data: {
+          listingId: input.listingId,
+          listingTitle: listingInput.title,
+          retired: true,
+        },
+      }),
+    );
+  });
+
+  it("keeps the old address and place on a cancelled stay when the listing moves or changes its address", async () => {
+    const listingPath = `/listings/${input.listingId}`;
+    const before = editableListingSchema.parse(
+      (await owner.get(`${listingPath}/edit`).expect(200)).body,
+    );
+    const { id } = bookingSchema.parse(
+      (await guest.post("/bookings").send(input).expect(201)).body,
+    );
+    await guest.delete(`/bookings/${id}`).expect(204);
+
+    const readAddress = async (agent: Agent) =>
+      bookingDetailSchema.parse(
+        (await agent.get(`/bookings/${id}`).expect(200)).body,
+      ).address;
+
+    const atFirst = {
+      ...before.address,
+      city: before.city,
+      country: before.country,
+    };
+    expect(await readAddress(owner)).toEqual(atFirst);
+
+    // An unpaid hold locks no place, so the listing can move; the cancelled stay still
+    // names where it was.
+    await owner
+      .patch(listingPath)
+      .send({ city: "Oslo", country: "NO", address: before.address })
+      .expect(200);
+    expect(await readAddress(owner)).toEqual(atFirst);
+
+    await owner
+      .patch(listingPath)
+      .send({ address: { addressLine1: "3 River Road" } })
+      .expect(200);
+    expect(await readAddress(owner)).toEqual(atFirst);
+    expect(await readAddress(admin)).toEqual(atFirst);
+    expect(await readAddress(guest)).toBeNull();
+  });
+
+  it("tells only the guests still to arrive when support corrects the address, and lets the correction reach past stays", async () => {
+    const listingPath = `/listings/${input.listingId}`;
+    const prismaService = app.get(PrismaService);
+
+    const confirm = (id: string) =>
+      prismaService.booking.update({
+        where: { id },
+        data: { status: "CONFIRMED", paidAt: new Date() },
+      });
+
+    // An owner's change pins the address it replaces on a stay no longer ahead.
+    const pinned = bookingSchema.parse(
+      (
+        await otherGuest
+          .post("/bookings")
+          .send({ ...input, from: inDays(30), to: inDays(32) })
+          .expect(201)
+      ).body,
+    );
+    await prismaService.booking.update({
+      where: { id: pinned.id },
+      data: { status: "CANCELLED" },
+    });
+    const moved = { addressLine1: "4 Quay Street" };
+    await owner.patch(listingPath).send({ address: moved }).expect(200);
+
+    const ahead = bookingSchema.parse(
+      (await guest.post("/bookings").send(input).expect(201)).body,
+    );
+    const endedEarly = bookingSchema.parse(
+      (
+        await otherGuest
+          .post("/bookings")
+          .send({ ...input, from: inDays(20), to: inDays(24) })
+          .expect(201)
+      ).body,
+    );
+    await confirm(ahead.id);
+    await confirm(endedEarly.id);
+    await prismaService.booking.update({
+      where: { id: endedEarly.id },
+      data: { endedEarlyAt: new Date() },
+    });
+
+    expect(
+      editableListingSchema.parse(
+        (await owner.get(`${listingPath}/edit`).expect(200)).body,
+      ),
+    ).toMatchObject({ address: moved, addressLocked: true });
+
+    const address = { addressLine1: "2 Harbour Lane" };
+    await admin.patch(listingPath).send({ address }).expect(200);
+
+    const place = { city: listingInput.city, country: listingInput.country };
+
+    const addressOf = async (id: string) =>
+      bookingDetailSchema.parse(
+        (await owner.get(`/bookings/${id}`).expect(200)).body,
+      ).address;
+
+    // The old address was wrong, so a stay over already takes the corrected one; a stay
+    // pinned by the owner's earlier change keeps the address the property had then.
+    expect(await addressOf(endedEarly.id)).toEqual({ ...address, ...place });
+    expect(await addressOf(pinned.id)).toEqual({
+      ...listingInput.address,
+      ...place,
+    });
+
+    const correctedNotices = async (agent: Agent) =>
+      notificationPageSchema
+        .parse((await agent.get("/notifications").expect(200)).body)
+        .items.filter((notice) => notice.type === "BOOKING_ADDRESS_CORRECTED")
+        .map((notice) => notice.data.bookingId);
+
+    expect(await correctedNotices(guest)).toEqual([ahead.id]);
+    expect(await correctedNotices(otherGuest)).toEqual([]);
+  });
+
+  it("releases the location lock when the only booking request expires unpaid", async () => {
+    const listingPath = `/listings/${input.listingId}`;
+    const held = await guest.post("/bookings").send(input).expect(201);
+    const { id } = bookingSchema.parse(held.body);
+
+    await app.get(PrismaService).booking.update({
+      where: { id },
+      data: { status: "EXPIRED" },
+    });
+
+    await owner
+      .patch(listingPath)
+      .send({ city: "Porto", address: listingInput.address })
+      .expect(200);
   });
 
   it("shows one booking to its guest, to the owner of the listing and to an admin", async () => {

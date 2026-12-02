@@ -246,6 +246,7 @@ describe("the listing rules", () => {
     description: "A bright flat two minutes from the beach.",
     city: "Lisbon",
     country: "PT",
+    address: { addressLine1: "1 Quay Street" },
     pricePerNightCents: 12_000,
     capacity: 2,
     nonRefundableDiscountBps: null,
@@ -375,6 +376,67 @@ describe("the listing rules", () => {
     );
   });
 
+  it("refuses address text JSONB cannot store and keeps valid Unicode", () => {
+    const address = {
+      addressLine1: "2 Harbour Lane",
+      addressLine2: "Unit B",
+      postalCode: "SW1A 1AA",
+      district: "Old Town 𠮷",
+    };
+
+    expect(createListingSchema.parse({ ...listing, address }).address).toEqual(
+      address,
+    );
+
+    for (const [field, value] of Object.entries(address)) {
+      for (const invalid of ["\0", "\uD800", "\uDC00"]) {
+        expect(
+          codesOf(updateListingSchema, {
+            address: { ...address, [field]: `${value}${invalid}` },
+          }),
+        ).toEqual([
+          { path: ["address", field], code: "ADDRESS_FIELD_INVALID" },
+        ]);
+      }
+    }
+
+    expect(
+      codesOf(createListingSchema, {
+        ...listing,
+        address: { addressLine1: "2 Harbour\0Lane" },
+      }),
+    ).toEqual([
+      { path: ["address", "addressLine1"], code: "ADDRESS_FIELD_INVALID" },
+    ]);
+  });
+
+  it("requires an address with a street on create, and refuses clearing one", () => {
+    expect(
+      codesOf(createListingSchema, { ...listing, address: undefined }),
+    ).toEqual([{ path: ["address"], code: "INVALID_INPUT" }]);
+    expect(
+      codesOf(createListingSchema, {
+        ...listing,
+        address: { addressLine1: " " },
+      }),
+    ).toEqual([
+      { path: ["address", "addressLine1"], code: "ADDRESS_REQUIRED" },
+    ]);
+    expect(codesOf(updateListingSchema, { address: null })).toEqual([
+      { path: ["address"], code: "INVALID_INPUT" },
+    ]);
+  });
+
+  it("refuses an optional address part sent empty under a code of its own", () => {
+    for (const field of ["addressLine2", "postalCode", "district"]) {
+      expect(
+        codesOf(updateListingSchema, {
+          address: { addressLine1: "2 Harbour Lane", [field]: "  " },
+        }),
+      ).toEqual([{ path: ["address", field], code: "ADDRESS_FIELD_INVALID" }]);
+    }
+  });
+
   it("names the ceilings of a title and a description, and a check-in time left empty", () => {
     expect(
       issuesOf(createListingSchema, {
@@ -486,6 +548,27 @@ describe("the listing rules", () => {
         code: "NO_FIELDS_PROVIDED",
       },
     ]);
+  });
+
+  it("reads a version alone as an empty update, and a malformed one under its own code", () => {
+    expect(
+      codesOf(updateListingSchema, {
+        expectedUpdatedAt: "2026-08-20T12:00:00.000Z",
+      }),
+    ).toEqual([{ path: [], code: "NO_FIELDS_PROVIDED" }]);
+
+    expect(
+      codesOf(updateListingSchema, { capacity: 2, expectedUpdatedAt: "now" }),
+    ).toEqual([
+      { path: ["expectedUpdatedAt"], code: "LISTING_VERSION_MALFORMED" },
+    ]);
+
+    expect(
+      updateListingSchema.parse({
+        capacity: 2,
+        expectedUpdatedAt: "2026-08-20T12:00:00.000Z",
+      }),
+    ).toEqual({ capacity: 2, expectedUpdatedAt: "2026-08-20T12:00:00.000Z" });
   });
 
   it("names the rules of the catalogue query that span fields", () => {

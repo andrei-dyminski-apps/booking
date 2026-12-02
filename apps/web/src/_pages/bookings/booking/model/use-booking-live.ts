@@ -5,6 +5,7 @@ import { differenceInMilliseconds, isBefore, parseISO } from "date-fns";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookingStatus,
+  NotificationType,
   checkInDayEnd,
   checkInInstant,
   refundSchedule,
@@ -13,6 +14,7 @@ import {
   type Cents,
   type RefundWindow,
 } from "@repo/contracts";
+import { useServerEvents } from "#shared/lib";
 import { bookingKey, readBooking } from "../api/booking-query";
 
 /**
@@ -100,6 +102,22 @@ export function useBookingLive({
   const readAgain = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: bookingKey(initial.id) });
   }, [queryClient, initial.id]);
+  // A corrected check-in address reaches the guest as a notice about this stay and the host
+  // as one about its listing; the stay's page reads the address again on either.
+  useServerEvents((event) => {
+    if (event.type !== "notification.created") return;
+
+    const { notification } = event;
+
+    if (
+      (notification.type === NotificationType.BOOKING_ADDRESS_CORRECTED &&
+        notification.data.bookingId === initial.id) ||
+      (notification.type === NotificationType.LISTING_ADDRESS_CORRECTED &&
+        notification.data.listingId === initial.listingId)
+    ) {
+      readAgain();
+    }
+  });
   // The refund total an admin's refund went out against, until the webhook raises it: what is
   // left to refund is measured against that total, and the dialog would offer a ceiling the
   // refund has already lowered. `since` bounds the wait (`REFUND_REPORT_WAIT_MS`). `null`

@@ -19,6 +19,60 @@ import { groupOf } from "../mail/domain/mail-policy";
 import { recordMailTask } from "../mail/infrastructure/mail-outbox.repository";
 import { recordPushTask } from "../push/infrastructure/push-outbox.repository";
 
+export type CreatedNotification = {
+  notification: Notification;
+  count: UnreadCounts;
+};
+
+/**
+ * Reads the recipient's row `FOR KEY SHARE`, the lock the notice's foreign key takes anyway,
+ * and answers whether the account is still active. The lock is taken before the check
+ * rather than left to the insert: the erasure locks the row `FOR UPDATE`, so a notice
+ * written alongside it either commits first and is deleted with the rest, or waits and
+ * finds the account erased. A check inside the insert would read the snapshot from before
+ * the erasure committed and slip past it.
+ */
+export async function lockNotificationRecipient(
+  tx: Prisma.TransactionClient,
+  userId: string,
+): Promise<boolean> {
+  const recipient = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM users
+    WHERE id = ${userId}::uuid AND deleted_at IS NULL
+    FOR KEY SHARE
+  `;
+
+  return recipient.length > 0;
+}
+
+/**
+ * Stores the notice and its delivery tasks in the caller's transaction, after
+ * `lockNotificationRecipient`. Returns `null` when there is nobody to tell: the account is
+ * gone, or its owner erased it. A notice copies what was true at the time (a review's
+ * text, a listing's title), so writing new ones to an erased account would keep what the
+ * erasure removed, on a row nobody will ever read.
+ */
+export async function recordNotification(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  content: NotificationContent,
+): Promise<CreatedNotification | null> {
+  if (!(await lockNotificationRecipient(tx, userId))) return null;
+
+  const notification = toNotification(
+    await tx.notification.create({
+      data: { userId, type: content.type, data: content.data },
+    }),
+  );
+  if (groupOf(notification.type)) {
+    await recordMailTask(tx, { kind: "notice", id: notification.id, userId });
+  }
+  // Every notice is pushed, muted or not: what the account muted is read when it is sent.
+  await recordPushTask(tx, { kind: "notice", id: notification.id, userId });
+
+  return { notification, count: await countUnreadOfOne(tx, userId) };
+}
+
 /**
  * Every query over `notifications`. Each one is scoped to the recipient by a `userId` in
  * its `where`, including the writes by id: a notification is only ever its recipient's,
@@ -33,48 +87,13 @@ import { recordPushTask } from "../push/infrastructure/push-outbox.repository";
 export class NotificationRepository {
   constructor(private readonly prismaService: PrismaService) {}
 
-  /**
-   * `null` when there is nobody to tell: the recipient's account is gone, or its owner
-   * erased it. Erasing an account deletes its notices, and a notice is a copy of what was
-   * true — a review's text, a listing's title — so writing new ones to it afterwards would go
-   * on keeping what the erasure removed, on a row nobody will ever read.
-   *
-   * The recipient's row is read `FOR KEY SHARE` first, the lock the insert's foreign key
-   * takes anyway, taken before the check rather than left to the insert: the erasure locks
-   * the row `FOR UPDATE`, so a notice written alongside it either commits first and is
-   * deleted with the rest, or waits and finds the account erased. A check inside the insert
-   * itself would read the snapshot from before the erasure committed, and slip past it.
-   */
-  async create(
+  create(
     userId: string,
     content: NotificationContent,
-  ): Promise<{ notification: Notification; count: UnreadCounts } | null> {
-    return this.prismaService.$transaction(async (tx) => {
-      const recipient = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM users
-        WHERE id = ${userId}::uuid AND deleted_at IS NULL
-        FOR KEY SHARE
-      `;
-
-      if (recipient.length === 0) return null;
-
-      const notification = toNotification(
-        await tx.notification.create({
-          data: { userId, type: content.type, data: content.data },
-        }),
-      );
-      if (groupOf(notification.type)) {
-        await recordMailTask(tx, {
-          kind: "notice",
-          id: notification.id,
-          userId,
-        });
-      }
-      // Every notice is pushed, muting or not: what the account muted is read when it is sent.
-      await recordPushTask(tx, { kind: "notice", id: notification.id, userId });
-
-      return { notification, count: await countUnreadOfOne(tx, userId) };
-    });
+  ): Promise<CreatedNotification | null> {
+    return this.prismaService.$transaction((tx) =>
+      recordNotification(tx, userId, content),
+    );
   }
 
   /**

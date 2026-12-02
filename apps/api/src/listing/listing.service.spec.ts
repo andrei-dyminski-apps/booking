@@ -3,7 +3,9 @@ import {
   Role,
   type BookedRange,
   type CreateListingInput,
+  type EditableListing,
   type Listing,
+  type ListingAddress,
   type ListingDetail,
   type ListingPricing,
   type ListingQuery,
@@ -16,8 +18,16 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { BookingRepository } from "../booking/infrastructure/booking.repository";
 import type { Page } from "../common/paging";
 import { decodeCursor, type CatalogueCursor } from "./catalogue-cursor";
-import { RateUnderNonRefundablePolicyError } from "./listing.errors";
-import { ListingRepository } from "./listing.repository";
+import {
+  ListingChangedError,
+  RateUnderNonRefundablePolicyError,
+} from "./listing.errors";
+import {
+  ListingRepository,
+  type ListingUpdate,
+  type ListingUpdateAccess,
+} from "./listing.repository";
+import { NotificationService } from "../notification/notification.service";
 import { ListingService } from "./listing.service";
 
 const OWNER_ID = "6d0f2c1e-1a2b-4c3d-8e5f-9a0b1c2d3e4f";
@@ -31,6 +41,7 @@ const input: CreateListingInput = {
   description: "Two rooms under the roof and a wall of glass facing the water.",
   city: "Lisbon",
   country: "PT",
+  address: { addressLine1: "1 Quay Street" },
   pricePerNightCents: cents(12_000),
   capacity: 4,
 };
@@ -79,6 +90,7 @@ class FakeListingRepository implements PublicOf<ListingRepository> {
    * own in storage, and a `Listing` answered by a write does not carry them.
    */
   readonly pricing = new Map<string, ListingPricing>();
+  private readonly addresses = new Map<string, ListingAddress>();
 
   /**
    * Set to have a write lose the race against a retirement the read before it could not
@@ -114,12 +126,41 @@ class FakeListingRepository implements PublicOf<ListingRepository> {
     );
   }
 
-  findById(id: string): Promise<Listing | null> {
+  findById(
+    id: string,
+    { includeRetired = false } = {},
+  ): Promise<Listing | null> {
     const stored = this.rows.get(id);
 
     return Promise.resolve(
-      stored === undefined || this.retired.has(id) ? null : stored,
+      stored === undefined || (!includeRetired && this.retired.has(id))
+        ? null
+        : stored,
     );
+  }
+
+  async findEditable(
+    id: string,
+    ownerId?: string,
+  ): Promise<EditableListing | null> {
+    const listing = await this.findById(id, {
+      includeRetired: ownerId === undefined,
+    });
+    const address = this.addresses.get(id);
+    const retired = this.retired.has(id);
+
+    return listing !== null &&
+      address !== undefined &&
+      (ownerId === undefined || listing.ownerId === ownerId)
+      ? {
+          ...listing,
+          address,
+          pricing: this.pricing.get(id) ?? NO_EXCEPTIONS,
+          retired,
+          locationLocked: retired,
+          addressLocked: false,
+        }
+      : null;
   }
 
   findDetailById(id: string): Promise<ListingDetail | null> {
@@ -133,7 +174,7 @@ class FakeListingRepository implements PublicOf<ListingRepository> {
   }
 
   create(ownerId: string, listing: CreateListingInput): Promise<Listing> {
-    const { pricing, ...fields } = listing;
+    const { pricing, address, ...fields } = listing;
     const stored: Listing = {
       // Shaped like the real thing: a cursor carries the id and refuses one that is not a
       // uuid, so `listing-1` would make this fake unable to page.
@@ -150,18 +191,35 @@ class FakeListingRepository implements PublicOf<ListingRepository> {
 
     this.rows.set(stored.id, stored);
     this.pricing.set(stored.id, pricing ?? NO_EXCEPTIONS);
+    this.addresses.set(stored.id, address);
 
     return Promise.resolve(stored);
   }
 
-  update(id: string, listing: UpdateListingInput): Promise<Listing | null> {
+  update(
+    id: string,
+    listing: UpdateListingInput,
+    { includeRetired }: ListingUpdateAccess,
+  ): Promise<ListingUpdate | null> {
     const stored = this.rows.get(id);
 
-    if (stored === undefined || this.retired.has(id) || this.vanishingListing) {
+    if (
+      stored === undefined ||
+      (!includeRetired && this.retired.has(id)) ||
+      this.vanishingListing
+    ) {
       return Promise.resolve(null);
     }
 
-    const { pricing, ...fields } = listing;
+    const { pricing, address, expectedUpdatedAt, ...fields } = listing;
+
+    if (
+      expectedUpdatedAt !== undefined &&
+      expectedUpdatedAt !== stored.updatedAt
+    ) {
+      return Promise.reject(new ListingChangedError(id));
+    }
+
     const updated: Listing = {
       ...stored,
       ...fields,
@@ -180,8 +238,9 @@ class FakeListingRepository implements PublicOf<ListingRepository> {
 
     // Replaced whole, never merged: see `pricing` on `createListingSchema`.
     if (pricing !== undefined) this.pricing.set(id, pricing);
+    if (address !== undefined) this.addresses.set(id, address);
 
-    return Promise.resolve(updated);
+    return Promise.resolve({ listing: updated, notices: [] });
   }
 
   softDelete(id: string): Promise<boolean> {
@@ -235,6 +294,10 @@ describe("ListingService", () => {
         ListingService,
         { provide: ListingRepository, useValue: listingRepository },
         { provide: BookingRepository, useValue: bookingRepository },
+        {
+          provide: NotificationService,
+          useValue: { publishCreated: jest.fn() },
+        },
       ],
     }).compile();
 
@@ -244,7 +307,18 @@ describe("ListingService", () => {
   it("takes the owner from the session rather than from the body", async () => {
     const listing = await service.create(OWNER_ID, input);
 
-    expect(listing).toMatchObject({ ...input, ownerId: OWNER_ID });
+    // The address is private: a write answers the public `Listing`, without it.
+    const { title, city, country, pricePerNightCents, capacity } = input;
+
+    expect(listing).toMatchObject({
+      title,
+      city,
+      country,
+      pricePerNightCents,
+      capacity,
+      ownerId: OWNER_ID,
+    });
+    expect(listing).not.toHaveProperty("address");
   });
 
   it("scopes an owner's dashboard to their own listings", async () => {
@@ -292,6 +366,28 @@ describe("ListingService", () => {
     await service.remove(id, admin);
     await expect(refusalOf(service.findOne(id))).resolves.toEqual(
       LISTING_NOT_FOUND,
+    );
+  });
+
+  it("allows only admins and only address corrections on a retired listing", async () => {
+    const id = await listedByOwner();
+    const address = { addressLine1: "2 Harbour Lane" };
+    await service.remove(id, owner);
+
+    await expect(service.findEditable(id, admin)).resolves.toMatchObject({
+      retired: true,
+    });
+    await expect(refusalOf(service.findEditable(id, owner))).resolves.toEqual(
+      LISTING_NOT_FOUND,
+    );
+    await expect(
+      refusalOf(service.update(id, { address }, owner)),
+    ).resolves.toEqual(LISTING_NOT_FOUND);
+    await expect(
+      refusalOf(service.update(id, { address, capacity: 6 }, admin)),
+    ).resolves.toEqual(LISTING_NOT_FOUND);
+    await expect(service.update(id, { address }, admin)).resolves.toMatchObject(
+      { id },
     );
   });
 
@@ -356,6 +452,33 @@ describe("ListingService", () => {
       cancellationPolicy: "NON_REFUNDABLE",
       nonRefundableDiscountBps: null,
     });
+  });
+
+  it("refuses an edit made against a version saved over since, and takes the current one", async () => {
+    const id = await listedByOwner();
+    const opened = await service.findOne(id);
+
+    await service.update(id, { capacity: 6 }, owner);
+    await expect(
+      refusalOf(
+        service.update(
+          id,
+          { capacity: 2, expectedUpdatedAt: opened.updatedAt },
+          owner,
+        ),
+      ),
+    ).resolves.toEqual({ status: 409, code: "LISTING_CHANGED" });
+    await expect(service.findOne(id)).resolves.toMatchObject({ capacity: 6 });
+
+    const current = await service.findOne(id);
+
+    await expect(
+      service.update(
+        id,
+        { capacity: 2, expectedUpdatedAt: current.updatedAt },
+        owner,
+      ),
+    ).resolves.toMatchObject({ capacity: 2 });
   });
 
   it("answers 404 when the listing is retired just before the write", async () => {

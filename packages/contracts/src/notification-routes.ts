@@ -6,6 +6,7 @@ export const notificationRoutes = {
   booking: (id: string) => "/bookings/" + encodeURIComponent(id),
   conversation: (id: string) => "/messages/" + encodeURIComponent(id),
   listing: (id: string) => "/listings/" + encodeURIComponent(id),
+  editListing: (id: string) => "/dashboard/listings/" + encodeURIComponent(id),
   adminUser: (id: string) => "/admin/users/" + encodeURIComponent(id),
   guestReviews: (id: string) =>
     "/guests/" + encodeURIComponent(id) + "/reviews",

@@ -112,6 +112,26 @@ export function describeNotification(
           : listingStays(data.listingId),
       };
     }
+    case NotificationType.BOOKING_ADDRESS_CORRECTED: {
+      const { data } = notification;
+
+      return {
+        title: "Your check-in address was updated",
+        detail: `${data.listingTitle} · ${stayDates(data)}`,
+        href: notificationRoutes.booking(data.bookingId),
+      };
+    }
+    case NotificationType.LISTING_ADDRESS_CORRECTED: {
+      const { data } = notification;
+
+      return {
+        title: "Support corrected your check-in address",
+        detail: data.listingTitle,
+        href: data.retired
+          ? listingStays(data.listingId)
+          : notificationRoutes.editListing(data.listingId),
+      };
+    }
     case NotificationType.STAY_ENDED_EARLY: {
       const { data } = notification;
       const asGuest = data.recipient === StayParty.GUEST;

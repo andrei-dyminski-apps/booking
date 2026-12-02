@@ -10,6 +10,7 @@ import {
 } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  get,
   useForm,
   type DefaultValues,
   type FieldValues,
@@ -140,7 +141,7 @@ export function useActionForm<
     NO_FORM_ERRORS,
   );
 
-  const { setError } = form;
+  const { getValues, setError } = form;
 
   // The boxes of a form do not change while it is on the screen, while `defaultValues`
   // is an object literal that is new on every render. Reading the names once is what
@@ -150,16 +151,40 @@ export function useActionForm<
   const [fields] = useState(defaultValues);
 
   useEffect(() => {
-    // The server keys its messages by field name, and a name is a string until something
-    // says it is one of this form's boxes. A name with nothing on the screen under it is
-    // dropped rather than stored where nothing renders it.
-    const isFieldOfThisForm = (name: string): name is Path<Values> =>
+    // The server keys its messages by the dotted path of a field, and a path is a string
+    // until something says it is one of this form's boxes. A path whose group has nothing
+    // on the screen is dropped rather than stored where nothing renders it. One deeper than
+    // the boxes go — a rule about a whole row of a list, a row added since the form opened
+    // — sits under the nearest group the form holds, which is where a list draws its own.
+    const isGroupOfThisForm = (name: string): name is Path<Values> =>
       name in fields;
+
+    const values = getValues();
+
+    const isHeld = (name: string): name is Path<Values> =>
+      get(values, name) !== undefined;
+
+    const boxOf = (path: string): Path<Values> | null => {
+      const segments = path.split(".");
+      const [group] = segments;
+
+      if (group === undefined || !isGroupOfThisForm(group)) return null;
+
+      for (let length = segments.length; length > 1; length -= 1) {
+        const name = segments.slice(0, length).join(".");
+
+        if (isHeld(name)) return name;
+      }
+
+      return group;
+    };
 
     let unfocused = true;
 
-    for (const [name, messages] of Object.entries(errors.fields)) {
-      if (!isFieldOfThisForm(name)) continue;
+    for (const [path, messages] of Object.entries(errors.fields)) {
+      const name = boxOf(path);
+
+      if (name === null) continue;
 
       const [message] = messages;
 
@@ -184,7 +209,7 @@ export function useActionForm<
 
       unfocused = false;
     }
-  }, [errors, fields, setError]);
+  }, [errors, fields, getValues, setError]);
 
   return {
     form,

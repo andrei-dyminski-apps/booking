@@ -64,6 +64,32 @@ test(
       .getByLabel("Default price per night", { exact: true })
       .fill(String(dollars));
     await page.getByLabel("Capacity", { exact: true }).fill("2");
+    const street = "2 Harbour Lane";
+    // The street is required: a listing without one is refused under its box.
+    await page.getByRole("button", { name: "Create listing" }).click();
+    await expect(page.getByLabel("Street address")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    await page.getByLabel("Street address").fill(street);
+    await page.getByLabel("Apartment, unit or building").fill("Unit B");
+    await page.getByLabel("Postal code").fill("4000");
+    await page.getByLabel("District").fill("Ribeira");
+    await page.getByLabel("Latitude").fill("0.0000001");
+    await page.getByRole("button", { name: "Create listing" }).click();
+    await expect(page.getByLabel("Longitude")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    await expect(page.getByLabel("Latitude")).toHaveAttribute(
+      "aria-invalid",
+      "false",
+    );
+    await page.getByLabel("Longitude").fill("-8.61");
+    await expect(page.getByLabel("Longitude")).toHaveAttribute(
+      "aria-invalid",
+      "false",
+    );
     await page.getByRole("button", { name: "Create listing" }).click();
 
     await expect(page).toHaveURL("/dashboard");
@@ -109,6 +135,23 @@ test(
       "Portugal",
     );
     await pages.check();
+
+    await expect(page.getByLabel("Street address")).toHaveValue(street);
+    await expect(page.getByLabel("District")).toHaveValue("Ribeira");
+    await expect(page.getByLabel("Latitude")).toHaveValue("0.0000001");
+    await expect(page.getByLabel("Longitude")).toHaveValue("-8.61");
+    await page.getByLabel("City", { exact: true }).fill("porto");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(
+      page.getByText(
+        "Confirm or update the check-in address to change the city or country",
+      ),
+    ).toBeVisible();
+    await page
+      .getByRole("switch", {
+        name: "Keep the existing check-in address for the new city or country",
+      })
+      .click();
 
     await page.getByLabel("Title", { exact: true }).fill(renamed);
     await page.getByRole("button", { name: "Save changes" }).click();

@@ -77,6 +77,7 @@ describe("Booking hold expiry (e2e)", () => {
         description: "One room, a stove and a jetty ten steps from the door.",
         city: "Lisbon",
         country: "PT",
+        address: { addressLine1: "1 Quay Street" },
         pricePerNightCents: 8000,
         capacity: 2,
         ownerId: owner.id,

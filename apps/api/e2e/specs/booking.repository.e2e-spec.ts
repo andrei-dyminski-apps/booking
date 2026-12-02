@@ -71,6 +71,7 @@ describe("BookingRepository foreign keys (e2e)", () => {
         description: "Two rooms, a jetty and no neighbours.",
         city: "Lisbon",
         country: "PT",
+        address: { addressLine1: "1 Quay Street" },
         pricePerNightCents: 12_000,
         capacity: 4,
       },

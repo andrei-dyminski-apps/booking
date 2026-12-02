@@ -4,14 +4,33 @@ import {
   CancellationPolicy,
   createListingSchema,
   DEFAULT_TIME_ZONE,
+  listingAddressSchema,
   NEW_LISTING_CHECK_IN_TIME,
   type CancellationPolicy as PolicyName,
   type CreateListingInput,
-  type ListingDetail,
+  type EditableListing,
+  type ListingAddress,
   type Weekday,
   weekdaySchema,
 } from "@repo/contracts";
 import { centsFromInput, inputOfCents } from "#shared/lib";
+
+/** The check-in address as six text boxes, the street the one required — see `addressFromBoxes`. */
+const addressBoxes = z.object({
+  addressLine1: z.string(),
+  addressLine2: z.string(),
+  postalCode: z.string(),
+  district: z.string(),
+  latitude: z.string(),
+  longitude: z.string(),
+});
+
+export const addressFormSchema = z.object({
+  address: addressBoxes.transform(addressFromBoxes).pipe(listingAddressSchema),
+});
+
+export type AddressFormValues = z.input<typeof addressFormSchema>;
+export type AddressFormOutput = z.output<typeof addressFormSchema>;
 
 /**
  * What the boxes of the listing form hold. A price is typed in the currency — `120.50` —
@@ -26,6 +45,7 @@ export type ListingFormValues = {
   description: string;
   city: string;
   country: string;
+  address: z.infer<typeof addressBoxes>;
   pricePerNightCents: string;
   /** `setValueAs: toNumber` has already made it a number, or `undefined` for an empty box. */
   capacity: number | undefined;
@@ -65,6 +85,7 @@ export const listingFormSchema = z
     description: z.custom<string>(),
     city: z.custom<string>(),
     country: z.custom<string>(),
+    address: addressBoxes,
     pricePerNightCents: priceBox,
     capacity: z.custom<number | undefined>(),
     cancellationPolicy: z.custom<PolicyName>(),
@@ -81,6 +102,7 @@ export const listingFormSchema = z
   })
   .transform(({ offersNonRefundable, ...values }): unknown => ({
     ...values,
+    address: addressFromBoxes(values.address),
     pricePerNightCents: centsFromInput(values.pricePerNightCents),
     // Off is `null`, which withdraws the rate on an edit, and so is the `NON_REFUNDABLE`
     // policy, beside which the switch is drawn off whatever it holds. On, an empty box is
@@ -115,7 +137,7 @@ export const listingFormSchema = z
  * to be refused.
  */
 export function listingFormValues(
-  listing: ListingDetail | undefined,
+  listing: EditableListing | undefined,
   earliest: string,
 ): ListingFormValues {
   const discount = listing?.nonRefundableDiscountBps ?? null;
@@ -125,6 +147,7 @@ export function listingFormValues(
     description: listing?.description ?? "",
     city: listing?.city ?? "",
     country: listing?.country ?? "",
+    address: addressBoxValues(listing?.address),
     pricePerNightCents:
       listing === undefined ? "" : inputOfCents(listing.pricePerNightCents),
     capacity: listing?.capacity,
@@ -153,6 +176,67 @@ export function listingFormValues(
           priceCents: inputOfCents(priceCents),
         })),
     },
+  };
+}
+
+/**
+ * The boxes onto the contract. An empty street is the contract's `ADDRESS_REQUIRED` under
+ * its box; an optional part left empty is left out, since the contract refuses one sent
+ * empty. The text is trimmed the way the contract trims it, so `sameAddress` compares what
+ * would be stored.
+ */
+export function addressFromBoxes(
+  boxes: ListingFormValues["address"],
+): ListingAddress {
+  return {
+    addressLine1: boxes.addressLine1.trim(),
+    addressLine2: boxes.addressLine2.trim() || undefined,
+    postalCode: boxes.postalCode.trim() || undefined,
+    district: boxes.district.trim() || undefined,
+    latitude: coordinateOf(boxes.latitude),
+    longitude: coordinateOf(boxes.longitude),
+  };
+}
+
+/**
+ * A coordinate as people type one: a decimal, with a point or a comma — `48,8566` is how
+ * half the world writes it — and either side of the separator may be left bare (`48.`,
+ * `.5`). Anything else — `0x10`, `1e1`, `Infinity`, a degree sign —
+ * is `NaN`, which the contract refuses as a coordinate, rather than whatever `Number`
+ * would make of it. An empty box is `undefined`, no coordinate at all.
+ */
+function coordinateOf(box: string): number | undefined {
+  const text = box.trim();
+
+  if (text === "") return undefined;
+
+  return /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/.test(text)
+    ? Number(text.replace(",", "."))
+    : Number.NaN;
+}
+
+// Keep even small coordinates in the decimal notation accepted by coordinateOf.
+const coordinateFormat = new Intl.NumberFormat("en-US", {
+  useGrouping: false,
+  maximumSignificantDigits: 21,
+});
+
+export function addressBoxValues(
+  address: ListingAddress | undefined,
+): ListingFormValues["address"] {
+  return {
+    addressLine1: address?.addressLine1 ?? "",
+    addressLine2: address?.addressLine2 ?? "",
+    postalCode: address?.postalCode ?? "",
+    district: address?.district ?? "",
+    latitude:
+      address?.latitude === undefined
+        ? ""
+        : coordinateFormat.format(address.latitude),
+    longitude:
+      address?.longitude === undefined
+        ? ""
+        : coordinateFormat.format(address.longitude),
   };
 }
 

@@ -8,6 +8,8 @@ export function groupOf(type: NotificationType): MailGroup | null {
   switch (type) {
     case "BOOKING_REQUESTED":
     case "BOOKING_CONFIRMED":
+    case "BOOKING_ADDRESS_CORRECTED":
+    case "LISTING_ADDRESS_CORRECTED":
     case "BOOKING_CANCELLED":
     case "STAY_ENDED_EARLY":
       return "stays";

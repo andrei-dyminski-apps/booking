@@ -44,6 +44,7 @@ const listingInput: CreateListingInput = {
   description: "Two rooms under the roof and a wall of glass facing the water.",
   city: "Lisbon",
   country: "PT",
+  address: { addressLine1: "1 Quay Street" },
   pricePerNightCents: cents(12_000),
   capacity: 4,
 };
@@ -262,12 +263,21 @@ describe("Push (e2e)", () => {
       .send({ listingId, from: inDays(10), to: inDays(12) })
       .expect(201);
 
-    await waitUntil(() => Promise.resolve(pushedTo("kept").length > 0));
+    const prismaService = app.get(PrismaService);
+    // The healthy endpoint can finish before the worker removes the gone endpoint.
+    await waitUntil(
+      async () =>
+        pushedTo("kept").length > 0 &&
+        (await prismaService.pushDelivery.count({
+          where: { status: "gone" },
+        })) === 1,
+    );
 
+    expect(pushedTo("kept")).toHaveLength(1);
     expect(pushedTo("left")).toEqual([]);
-    const endpoints = await app
-      .get(PrismaService)
-      .pushSubscription.findMany({ select: { endpoint: true } });
+    const endpoints = await prismaService.pushSubscription.findMany({
+      select: { endpoint: true },
+    });
     expect(endpoints).toEqual([{ endpoint: browser("kept").endpoint }]);
   });
 
