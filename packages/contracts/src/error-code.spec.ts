@@ -28,6 +28,7 @@ import {
   availabilityQuerySchema,
   createListingSchema,
   listingQuerySchema,
+  listingSchema,
   updateListingSchema,
 } from "./listing.js";
 import {
@@ -246,7 +247,11 @@ describe("the listing rules", () => {
     description: "A bright flat two minutes from the beach.",
     city: "Lisbon",
     country: "PT",
-    address: { addressLine1: "1 Quay Street" },
+    address: {
+      addressLine1: "1 Quay Street",
+      latitude: 38.7105,
+      longitude: -9.1302,
+    },
     pricePerNightCents: 12_000,
     capacity: 2,
     nonRefundableDiscountBps: null,
@@ -382,6 +387,8 @@ describe("the listing rules", () => {
       addressLine2: "Unit B",
       postalCode: "SW1A 1AA",
       district: "Old Town 𠮷",
+      latitude: 38.7105,
+      longitude: -9.1302,
     };
 
     expect(createListingSchema.parse({ ...listing, address }).address).toEqual(
@@ -389,6 +396,7 @@ describe("the listing rules", () => {
     );
 
     for (const [field, value] of Object.entries(address)) {
+      if (typeof value !== "string") continue;
       for (const invalid of ["\0", "\uD800", "\uDC00"]) {
         expect(
           codesOf(updateListingSchema, {
@@ -403,7 +411,11 @@ describe("the listing rules", () => {
     expect(
       codesOf(createListingSchema, {
         ...listing,
-        address: { addressLine1: "2 Harbour\0Lane" },
+        address: {
+          addressLine1: "2 Harbour\0Lane",
+          latitude: 38.7105,
+          longitude: -9.1302,
+        },
       }),
     ).toEqual([
       { path: ["address", "addressLine1"], code: "ADDRESS_FIELD_INVALID" },
@@ -417,7 +429,7 @@ describe("the listing rules", () => {
     expect(
       codesOf(createListingSchema, {
         ...listing,
-        address: { addressLine1: " " },
+        address: { addressLine1: " ", latitude: 38.7105, longitude: -9.1302 },
       }),
     ).toEqual([
       { path: ["address", "addressLine1"], code: "ADDRESS_REQUIRED" },
@@ -427,11 +439,56 @@ describe("the listing rules", () => {
     ]);
   });
 
+  it("requires both coordinates of an address and holds them to the globe", () => {
+    const street = { addressLine1: "2 Harbour Lane" };
+
+    expect(
+      codesOf(updateListingSchema, { address: { ...street, latitude: 0 } }),
+    ).toEqual([
+      { path: ["address", "longitude"], code: "ADDRESS_COORDINATES_INVALID" },
+    ]);
+    expect(
+      codesOf(updateListingSchema, { address: { ...street, longitude: 0 } }),
+    ).toEqual([
+      { path: ["address", "latitude"], code: "ADDRESS_COORDINATES_INVALID" },
+    ]);
+    expect(
+      codesOf(updateListingSchema, {
+        address: { ...street, latitude: 90.5, longitude: -180.5 },
+      }),
+    ).toEqual([
+      { path: ["address", "latitude"], code: "ADDRESS_COORDINATES_INVALID" },
+      { path: ["address", "longitude"], code: "ADDRESS_COORDINATES_INVALID" },
+    ]);
+    expect(
+      updateListingSchema.parse({
+        address: { ...street, latitude: -90, longitude: 180 },
+      }).address,
+    ).toEqual({ ...street, latitude: -90, longitude: 180 });
+  });
+
+  it("takes no public location from a client: the server draws it", () => {
+    const location = { latitude: 1, longitude: 2 };
+
+    expect(
+      createListingSchema.parse({ ...listing, location }),
+    ).not.toHaveProperty("location");
+    expect(
+      listingSchema.shape.location.safeParse({ latitude: 91, longitude: 0 })
+        .success,
+    ).toBe(false);
+  });
+
   it("refuses an optional address part sent empty under a code of its own", () => {
     for (const field of ["addressLine2", "postalCode", "district"]) {
       expect(
         codesOf(updateListingSchema, {
-          address: { addressLine1: "2 Harbour Lane", [field]: "  " },
+          address: {
+            addressLine1: "2 Harbour Lane",
+            latitude: 38.7105,
+            longitude: -9.1302,
+            [field]: "  ",
+          },
         }),
       ).toEqual([{ path: ["address", field], code: "ADDRESS_FIELD_INVALID" }]);
     }

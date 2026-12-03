@@ -78,6 +78,53 @@ describe("proxy", () => {
     expect(second.headers.get("content-security-policy")).not.toBe(policy);
   });
 
+  it("opens Google's hosts to the maps with a key, and never evaluation", () => {
+    const directivesWith = (key: string): ((name: string) => string) => {
+      vi.stubEnv("GOOGLE_MAPS_API_KEY", key);
+
+      try {
+        const directives = (
+          proxy(requestFor("/listings")).headers.get(
+            "content-security-policy",
+          ) ?? ""
+        ).split("; ");
+
+        return (name) =>
+          directives.find((entry) => entry.startsWith(`${name} `)) ?? "";
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    };
+
+    const withKey = directivesWith("maps-key");
+    const withoutKey = directivesWith("");
+
+    expect(withKey("script-src")).toContain("https://maps.googleapis.com");
+    expect(withKey("frame-src")).toContain("https://www.google.com");
+    for (const name of ["connect-src", "img-src"]) {
+      expect(withKey(name)).toContain("https://*.googleapis.com");
+      expect(withKey(name)).toContain("https://*.gstatic.com");
+    }
+    expect(withKey("font-src")).toContain("https://fonts.gstatic.com");
+
+    for (const directive of [withKey, withoutKey]) {
+      expect(directive("script-src")).not.toContain("'unsafe-eval'");
+      expect(directive("script-src")).not.toContain("blob:");
+      // No directive of its own: workers fall back to `script-src`, the service worker's.
+      expect(directive("worker-src")).toBe("");
+    }
+    for (const name of [
+      "script-src",
+      "frame-src",
+      "connect-src",
+      "img-src",
+      "style-src",
+      "font-src",
+    ]) {
+      expect(withoutKey(name)).not.toMatch(/google|gstatic/);
+    }
+  });
+
   it("lets Vercel's toolbar through on a preview deployment and nowhere else", () => {
     const policyOn = (environment: string): string => {
       vi.stubEnv("VERCEL_ENV", environment);

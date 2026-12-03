@@ -44,7 +44,11 @@ const listingInput: CreateListingInput = {
   description: "Two rooms under the roof and a wall of glass facing the water.",
   city: "Lisbon",
   country: "PT",
-  address: { addressLine1: "1 Quay Street" },
+  address: {
+    addressLine1: "1 Quay Street",
+    latitude: 38.7105,
+    longitude: -9.1302,
+  },
   pricePerNightCents: cents(12_000),
   capacity: 4,
 };
@@ -655,7 +659,12 @@ describe("BookingController (e2e)", () => {
   });
 
   it("locks the booked property, announces a verified correction, and keeps the address in the guest's confirmed trip history", async () => {
-    const address = { addressLine1: "2 Harbour Lane", postalCode: "0100" };
+    const address = {
+      addressLine1: "2 Harbour Lane",
+      postalCode: "0100",
+      latitude: 38.7105,
+      longitude: -9.1302,
+    };
     const listingPath = `/listings/${input.listingId}`;
     await owner.patch(listingPath).send({ address }).expect(200);
 
@@ -692,7 +701,11 @@ describe("BookingController (e2e)", () => {
     const move = {
       city: "Oslo",
       country: "NO",
-      address: { addressLine1: "3 River Road" },
+      address: {
+        addressLine1: "3 River Road",
+        latitude: 38.7105,
+        longitude: -9.1302,
+      },
     };
     expect(codeOf(await owner.patch(listingPath).send(move).expect(409))).toBe(
       "LISTING_LOCATION_LOCKED",
@@ -794,6 +807,8 @@ describe("BookingController (e2e)", () => {
     const fixedLater = {
       addressLine1: "35 River Road",
       addressLine2: "Unit C",
+      latitude: 38.7105,
+      longitude: -9.1302,
     };
     await owner.patch(listingPath).send({ address: fixedLater }).expect(200);
     expect(await readAddress(guest)).toEqual(now);
@@ -840,7 +855,11 @@ describe("BookingController (e2e)", () => {
     );
     expect(editable).toMatchObject({ retired: true, addressLocked: true });
 
-    const address = { addressLine1: "10 Harbour Lane" };
+    const address = {
+      addressLine1: "10 Harbour Lane",
+      latitude: 38.7105,
+      longitude: -9.1302,
+    };
     await owner.patch(listingPath).send({ address }).expect(404);
     await admin.patch(listingPath).send({ address, capacity: 3 }).expect(404);
     await admin
@@ -905,7 +924,13 @@ describe("BookingController (e2e)", () => {
 
     await owner
       .patch(listingPath)
-      .send({ address: { addressLine1: "3 River Road" } })
+      .send({
+        address: {
+          addressLine1: "3 River Road",
+          latitude: 38.7105,
+          longitude: -9.1302,
+        },
+      })
       .expect(200);
     expect(await readAddress(owner)).toEqual(atFirst);
     expect(await readAddress(admin)).toEqual(atFirst);
@@ -935,7 +960,11 @@ describe("BookingController (e2e)", () => {
       where: { id: pinned.id },
       data: { status: "CANCELLED" },
     });
-    const moved = { addressLine1: "4 Quay Street" };
+    const moved = {
+      addressLine1: "4 Quay Street",
+      latitude: 38.7105,
+      longitude: -9.1302,
+    };
     await owner.patch(listingPath).send({ address: moved }).expect(200);
 
     const ahead = bookingSchema.parse(
@@ -962,7 +991,11 @@ describe("BookingController (e2e)", () => {
       ),
     ).toMatchObject({ address: moved, addressLocked: true });
 
-    const address = { addressLine1: "2 Harbour Lane" };
+    const address = {
+      addressLine1: "2 Harbour Lane",
+      latitude: 38.7105,
+      longitude: -9.1302,
+    };
     await admin.patch(listingPath).send({ address }).expect(200);
 
     const place = { city: listingInput.city, country: listingInput.country };

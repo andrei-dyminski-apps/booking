@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Role } from "@repo/contracts";
 import { awaitsPaymentFrom } from "#entities/booking";
 import { bookingsApi, requireUser } from "#shared/api";
-import { ROUTES, stripePublishableKey } from "#shared/config";
+import { googleMapsApiKey, ROUTES, stripePublishableKey } from "#shared/config";
 import {
   orNotFound,
   readerTimeZone,
@@ -74,6 +74,7 @@ export const BookingPage = async ({
           }
           bankAnswer={bankAnswerOf(redirectStatus)}
           adjustments={adjustments}
+          mapsKey={googleMapsApiKey()}
         />
       </BookingQueryProvider>
     </div>

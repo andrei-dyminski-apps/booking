@@ -1,5 +1,6 @@
 import { Test } from "@nestjs/testing";
 import {
+  APPROXIMATE_LOCATION_RADIUS_M,
   Role,
   type BookedRange,
   type CreateListingInput,
@@ -29,6 +30,13 @@ import {
 } from "./listing.repository";
 import { NotificationService } from "../notification/notification.service";
 import { ListingService } from "./listing.service";
+import {
+  approximateLocation,
+  distanceInMetres,
+  keepsPublishedPoint,
+  samePoint,
+  type MapPoint,
+} from "./domain/approximate-location";
 
 const OWNER_ID = "6d0f2c1e-1a2b-4c3d-8e5f-9a0b1c2d3e4f";
 const OTHER_OWNER_ID = "7e1a3d2f-2b3c-4d5e-9f6a-0b1c2d3e4f50";
@@ -41,7 +49,11 @@ const input: CreateListingInput = {
   description: "Two rooms under the roof and a wall of glass facing the water.",
   city: "Lisbon",
   country: "PT",
-  address: { addressLine1: "1 Quay Street" },
+  address: {
+    addressLine1: "1 Quay Street",
+    latitude: 38.7105,
+    longitude: -9.1302,
+  },
   pricePerNightCents: cents(12_000),
   capacity: 4,
 };
@@ -185,6 +197,7 @@ class FakeListingRepository implements PublicOf<ListingRepository> {
       nonRefundableDiscountBps: fields.nonRefundableDiscountBps ?? null,
       timeZone: fields.timeZone ?? "UTC",
       checkInTime: fields.checkInTime ?? "15:00",
+      location: approximateLocation(address, Math.random),
       createdAt: "2026-08-20T12:00:00.000Z",
       updatedAt: "2026-08-20T12:00:00.000Z",
     };
@@ -220,9 +233,17 @@ class FakeListingRepository implements PublicOf<ListingRepository> {
       return Promise.reject(new ListingChangedError(id));
     }
 
+    const storedAddress = this.addresses.get(id);
+    const pointMoved =
+      address !== undefined &&
+      (storedAddress === undefined ||
+        !keepsPublishedPoint(stored.location, storedAddress, address));
     const updated: Listing = {
       ...stored,
       ...fields,
+      ...(pointMoved
+        ? { location: approximateLocation(address, Math.random) }
+        : {}),
       updatedAt: "2026-08-21T12:00:00.000Z",
     };
 
@@ -321,6 +342,51 @@ describe("ListingService", () => {
     expect(listing).not.toHaveProperty("address");
   });
 
+  it("publishes a point near the address, drawn again only when the address moves it out of the circle", async () => {
+    const created = await service.create(OWNER_ID, input);
+
+    const towards = (point: MapPoint, share: number): MapPoint => ({
+      latitude:
+        input.address.latitude +
+        (point.latitude - input.address.latitude) * share,
+      longitude:
+        input.address.longitude +
+        (point.longitude - input.address.longitude) * share,
+    });
+
+    expect(samePoint(created.location, input.address)).toBe(false);
+    expect(
+      distanceInMetres(created.location, input.address),
+    ).toBeLessThanOrEqual(APPROXIMATE_LOCATION_RADIUS_M);
+
+    const renamed = await service.update(
+      created.id,
+      { address: { ...input.address, addressLine2: "Flat 2" } },
+      owner,
+    );
+    expect(renamed.location).toEqual(created.location);
+
+    // A tenth of the way towards the published point keeps it inside the circle: a nudge is
+    // not a fresh sample of the same door.
+    const nudged = await service.update(
+      created.id,
+      { address: { ...input.address, ...towards(created.location, 0.1) } },
+      owner,
+    );
+    expect(nudged.location).toEqual(created.location);
+
+    const moved = { ...input.address, latitude: 41.1496, longitude: -8.611 };
+    const relocated = await service.update(
+      created.id,
+      { address: moved },
+      owner,
+    );
+    expect(relocated.location).not.toEqual(created.location);
+    expect(distanceInMetres(relocated.location, moved)).toBeLessThanOrEqual(
+      APPROXIMATE_LOCATION_RADIUS_M,
+    );
+  });
+
   it("scopes an owner's dashboard to their own listings", async () => {
     await listedByOwner();
     await service.create(OTHER_OWNER_ID, input);
@@ -371,7 +437,11 @@ describe("ListingService", () => {
 
   it("allows only admins and only address corrections on a retired listing", async () => {
     const id = await listedByOwner();
-    const address = { addressLine1: "2 Harbour Lane" };
+    const address = {
+      addressLine1: "2 Harbour Lane",
+      latitude: 38.7105,
+      longitude: -9.1302,
+    };
     await service.remove(id, owner);
 
     await expect(service.findEditable(id, admin)).resolves.toMatchObject({

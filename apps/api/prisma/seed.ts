@@ -12,6 +12,7 @@ import {
   type PricedListing,
 } from "@repo/contracts";
 import { DEMO_FIXTURE_EMAILS } from "../src/auth/demo-accounts";
+import { approximateLocation } from "../src/listing/domain/approximate-location";
 import {
   checkInData,
   stayMoneyData,
@@ -116,7 +117,10 @@ const listings: Array<{
   capacity: number;
   cancellationPolicy: CancellationPolicy;
   nonRefundableDiscountBps?: number;
-  /** The private check-in address every listing has. Made up. */
+  /**
+   * The private check-in address every listing has. Made up, the coordinates too: a
+   * plausible point in the listing's city, not anybody's door.
+   */
   address: ListingAddress;
   /** Spread over the clock, so the stays show their windows in zones far from UTC. */
   timeZone: string;
@@ -165,6 +169,8 @@ const listings: Array<{
       addressLine1: "Fjordgata 18",
       postalCode: "0150",
       district: "Gamle Oslo",
+      latitude: 59.9075,
+      longitude: 10.76,
     },
     timeZone: "Europe/Oslo",
     checkInTime: "16:00",
@@ -183,6 +189,8 @@ const listings: Array<{
     address: {
       addressLine1: "Trhová 7",
       postalCode: "110 00",
+      latitude: 50.0835,
+      longitude: 14.422,
     },
     timeZone: "Europe/Prague",
     checkInTime: "14:00",
@@ -222,6 +230,8 @@ const listings: Array<{
       addressLine2: "Attic, fourth floor",
       postalCode: "1015 GZ",
       district: "Jordaan",
+      latitude: 52.377,
+      longitude: 4.883,
     },
     timeZone: "Europe/Amsterdam",
     checkInTime: "15:00",
@@ -240,6 +250,8 @@ const listings: Array<{
       addressLine1: "3180 Kalakaua Shore Drive",
       postalCode: "96815",
       district: "Diamond Head",
+      latitude: 21.262,
+      longitude: -157.815,
     },
     timeZone: "Pacific/Honolulu",
     checkInTime: "16:00",
@@ -260,6 +272,8 @@ const listings: Array<{
       addressLine1: "41 Press House Lane",
       district: "McLaren Vale",
       postalCode: "5171",
+      latitude: -35.219,
+      longitude: 138.544,
     },
     timeZone: "Australia/Adelaide",
     checkInTime: "14:00",
@@ -278,11 +292,23 @@ const listings: Array<{
       addressLine1: "9 Timberline Trail",
       postalCode: "V7R 4K5",
       district: "North Vancouver",
+      latitude: 49.34,
+      longitude: -123.07,
     },
     timeZone: "America/Vancouver",
     checkInTime: "15:00",
   },
 ];
+
+/** The public point of a demo listing, drawn the way the API draws one on create. */
+function mapPointOf(address: ListingAddress): {
+  mapLatitude: number;
+  mapLongitude: number;
+} {
+  const { latitude, longitude } = approximateLocation(address, Math.random);
+
+  return { mapLatitude: latitude, mapLongitude: longitude };
+}
 
 /**
  * Dates are relative to the day the seed runs, not written down: `createBookingSchema`
@@ -539,6 +565,7 @@ async function main(password: string): Promise<void> {
       prisma.listing.create({
         data: {
           ...listing,
+          ...mapPointOf(listing.address),
           ownerId: idOf(owner),
           weekdayPrices: {
             create: Object.values(Weekday).flatMap((weekday) => {

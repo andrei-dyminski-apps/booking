@@ -351,6 +351,14 @@ model Listing {
   /// checked by the contract, which knows the names `Intl` converts with.
   timeZone                 String @default("UTC") @map("time_zone")
   checkInTime              String @default("15:00") @map("check_in_time") @db.Char(5)
+  /// The public point of the listing — `location` of the contract: drawn at random within
+  /// `APPROXIMATE_LOCATION_RADIUS_M` of the exact point inside `address` when the listing
+  /// is created, and again only when that point leaves the circle (`approximateLocation`,
+  /// `keepsPublishedPoint`). Never drawn per read, which would let the reads average out to
+  /// the address.
+  /// `listings_map_point_within_globe` (raw SQL) holds the pair to degrees.
+  mapLatitude        Float              @map("map_latitude")
+  mapLongitude       Float              @map("map_longitude")
   createdAt          DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")
   /// When the owner retired it. The row outlives that moment because the bookings above
@@ -380,6 +388,8 @@ model Listing {
   datePrices    ListingDatePrice[]
 
   @@index([ownerId])
+  /// What the catalogue's map narrows by: the public point inside the box on the screen.
+  @@index([mapLatitude, mapLongitude], map: "listings_map_point_idx")
   /// What the filter boxes of the stays look a listing up by: any part of its title,
   /// regardless of case (`GET /lookups/listings`). A btree cannot seek a `%part%`, a
   /// trigram index can — `pg_trgm` is installed by the migration that created this, since

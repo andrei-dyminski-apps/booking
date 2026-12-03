@@ -292,6 +292,7 @@ class FakeListingRepository implements Pick<
       timeZone: "UTC",
       checkInTime: "00:00",
       nonRefundableDiscountBps: null,
+      location: { latitude: 38.7105, longitude: -9.1302 },
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     });

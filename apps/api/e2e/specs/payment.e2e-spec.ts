@@ -213,7 +213,11 @@ const listingInput: CreateListingInput = {
   description: "Two rooms under the roof and a wall of glass facing the water.",
   city: "Lisbon",
   country: "PT",
-  address: { addressLine1: "1 Quay Street" },
+  address: {
+    addressLine1: "1 Quay Street",
+    latitude: 38.7105,
+    longitude: -9.1302,
+  },
   pricePerNightCents: cents(12_035),
   capacity: 4,
 };

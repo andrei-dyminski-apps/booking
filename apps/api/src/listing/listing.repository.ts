@@ -48,6 +48,11 @@ import {
 } from "./listing.errors";
 import { toPricing } from "./listing-pricing";
 import type { CatalogueCursor } from "./catalogue-cursor";
+import {
+  approximateLocation,
+  keepsPublishedPoint,
+  type MapPoint,
+} from "./domain/approximate-location";
 
 export type ListingUpdate = {
   listing: Listing;
@@ -207,6 +212,7 @@ export class ListingRepository {
    */
   async create(ownerId: string, input: CreateListingInput): Promise<Listing> {
     const { address, pricing, ...fields } = input;
+    const location = approximateLocation(address, Math.random);
 
     return this.prismaService.$transaction(async (tx) => {
       const owner = await tx.$queryRaw<{ id: string }[]>`
@@ -221,6 +227,8 @@ export class ListingRepository {
         data: {
           ...fields,
           address,
+          mapLatitude: location.latitude,
+          mapLongitude: location.longitude,
           ownerId,
           ...(pricing === undefined ? {} : pricingRows(pricing)),
         },
@@ -265,12 +273,15 @@ export class ListingRepository {
       fields.country !== undefined;
 
     try {
-      const update = (db: Prisma.TransactionClient) =>
+      const update = (db: Prisma.TransactionClient, point?: MapPoint) =>
         db.listing.update({
           where: { id, ...(includeRetired ? {} : STILL_OFFERED) },
           data: {
             ...fields,
             address,
+            ...(point === undefined
+              ? {}
+              : { mapLatitude: point.latitude, mapLongitude: point.longitude }),
             ...(pricing === undefined
               ? {}
               : { updatedAt: new Date(), ...pricingRows(pricing, true) }),
@@ -301,9 +312,12 @@ export class ListingRepository {
             address: Prisma.JsonValue;
             deleted_at: Date | null;
             updated_at: Date;
+            map_latitude: number;
+            map_longitude: number;
           }[]
         >`
-          SELECT city, country, address, updated_at, deleted_at
+          SELECT city, country, address, updated_at, deleted_at,
+            map_latitude, map_longitude
           FROM listings WHERE id = ${id}::uuid
           ${includeRetired ? Prisma.empty : Prisma.sql`AND deleted_at IS NULL`}
           FOR UPDATE
@@ -367,7 +381,25 @@ export class ListingRepository {
           });
         }
 
-        const listing = toListing(await update(tx));
+        // A new public point only when the stored one no longer covers the exact point: an
+        // edit that keeps the coordinates, or nudges them within the circle, keeps it, so the
+        // reads get no fresh samples of nearly the same place to average out.
+        const pointMoved =
+          address !== undefined &&
+          !keepsPublishedPoint(
+            {
+              latitude: current.map_latitude,
+              longitude: current.map_longitude,
+            },
+            currentAddress,
+            address,
+          );
+        const listing = toListing(
+          await update(
+            tx,
+            pointMoved ? approximateLocation(address, Math.random) : undefined,
+          ),
+        );
         const notices = addressChanged
           ? await recordAddressNotices(tx, listing, ahead)
           : [];
@@ -552,6 +584,7 @@ function toListing(row: ListingRow): Listing {
     nonRefundableDiscountBps: row.nonRefundableDiscountBps,
     timeZone: row.timeZone,
     checkInTime: row.checkInTime,
+    location: { latitude: row.mapLatitude, longitude: row.mapLongitude },
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

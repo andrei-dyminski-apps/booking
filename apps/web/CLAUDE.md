@@ -1434,6 +1434,24 @@ script of this site's own. Every page renders per request already — the shell 
 session — so the nonce costs no static page. A new third-party origin is a line in the
 policy, and a new inline script needs the nonce, or the browser refuses it.
 
+**The maps are Google's, and optional** (`shared/config/google-maps.ts`). `GOOGLE_MAPS_API_KEY`
+is read on the server and handed down as a prop, like the Stripe key; empty, nothing of
+Google's is loaded — the listing page names its place, the stay page shows its address and
+"Open in maps". The listing page's area (`_pages/listings/listing/ui/listing-area.tsx`)
+mounts `@vis.gl/react-google-maps` through `next/dynamic` only once the section nears the
+screen, and draws a circle around the listing's public `location`, never a marker. It shows
+a text fallback if the circle would cross the edge of Google's raster tiles or the Maps API
+fails to load. The stay page draws the exact point with a Maps Embed iframe beside the address
+(`check-in-address.tsx`).
+The loader copies the nonce of the first `script[nonce]` onto Google's script, so the policy
+lists `maps.googleapis.com` in `script-src` and nothing more: a raster map needs neither the
+`'unsafe-eval'` nor the `blob:` Google's CSP guide lists, as checked in Chromium under the
+policy, panning and zooming included. Google's other hosts are in `connect-src`, `img-src`,
+`style-src`, `font-src` and `frame-src` (`www.google.com`, the Embed frame) — all of them
+only with a key, and on every page: a soft navigation keeps the policy of the document it
+started from, so a map allowed on its own route alone would be refused on a listing reached
+from the catalogue. The browser suite's stack blanks the key (`e2e/stack.ts`).
+
 The policy has no `'unsafe-eval'`, so zod's `new Function` probe (made when the first
 object schema is built) would be refused and logged in Chrome's Issues panel — a Lighthouse
 finding even though zod swallows the error. Next.js runs `instrumentation-client.ts` before

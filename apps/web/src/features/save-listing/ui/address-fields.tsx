@@ -23,7 +23,8 @@ export const AddressFields = ({
     <FieldSet>
       <FieldLegend>Address for check-in</FieldLegend>
       <p className="text-sm text-muted-foreground">
-        Shown to guests on their confirmed booking, never on the listing page.
+        Shown to guests on their confirmed booking. The listing page shows only
+        the area around it, never the address or the exact point.
       </p>
       <FieldGroup>
         <FormField
@@ -81,12 +82,7 @@ export const AddressFields = ({
           </FormField>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField
-            form={form}
-            name="address.latitude"
-            label="Latitude"
-            options={{ deps: "address.longitude" }}
-          >
+          <FormField form={form} name="address.latitude" label="Latitude">
             {(control) => (
               <Input
                 {...control}
@@ -98,12 +94,7 @@ export const AddressFields = ({
               />
             )}
           </FormField>
-          <FormField
-            form={form}
-            name="address.longitude"
-            label="Longitude"
-            options={{ deps: "address.latitude" }}
-          >
+          <FormField form={form} name="address.longitude" label="Longitude">
             {(control) => (
               <Input
                 {...control}

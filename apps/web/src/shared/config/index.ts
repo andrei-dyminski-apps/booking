@@ -7,6 +7,7 @@ export {
   listingTag,
 } from "./cache-tags";
 export { findDemoLogin } from "./demo-login";
+export { googleMapsApiKey, googleMapsMapId } from "./google-maps";
 export { HTTP_STATUS } from "./http-status";
 export { NONCE_HEADER } from "./nonce";
 export { REQUEST_TIMEOUT_MS } from "./request-timeout";

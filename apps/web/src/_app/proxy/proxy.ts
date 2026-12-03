@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS_TOKEN_COOKIE } from "@repo/contracts";
-import { NONCE_HEADER, ROUTES } from "#shared/config";
+import { googleMapsApiKey, NONCE_HEADER, ROUTES } from "#shared/config";
 import { contentSecurityPolicy } from "./content-security-policy";
 
 /**
@@ -51,6 +51,7 @@ export function proxy(request: NextRequest): NextResponse {
   const policy = contentSecurityPolicy(nonce, {
     development: process.env.NODE_ENV === "development",
     preview: process.env.VERCEL_ENV === "preview",
+    maps: googleMapsApiKey() !== null,
   });
   const headers = new Headers(request.headers);
 

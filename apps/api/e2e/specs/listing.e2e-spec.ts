@@ -3,6 +3,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import request from "supertest";
 import { App } from "supertest/types";
 import {
+  APPROXIMATE_LOCATION_RADIUS_M,
   RATE_UNDER_NON_REFUNDABLE_POLICY,
   Role,
   apiErrorSchema,
@@ -19,6 +20,7 @@ import {
   type ListingPricing,
 } from "@repo/contracts";
 import { cents } from "../../src/payment/domain/money";
+import { distanceInMetres } from "../../src/listing/domain/approximate-location";
 import { AppModule } from "../../src/app.module";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { resetDatabase } from "../support/database";
@@ -36,7 +38,11 @@ const input: CreateListingInput = {
   description: "Two rooms under the roof and a wall of glass facing the water.",
   city: "Bergen",
   country: "NO",
-  address: { addressLine1: "1 Quay Street" },
+  address: {
+    addressLine1: "1 Quay Street",
+    latitude: 38.7105,
+    longitude: -9.1302,
+  },
   pricePerNightCents: cents(12_000),
   capacity: 4,
 };
@@ -106,6 +112,118 @@ describe("ListingController (e2e)", () => {
     await app.close();
   });
 
+  it("publishes an approximate point instead of the exact one, stable across reads and drawn again only when the point leaves its circle", async () => {
+    // Digits no other field of a listing carries, so a leak shows up in the raw body.
+    const exact = { latitude: 60.391_234_5, longitude: 5.322_054_3 };
+    const address = { addressLine1: "2 Harbour Lane", ...exact };
+    const created = listingSchema.parse(
+      (
+        await owner
+          .post("/listings")
+          .send({ ...input, address })
+          .expect(201)
+      ).body,
+    );
+    const path = `/listings/${created.id}`;
+
+    const leaks = (body: unknown) => {
+      const raw = JSON.stringify(body);
+      return (
+        raw.includes(String(exact.latitude)) ||
+        raw.includes(String(exact.longitude))
+      );
+    };
+
+    const publicReads = async (): Promise<unknown[]> => {
+      const reads = await Promise.all([
+        anyone().get(path).expect(200),
+        anyone().get("/listings").expect(200),
+        admin.get("/listings").expect(200),
+        owner.get("/listings/mine").expect(200),
+      ]);
+      return reads.map((response): unknown => response.body);
+    };
+
+    expect(distanceInMetres(created.location, exact)).toBeLessThanOrEqual(
+      APPROXIMATE_LOCATION_RADIUS_M,
+    );
+    expect(created.location).not.toEqual(exact);
+    for (const body of [created, ...(await publicReads())]) {
+      expect(leaks(body)).toBe(false);
+    }
+
+    const readPoint = async () =>
+      listingDetailSchema.parse((await anyone().get(path).expect(200)).body)
+        .location;
+
+    expect(await readPoint()).toEqual(created.location);
+    expect(await readPoint()).toEqual(created.location);
+
+    // The same point through edits that leave the exact one where it was.
+    const renamed = listingSchema.parse(
+      (
+        await owner
+          .patch(path)
+          .send({
+            capacity: 3,
+            address: { ...address, addressLine2: "Unit B" },
+          })
+          .expect(200)
+      ).body,
+    );
+    expect(leaks(renamed)).toBe(false);
+    expect(renamed.location).toEqual(created.location);
+
+    // A nudge that leaves the true place inside the published circle keeps the point too:
+    // a fresh draw around nearly the same door is another sample to average out.
+    const towards = (share: number) => ({
+      latitude:
+        exact.latitude + (created.location.latitude - exact.latitude) * share,
+      longitude:
+        exact.longitude +
+        (created.location.longitude - exact.longitude) * share,
+    });
+
+    const nudged = listingSchema.parse(
+      (
+        await owner
+          .patch(path)
+          .send({ address: { ...address, ...towards(0.1) } })
+          .expect(200)
+      ).body,
+    );
+    expect(nudged.location).toEqual(created.location);
+
+    // A point moved out of the circle is drawn again, around the new place, by its owner or an admin.
+    const moved = { latitude: 60.3, longitude: 5.25 };
+    const relocated = listingSchema.parse(
+      (
+        await owner
+          .patch(path)
+          .send({ address: { ...address, ...moved } })
+          .expect(200)
+      ).body,
+    );
+    expect(relocated.location).not.toEqual(created.location);
+    expect(distanceInMetres(relocated.location, moved)).toBeLessThanOrEqual(
+      APPROXIMATE_LOCATION_RADIUS_M,
+    );
+    expect(await readPoint()).toEqual(relocated.location);
+
+    const corrected = { latitude: 60.31, longitude: 5.26 };
+    const byAdmin = listingSchema.parse(
+      (
+        await admin
+          .patch(path)
+          .send({ address: { ...address, ...corrected } })
+          .expect(200)
+      ).body,
+    );
+    expect(distanceInMetres(byAdmin.location, corrected)).toBeLessThanOrEqual(
+      APPROXIMATE_LOCATION_RADIUS_M,
+    );
+  });
+
   it("keeps the address off the public reads, opens it to the owner and an admin, and keeps it through other edits", async () => {
     const address = {
       addressLine1: "2 Harbour Lane",
@@ -152,6 +270,7 @@ describe("ListingController (e2e)", () => {
       address,
     });
 
+    // An address without its point is refused: the maps and the public point need it.
     for (const [coordinates, missing] of [
       [{ longitude: 10 }, "latitude"],
       [{ latitude: 0 }, "longitude"],
@@ -165,7 +284,7 @@ describe("ListingController (e2e)", () => {
       expect(apiErrorSchema.parse(incomplete.body).errors).toContainEqual(
         expect.objectContaining({
           path: ["address", missing],
-          code: "ADDRESS_COORDINATES_INCOMPLETE",
+          code: "ADDRESS_COORDINATES_INVALID",
         }),
       );
     }

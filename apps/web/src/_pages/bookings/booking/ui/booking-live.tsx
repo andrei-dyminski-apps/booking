@@ -71,6 +71,7 @@ export const BookingLive = ({
   now,
   readerTimeZone,
   adjustments,
+  mapsKey,
 }: {
   initial: BookingDetail;
   viewer: User;
@@ -87,6 +88,8 @@ export const BookingLive = ({
    * API could not answer for them (`readBookingAdjustments`).
    */
   adjustments: BookingAdjustment[] | null;
+  /** The browser key of the maps, or `null` when none is set — the address is text alone. */
+  mapsKey: string | null;
 }) => {
   const {
     booking,
@@ -174,7 +177,9 @@ export const BookingLive = ({
             </p>
           )}
 
-          {address !== null && <CheckInAddress address={address} />}
+          {address !== null && (
+            <CheckInAddress address={address} mapsKey={mapsKey} />
+          )}
           {/* Only while the guest is still due at the listing's address: a stay no
               longer ahead may keep an address saved by an earlier change, which a
               correction would not reach. */}

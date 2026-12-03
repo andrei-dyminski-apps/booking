@@ -249,7 +249,7 @@ of the catalogue and a listing's reviews is behind the global `JwtAuthGuard` and
 | `GET`    | `/auth/me`                         | the current user; `401` — no session, the user is gone or blocked                                               |
 | `GET`    | `/listings`                        | the catalogue: filters (`ownerId` among them), an ordering and a cursor; public                                 |
 | `GET`    | `/listings/mine`                   | the caller's own listings; USER only                                                                            |
-| `GET`    | `/listings/:id`                    | a single listing, `404` if missing or retired; public                                                           |
+| `GET`    | `/listings/:id`                    | a single listing with its approximate `location`, never the address; `404` if missing or retired; public        |
 | `GET`    | `/listings/:id/availability`       | the nights already taken, for a `from`/`to` window; public                                                      |
 | `GET`    | `/listings/:id/edit`               | private check-in address and its locks; owner or ADMIN; retired listings are ADMIN only; `no-store`             |
 | `POST`   | `/listings`                        | create with its private check-in address, the owner taken from the session; USER only                           |
@@ -803,6 +803,8 @@ All settings live in a single `.env` in the repository root — there are no per
 | `STRIPE_PAYOUT_WEBHOOK_SECRET`                | signs the deliveries about hosts' payout accounts (a separate destination)   | `STRIPE_PAYMENT_WEBHOOK_SECRET`; required in production |
 | `STRIPE_SITE`                                 | this deployment's name on its payments; another site's are left alone        | `local`; required in production                         |
 | `STRIPE_PUBLISHABLE_KEY`                      | Stripe.js key, read by the frontend server and handed to the form            | required, no fallback                                   |
+| `GOOGLE_MAPS_API_KEY`                         | browser key for the maps, read by the frontend server and handed to them     | empty: no maps, text in their place                     |
+| `GOOGLE_MAPS_MAP_ID`                          | Map ID (JavaScript, vector) for the catalogue's price markers                | empty: no catalogue map                                 |
 | `STRIPE_STAND_IN_URL`                         | the API sends every Stripe call to this local stand-in instead of Stripe     | empty; refused in production                            |
 | `DATA_CACHE_IN_MEMORY`                        | `true`: the frontend's Data Cache lives in the process, not `.next/cache`    | empty                                                   |
 | `E2E_TARGET`                                  | the browser suite's target: `hermetic`, `stripe` (Stripe real) or `live`     | `hermetic`; set by `pnpm test:browser:stripe` / `:live` |
@@ -1043,7 +1045,7 @@ The seed deletes every review, booking, conversation, listing and user before wr
 
 ### Resetting the deployed database before a release
 
-Since the deployment holds demo data only, a migration may add a required column with no default and no backfill. It then runs only over an empty table, and `preDeploy` fails while the demo rows are there. `20261130120000_add_listing_address` is the first one of that kind: `listings.address` is `NOT NULL`, and the demo listings have none. Releasing a migration like that takes three steps, in this order:
+Since the deployment holds demo data only, a migration may add a required column with no default and no backfill. It then runs only over an empty table, and `preDeploy` fails while the demo rows are there. `20261130120000_add_listing_address` is the first one of that kind: `listings.address` is `NOT NULL`, and the demo listings have none. `20261202193515_add_listing_map_point` is the second: `map_latitude` and `map_longitude` are drawn from the exact coordinates of the address, which older addresses may lack. Releasing a migration like that takes three steps, in this order:
 
 1. Before the release reaches Railway, empty the database from the deployment still running. Every table is dropped and the migrations that deployment knows are applied again:
 
@@ -1055,6 +1057,19 @@ Since the deployment holds demo data only, a migration may add a required column
 3. Write the demo data back with `pnpm db:seed:railway` (above).
 
 Between steps 1 and 3 the demo has no accounts and no listings. Like the seed, the reset wipes everything visitors created, so it is run only on purpose.
+
+### Setting up the maps key
+
+The maps are optional: with `GOOGLE_MAPS_API_KEY` empty no Google script is loaded and every page falls back to text. A listing's exact point lives inside its private address; public reads carry `location`, a point the API draws at random within 400 m of it (`APPROXIMATE_LOCATION_RADIUS_M`) when the listing is created, and again only when the exact point moves out of that circle. The listing page draws that circle, and the stay page draws the exact point through the Maps Embed API wherever the address itself is shown.
+
+Done once in Google Cloud by the owner of the deployment:
+
+1. A billing account with a card — the key does not work without one. The demo stays inside the free monthly caps of each SKU (10,000 calls for Dynamic Maps and for Places Autocomplete; the Maps Embed API is free without a cap).
+2. Enable the Maps JavaScript API, Places API (New) and Maps Embed API.
+3. Create a key restricted to those three APIs and to the HTTP referrers `https://staydesk.dev/*`, `http://localhost:3000/*` and the Vercel preview hostnames. Use the actual `WEB_PORT` in the localhost referrer if it differs from `3000`.
+4. Set daily quotas well under the free caps (for instance 300 map loads and 300 autocomplete sessions a day) and a budget alert at $1.
+5. Create a Map ID (JavaScript, vector) for `GOOGLE_MAPS_MAP_ID`.
+6. Put both variables on Vercel as runtime variables, like `STRIPE_PUBLISHABLE_KEY`; the API needs neither.
 
 ## Build cache
 

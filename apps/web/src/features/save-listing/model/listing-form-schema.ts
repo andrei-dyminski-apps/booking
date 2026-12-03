@@ -15,7 +15,7 @@ import {
 } from "@repo/contracts";
 import { centsFromInput, inputOfCents } from "#shared/lib";
 
-/** The check-in address as six text boxes, the street the one required — see `addressFromBoxes`. */
+/** The check-in address as six text boxes, the street and the coordinates required — see `addressFromBoxes`. */
 const addressBoxes = z.object({
   addressLine1: z.string(),
   addressLine2: z.string(),
@@ -179,6 +179,12 @@ export function listingFormValues(
   };
 }
 
+/** The address as the boxes hold it: a coordinate not typed yet is `undefined`. */
+type AddressDraft = Omit<ListingAddress, "latitude" | "longitude"> & {
+  latitude: number | undefined;
+  longitude: number | undefined;
+};
+
 /**
  * The boxes onto the contract. An empty street is the contract's `ADDRESS_REQUIRED` under
  * its box; an optional part left empty is left out, since the contract refuses one sent
@@ -187,7 +193,7 @@ export function listingFormValues(
  */
 export function addressFromBoxes(
   boxes: ListingFormValues["address"],
-): ListingAddress {
+): AddressDraft {
   return {
     addressLine1: boxes.addressLine1.trim(),
     addressLine2: boxes.addressLine2.trim() || undefined,
@@ -203,7 +209,7 @@ export function addressFromBoxes(
  * half the world writes it — and either side of the separator may be left bare (`48.`,
  * `.5`). Anything else — `0x10`, `1e1`, `Infinity`, a degree sign —
  * is `NaN`, which the contract refuses as a coordinate, rather than whatever `Number`
- * would make of it. An empty box is `undefined`, no coordinate at all.
+ * would make of it. An empty box is `undefined`, which the contract refuses as missing.
  */
 function coordinateOf(box: string): number | undefined {
   const text = box.trim();
@@ -230,13 +236,9 @@ export function addressBoxValues(
     postalCode: address?.postalCode ?? "",
     district: address?.district ?? "",
     latitude:
-      address?.latitude === undefined
-        ? ""
-        : coordinateFormat.format(address.latitude),
+      address === undefined ? "" : coordinateFormat.format(address.latitude),
     longitude:
-      address?.longitude === undefined
-        ? ""
-        : coordinateFormat.format(address.longitude),
+      address === undefined ? "" : coordinateFormat.format(address.longitude),
   };
 }
 

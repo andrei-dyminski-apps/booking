@@ -216,6 +216,24 @@ const countrySchema = z
  */
 const storedCountrySchema = z.string().length(2);
 
+function coordinate(limit: number, message: string) {
+  const error = rule("ADDRESS_COORDINATES_INVALID", message);
+  return z.number({ error }).min(-limit, { error }).max(limit, { error });
+}
+
+const latitudeSchema = coordinate(90, "Enter a latitude between −90 and 90");
+const longitudeSchema = coordinate(
+  180,
+  "Enter a longitude between −180 and 180",
+);
+
+/**
+ * How far, in metres, a listing's public `location` may lie from the exact point of its
+ * address. The listing page draws a circle of this radius around the public point, and the
+ * true place is always inside it.
+ */
+export const APPROXIMATE_LOCATION_RADIUS_M = 400;
+
 /**
  * A place to stay, owned by exactly one account.
  *
@@ -312,6 +330,13 @@ export const listingSchema = z.object({
    */
   timeZone: storedTimeZoneSchema,
   checkInTime: checkInTimeSchema,
+  /**
+   * Roughly where the place is — never the address. The server draws it at random within
+   * `APPROXIMATE_LOCATION_RADIUS_M` of the exact point of the private address when the
+   * listing is created, and again only when the exact point moves out of that circle, so
+   * the true place is always inside it and reads cannot average it out.
+   */
+  location: z.object({ latitude: latitudeSchema, longitude: longitudeSchema }),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -495,15 +520,6 @@ const addressField = addressText.max(100, {
   }),
 });
 
-function coordinate(limit: number, message: string) {
-  const error = rule("ADDRESS_COORDINATES_INVALID", message);
-  return z
-    .number({ error })
-    .min(-limit, { error })
-    .max(limit, { error })
-    .optional();
-}
-
 /** An optional part is left out rather than sent empty, so no stored address holds `""`. */
 const notBlank = {
   error: rule("ADDRESS_FIELD_INVALID", "Leave the field out instead of empty"),
@@ -516,14 +532,14 @@ const addressFields = z.object({
   addressLine2: addressLine.min(1, notBlank).optional(),
   postalCode: addressField.min(1, notBlank).optional(),
   district: addressField.min(1, notBlank).optional(),
-  latitude: coordinate(90, "Enter a latitude between −90 and 90"),
-  longitude: coordinate(180, "Enter a longitude between −180 and 180"),
+  /**
+   * The exact point, required: the maps draw from it, and the public `location` of a
+   * listing is derived from it on the server. Inside the address so that every rule guarding
+   * the address — who reads it, who may correct it, what a stay keeps — guards it too.
+   */
+  latitude: latitudeSchema,
+  longitude: longitudeSchema,
 });
-
-const coordinatePairError = rule(
-  "ADDRESS_COORDINATES_INCOMPLETE",
-  "Enter both latitude and longitude",
-);
 
 /**
  * The private street address a listing is reached by, required of every listing — never on
@@ -531,17 +547,7 @@ const coordinatePairError = rule(
  * carries it as `bookingAddressSchema`. The city and the country are the listing's own
  * fields, so they are not repeated here.
  */
-export const listingAddressSchema = addressFields
-  .refine(
-    ({ latitude, longitude }) =>
-      longitude === undefined || latitude !== undefined,
-    { error: coordinatePairError, path: ["latitude"] },
-  )
-  .refine(
-    ({ latitude, longitude }) =>
-      latitude === undefined || longitude !== undefined,
-    { error: coordinatePairError, path: ["longitude"] },
-  );
+export const listingAddressSchema = addressFields;
 /**
  * `locationLocked`: a pending or previously paid booking fixes the city and the country —
  * a stay's history keeps naming the property it was at. `addressLocked`: a guest with a
@@ -572,11 +578,22 @@ export type EditableListing = z.infer<typeof editableListingSchema>;
 export type BookingAddress = z.infer<typeof bookingAddressSchema>;
 
 /**
+ * An address, or the edit form's draft of one, whose coordinates may not be typed in yet.
+ */
+type ComparableAddress = Omit<ListingAddress, "latitude" | "longitude"> & {
+  latitude: number | undefined;
+  longitude: number | undefined;
+};
+
+/**
  * Whether two addresses say the same thing, part by part — an absent optional part and an
  * empty one alike, the text compared as the schema stores it. The API decides by it whether
  * a `PATCH` corrected the address; the edit form, whether its boxes still hold the stored one.
  */
-export function sameAddress(a: ListingAddress, b: ListingAddress): boolean {
+export function sameAddress(
+  a: ComparableAddress,
+  b: ComparableAddress,
+): boolean {
   const text = (value: string | undefined) => (value ?? "").trim().normalize();
 
   return (
@@ -599,6 +616,7 @@ const listingInputFields = listingSchema
   .omit({
     id: true,
     ownerId: true,
+    location: true,
     createdAt: true,
     updatedAt: true,
   })

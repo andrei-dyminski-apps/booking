@@ -18,7 +18,12 @@ import {
 } from "#entities/booking";
 import { ListingPlace } from "#entities/listing";
 import { currentUser, listingsApi } from "#shared/api";
-import { availabilityTag, HOLD_SWEEP_REVALIDATE, ROUTES } from "#shared/config";
+import {
+  availabilityTag,
+  googleMapsApiKey,
+  HOLD_SWEEP_REVALIDATE,
+  ROUTES,
+} from "#shared/config";
 import {
   addDays,
   formatMoney,
@@ -35,6 +40,7 @@ import { buildMonths } from "../lib/months";
 import { AskHost, AskHostCard, AskHostSkeleton } from "./ask-host";
 import { AvailabilityCalendar } from "./availability-calendar";
 import { BookingForm } from "./booking-form";
+import { ListingArea } from "./listing-area";
 import { ListingReviews } from "./listing-reviews";
 
 /**
@@ -103,6 +109,7 @@ export const ListingPage = async ({ params }: PageProps<"/listings/[id]">) => {
   // already over where it is, or tonight there while UTC is on tomorrow. The calendar draws
   // the days before it as past, and the form starts at it; the API checks the same day.
   const listingToday = stayDay(listing, parseISO(now));
+  const mapsKey = googleMapsApiKey();
 
   // The days of the week priced differently from the default, in the order of the week.
   const weekdayPrices = weekdaySchema.options.flatMap((weekday) => {
@@ -271,6 +278,11 @@ export const ListingPage = async ({ params }: PageProps<"/listings/[id]">) => {
             )}
           </CardContent>
         </Card>
+
+        {/* With no key nothing is drawn: the place is named under the title already. */}
+        {mapsKey !== null && (
+          <ListingArea apiKey={mapsKey} location={listing.location} />
+        )}
 
         {/* Only a guest writes first — `POST /conversations` is `@Roles(Role.USER)` — so
             nobody else is offered a box the API would refuse. The listing's own owner is
