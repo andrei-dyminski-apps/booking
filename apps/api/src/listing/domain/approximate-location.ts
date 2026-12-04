@@ -67,8 +67,9 @@ export function samePoint(a: MapPoint, b: MapPoint): boolean {
  * does while the exact point has not moved, or while the point is still within
  * `APPROXIMATE_LOCATION_RADIUS_M` of the new one. Every redraw publishes another
  * independent sample around nearly the same door, and samples average out to it, so a
- * nudge — or a move there and back — keeps the point, and only a move that would put the
- * true place outside its circle draws a new one.
+ * nudge — or a move there and back within the circle — keeps the point, and only a move
+ * that would put the true place outside its circle draws a new one. A move out of the
+ * circle and back again draws twice around the same door: the earlier point is not kept.
  */
 export function keepsPublishedPoint(
   published: MapPoint,

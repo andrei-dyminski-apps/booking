@@ -2,7 +2,7 @@ import { earliestToday, Role } from "@repo/contracts";
 import { DeleteListingButton } from "#features/delete-listing";
 import { ListingForm } from "#features/save-listing";
 import { requireRole } from "#shared/api";
-import { ROUTES } from "#shared/config";
+import { googleMaps, ROUTES } from "#shared/config";
 import { countryOptions, requireId } from "#shared/lib";
 import { ownListing } from "../api/own-listing";
 import { EditListingCard } from "./edit-listing-card";
@@ -20,6 +20,7 @@ export const EditListingPage = async ({
         listing={listing}
         earliest={earliestToday()}
         countries={countryOptions()}
+        maps={googleMaps()}
         extraAction={<DeleteListingButton listingId={listing.id} />}
       />
     </EditListingCard>

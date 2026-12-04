@@ -432,6 +432,9 @@ importers:
       '@tailwindcss/postcss':
         specifier: ^4.3.5
         version: 4.3.5
+      '@types/google.maps':
+        specifier: 3.67.0
+        version: 3.67.0
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6

@@ -13,11 +13,17 @@ import { Skeleton } from "@repo/ui/components/skeleton";
  * box below them — the "Add a date" button, the button row — would move down when they
  * appear; a form that grows under a finished skeleton moves nothing that was already
  * drawn. A new listing has no rows, so its wait is the whole form.
+ *
+ * `mapped` is a deployment with a maps key, whose address is looked up rather than typed:
+ * a search box over the boxes and a link under them in place of the coordinates, and the
+ * map between — for a listing being edited only, since a new one has no pin until a pick.
  */
 export const ListingFormSkeleton = ({
   editing = false,
+  mapped = false,
 }: {
   editing?: boolean;
+  mapped?: boolean;
 }) => (
   <div className="flex flex-col gap-5">
     <div className="flex flex-col gap-5">
@@ -29,16 +35,29 @@ export const ListingFormSkeleton = ({
       </div>
       <GroupSkeleton legend="w-40">
         <Skeleton className="h-4 w-72 max-w-full" />
+        {mapped && <BoxSkeleton label="w-32" />}
         <BoxSkeleton label="w-28" />
         <BoxSkeleton label="w-48" />
         <div className="grid gap-4 sm:grid-cols-2">
           <BoxSkeleton label="w-20" />
           <BoxSkeleton label="w-16" />
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <BoxSkeleton label="w-16" />
-          <BoxSkeleton label="w-20" />
-        </div>
+        {mapped ? (
+          <>
+            {editing && (
+              <div className="flex flex-col gap-2">
+                <Skeleton className="aspect-video w-full rounded-lg" />
+                <Skeleton className="h-4 w-64 max-w-full" />
+              </div>
+            )}
+            <Skeleton className="h-5 w-48" />
+          </>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <BoxSkeleton label="w-16" />
+            <BoxSkeleton label="w-20" />
+          </div>
+        )}
       </GroupSkeleton>
       <BoxSkeleton label="w-40" />
       <BoxSkeleton label="w-20" />

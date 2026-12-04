@@ -1632,21 +1632,26 @@ from the pin; it is out of scope here.
 
 ### 16.2 — Address completion and the pin in the listing form
 
-- [ ] **The completion box** in `features/save-listing` (`address-autocomplete.tsx`), built
+- [x] **The completion box** in `features/save-listing` (`address-autocomplete.tsx`), built
       like `shared/ui/lookup-field`: a Base UI combobox, one request per 300 ms pause, the
-      previous one aborted, the suggestions from
-      `AutocompleteSuggestion.fetchAutocompleteSuggestions` under one session token until a
-      place is picked. Picking one asks for `addressComponents` and `location` and fills the
-      street line, the postal code, the district, the city, the country and the coordinates;
-      the host can still edit every box afterwards.
-- [ ] **The pin.** A small map under the address with a draggable marker at the picked place;
-      dragging it rewrites the coordinates, which are hidden inputs of the form rather than
-      typed boxes. With no key the typed latitude and longitude boxes stay as they are.
-- [ ] **The locks still hold.** With `locationLocked` the suggestions are limited to the
-      listing's country (`includedRegionCodes`), and a pick in another city is answered by the
-      rule that already refuses it; with `addressLocked` the box is not offered to the host,
-      as the address boxes are not today.
-- [ ] **Specs.** Unit — mapping `addressComponents` to the form's fields, the countries the
+      answer to a term no longer typed dropped (the call takes no `AbortSignal`), the
+      suggestions from `AutocompleteSuggestion.fetchAutocompleteSuggestions` under one
+      session token until a place is picked. Picking one asks for `addressComponents` and
+      `location` and fills the street line, the postal code, the district, the city, the
+      country and the coordinates; the host can still edit every box afterwards. A key Google
+      refuses at load falls back to the typed coordinates, and so does "Type the coordinates
+      instead", for a place Places cannot find or a search that does not answer.
+- [x] **The pin.** A small map under the address with a draggable marker at the picked place
+      (an `AdvancedMarker` on a raster map with a Map ID, the classic `Marker` without);
+      dragging it rewrites the coordinates, which the form holds without boxes of their own.
+      With no key the typed latitude and longitude boxes stay as they are.
+- [x] **The locks still hold.** With `locationLocked` the suggestions are limited to the
+      listing's country (`includedRegionCodes`), and the pick leaves the city and the country
+      alone; a place Google names in another city earns a note under the address rather than
+      a refusal, since Google's name for a city need not be the one the host typed. With
+      `addressLocked` the box is not offered to the host, as the address boxes are not, and
+      the pin does not move. The retired listing's correction form searches its own country.
+- [x] **Specs.** Unit — mapping `addressComponents` to the form's fields, the countries the
       contract does not know, a place with no street number. Browser suite — the form without
       a key, as today. The completion itself is checked by hand with a real key: Google
       cannot be stood in for inside the hermetic stack.

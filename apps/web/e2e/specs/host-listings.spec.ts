@@ -28,6 +28,16 @@ test(
     // failed to retire: there the scenario answers for its own listing alone.
     const fresh = TARGET !== "live";
 
+    // With a maps key — the deployment's — the form looks the address up and pins it, and
+    // the coordinates are typed only once the host asks to; without one they are typed.
+    const typeCoordinates = async () => {
+      const typed = page.getByRole("button", {
+        name: "Type the coordinates instead",
+      });
+      await expect(page.getByLabel("Latitude").or(typed)).toBeVisible();
+      if (await typed.isVisible()) await typed.click();
+    };
+
     const editLink = (named: string) =>
       page
         .getByRole("main")
@@ -75,6 +85,7 @@ test(
     await page.getByLabel("Apartment, unit or building").fill("Unit B");
     await page.getByLabel("Postal code").fill("4000");
     await page.getByLabel("District").fill("Ribeira");
+    await typeCoordinates();
     await page.getByLabel("Latitude").fill("0.0000001");
     await page.getByRole("button", { name: "Create listing" }).click();
     await expect(page.getByLabel("Longitude")).toHaveAttribute(
@@ -138,6 +149,7 @@ test(
 
     await expect(page.getByLabel("Street address")).toHaveValue(street);
     await expect(page.getByLabel("District")).toHaveValue("Ribeira");
+    await typeCoordinates();
     await expect(page.getByLabel("Latitude")).toHaveValue("0.0000001");
     await expect(page.getByLabel("Longitude")).toHaveValue("-8.61");
     await page.getByLabel("City", { exact: true }).fill("porto");

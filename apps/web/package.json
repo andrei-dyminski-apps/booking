@@ -70,6 +70,7 @@
     "@repo/typescript-config": "workspace:*",
     "@stripe/cli": "1.55.13",
     "@tailwindcss/postcss": "^4.3.5",
+    "@types/google.maps": "3.67.0",
     "@types/node": "^26.6.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

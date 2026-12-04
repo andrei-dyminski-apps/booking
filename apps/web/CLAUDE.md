@@ -1442,7 +1442,17 @@ mounts `@vis.gl/react-google-maps` through `next/dynamic` only once the section 
 screen, and draws a circle around the listing's public `location`, never a marker. It shows
 a text fallback if the circle would cross the edge of Google's raster tiles or the Maps API
 fails to load. The stay page draws the exact point with a Maps Embed iframe beside the address
-(`check-in-address.tsx`).
+(`check-in-address.tsx`). The listing form (`features/save-listing/ui/address-fields.tsx`)
+loads `mapped-address-fields.tsx` with `lazy` only when there is a key, so a deployment
+without one never downloads the library; that file wraps the address in an `APIProvider`: a
+Places (New) completion box fills the boxes, city and country included unless the listing is
+booked, and a draggable pin under them writes the coordinates, which then have no boxes of
+their own. With no key, a key Google refuses at load, or the host pressing "Type the
+coordinates instead" — a place Places cannot find, a search that does not answer — the
+coordinates are typed. Every `APIProvider` loads in `GOOGLE_MAPS_LANGUAGE`: Google loads its
+script once per document and ignores a second provider asking for another language.
+TypeScript 6 includes no `@types` package on its own, so `apps/web/tsconfig.json` names
+`google.maps` in `types`.
 The loader copies the nonce of the first `script[nonce]` onto Google's script, so the policy
 lists `maps.googleapis.com` in `script-src` and nothing more: a raster map needs neither the
 `'unsafe-eval'` nor the `blob:` Google's CSP guide lists, as checked in Chromium under the

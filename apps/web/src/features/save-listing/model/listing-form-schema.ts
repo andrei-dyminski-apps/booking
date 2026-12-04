@@ -211,7 +211,7 @@ export function addressFromBoxes(
  * is `NaN`, which the contract refuses as a coordinate, rather than whatever `Number`
  * would make of it. An empty box is `undefined`, which the contract refuses as missing.
  */
-function coordinateOf(box: string): number | undefined {
+export function coordinateOf(box: string): number | undefined {
   const text = box.trim();
 
   if (text === "") return undefined;
@@ -227,6 +227,11 @@ const coordinateFormat = new Intl.NumberFormat("en-US", {
   maximumSignificantDigits: 21,
 });
 
+/** A coordinate as its box holds it — what a picked place or a moved pin writes there. */
+export function coordinateText(coordinate: number): string {
+  return coordinateFormat.format(coordinate);
+}
+
 export function addressBoxValues(
   address: ListingAddress | undefined,
 ): ListingFormValues["address"] {
@@ -235,10 +240,8 @@ export function addressBoxValues(
     addressLine2: address?.addressLine2 ?? "",
     postalCode: address?.postalCode ?? "",
     district: address?.district ?? "",
-    latitude:
-      address === undefined ? "" : coordinateFormat.format(address.latitude),
-    longitude:
-      address === undefined ? "" : coordinateFormat.format(address.longitude),
+    latitude: address === undefined ? "" : coordinateText(address.latitude),
+    longitude: address === undefined ? "" : coordinateText(address.longitude),
   };
 }
 

@@ -14,9 +14,27 @@ export function googleMapsApiKey(): string | null {
 }
 
 /**
- * The Map ID the catalogue's price markers need (`AdvancedMarker`), or `null` when none is
- * set.
+ * The Map ID an `AdvancedMarker` needs — the listing form's pin, and the catalogue's price
+ * markers once there is a catalogue map — or `null` when none is set, and the form's pin is
+ * the classic `Marker`.
  */
 export function googleMapsMapId(): string | null {
   return process.env.GOOGLE_MAPS_MAP_ID || null;
+}
+
+/**
+ * The language every map loads in. Google loads its script once per document and ignores
+ * a second `APIProvider` asking for another, so each one names the same: the city names a
+ * picked place fills the listing form with are English, like the interface.
+ */
+export const GOOGLE_MAPS_LANGUAGE = "en";
+
+/** The browser key and the Map ID, handed from the server to a form that draws a map. */
+export type GoogleMaps = { apiKey: string; mapId: string | null };
+
+/** Both of the above for a form that draws a map, or `null` when there is no key. */
+export function googleMaps(): GoogleMaps | null {
+  const apiKey = googleMapsApiKey();
+
+  return apiKey === null ? null : { apiKey, mapId: googleMapsMapId() };
 }

@@ -804,7 +804,7 @@ All settings live in a single `.env` in the repository root — there are no per
 | `STRIPE_SITE`                                 | this deployment's name on its payments; another site's are left alone        | `local`; required in production                         |
 | `STRIPE_PUBLISHABLE_KEY`                      | Stripe.js key, read by the frontend server and handed to the form            | required, no fallback                                   |
 | `GOOGLE_MAPS_API_KEY`                         | browser key for the maps, read by the frontend server and handed to them     | empty: no maps, text in their place                     |
-| `GOOGLE_MAPS_MAP_ID`                          | Map ID (JavaScript, vector) for the catalogue's price markers                | empty: no catalogue map                                 |
+| `GOOGLE_MAPS_MAP_ID`                          | Map ID (JavaScript, vector): catalogue price markers, the form's pin         | empty: no catalogue map, a classic pin in the form      |
 | `STRIPE_STAND_IN_URL`                         | the API sends every Stripe call to this local stand-in instead of Stripe     | empty; refused in production                            |
 | `DATA_CACHE_IN_MEMORY`                        | `true`: the frontend's Data Cache lives in the process, not `.next/cache`    | empty                                                   |
 | `E2E_TARGET`                                  | the browser suite's target: `hermetic`, `stripe` (Stripe real) or `live`     | `hermetic`; set by `pnpm test:browser:stripe` / `:live` |
@@ -1060,7 +1060,7 @@ Between steps 1 and 3 the demo has no accounts and no listings. Like the seed, t
 
 ### Setting up the maps key
 
-The maps are optional: with `GOOGLE_MAPS_API_KEY` empty no Google script is loaded and every page falls back to text. A listing's exact point lives inside its private address; public reads carry `location`, a point the API draws at random within 400 m of it (`APPROXIMATE_LOCATION_RADIUS_M`) when the listing is created, and again only when the exact point moves out of that circle. The listing page draws that circle, and the stay page draws the exact point through the Maps Embed API wherever the address itself is shown.
+The maps are optional: with `GOOGLE_MAPS_API_KEY` empty no Google script is loaded and every page falls back to text. A listing's exact point lives inside its private address; public reads carry `location`, a point the API draws at random within 400 m of it (`APPROXIMATE_LOCATION_RADIUS_M`) when the listing is created, and again only when the exact point moves out of that circle. The listing page draws that circle, and the stay page draws the exact point through the Maps Embed API wherever the address itself is shown. In the listing form the address is looked up with Places Autocomplete and its point set with a draggable pin; without a key the host types the coordinates.
 
 Done once in Google Cloud by the owner of the deployment:
 
@@ -1068,7 +1068,7 @@ Done once in Google Cloud by the owner of the deployment:
 2. Enable the Maps JavaScript API, Places API (New) and Maps Embed API.
 3. Create a key restricted to those three APIs and to the HTTP referrers `https://staydesk.dev/*`, `http://localhost:3000/*` and the Vercel preview hostnames. Use the actual `WEB_PORT` in the localhost referrer if it differs from `3000`.
 4. Set daily quotas well under the free caps (for instance 300 map loads and 300 autocomplete sessions a day) and a budget alert at $1.
-5. Create a Map ID (JavaScript, vector) for `GOOGLE_MAPS_MAP_ID`.
+5. Create a Map ID (JavaScript, vector) for `GOOGLE_MAPS_MAP_ID`. Without one the form's pin falls back to the classic `google.maps.Marker`, which Google has deprecated: it still works, but the Maps script logs a deprecation warning in the console wherever the pin is drawn — set a Map ID in deployment.
 6. Put both variables on Vercel as runtime variables, like `STRIPE_PUBLISHABLE_KEY`; the API needs neither.
 
 ## Build cache

@@ -9,6 +9,7 @@ import {
 } from "@vis.gl/react-google-maps";
 import { APPROXIMATE_LOCATION_RADIUS_M } from "@repo/contracts";
 import { Skeleton } from "@repo/ui/components/skeleton";
+import { GOOGLE_MAPS_LANGUAGE } from "#shared/config";
 import type { ComponentRef, ReactNode } from "react";
 
 /**
@@ -44,7 +45,7 @@ export const AreaMap = ({
   center: { lat: number; lng: number };
   fallback: ReactNode;
 }) => (
-  <APIProvider apiKey={apiKey}>
+  <APIProvider apiKey={apiKey} language={GOOGLE_MAPS_LANGUAGE}>
     <AreaMapContent center={center} fallback={fallback} />
   </APIProvider>
 );
