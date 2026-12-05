@@ -17,7 +17,7 @@ import {
   toFieldErrors,
   type FieldErrors,
 } from "#shared/lib";
-import type { SortOption } from "#shared/ui";
+import type { FilterChip, SortOption } from "#shared/ui";
 
 /**
  * What the boxes of the filter form hold — text, because that is what a URL carries.
@@ -263,12 +263,7 @@ function currentSort(value: string): BookingSort | null {
  * the address bar, so taking one away is another address, and it needs neither JavaScript
  * nor a round trip through an action to be spelled.
  */
-export type ActiveFilter = {
-  key: string;
-  label: string;
-  /** The same search without this filter — and without a cursor, see `bookingsHref`. */
-  href: string;
-};
+export type ActiveFilter = FilterChip;
 
 /**
  * What is currently being filtered by, as chips.
@@ -293,7 +288,8 @@ export function activeFilters(
   if (values.status !== "") {
     filters.push({
       key: "status",
-      label: statusLabel(values.status),
+      label: "Status",
+      value: statusLabel(values.status),
       href: bookingsHref({ ...values, status: "" }),
     });
   }
@@ -301,7 +297,8 @@ export function activeFilters(
   if (values.listingId !== "") {
     filters.push({
       key: "listingId",
-      label: names.listing ?? `Listing ${shortId(values.listingId)}`,
+      label: "Listing",
+      value: names.listing ?? shortId(values.listingId),
       href: bookingsHref({ ...values, listingId: "" }),
     });
   }
@@ -309,7 +306,8 @@ export function activeFilters(
   if (values.guestId !== "") {
     filters.push({
       key: "guestId",
-      label: names.guest ?? `Guest ${shortId(values.guestId)}`,
+      label: "Guest",
+      value: names.guest ?? shortId(values.guestId),
       href: bookingsHref({ ...values, guestId: "" }),
     });
   }
@@ -317,7 +315,8 @@ export function activeFilters(
   if (values.from !== "" || values.to !== "") {
     filters.push({
       key: "dates",
-      label: `${dayLabelOrAny(values.from)} → ${dayLabelOrAny(values.to)}`,
+      label: "Dates",
+      value: `${dayLabelOrAny(values.from)} → ${dayLabelOrAny(values.to)}`,
       href: bookingsHref({ ...values, from: "", to: "" }),
     });
   }

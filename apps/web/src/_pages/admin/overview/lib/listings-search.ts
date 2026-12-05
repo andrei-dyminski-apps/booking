@@ -112,7 +112,8 @@ export function activeFilters(
       : [
           {
             key: "ownerId",
-            label: `Owner ${names.owner ?? shortId(values.ownerId)}`,
+            label: "Owner",
+            value: names.owner ?? shortId(values.ownerId),
             href: listingsHref({ ...values, ownerId: "" }),
           },
         ];

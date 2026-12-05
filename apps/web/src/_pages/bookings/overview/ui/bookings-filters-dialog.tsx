@@ -107,20 +107,22 @@ export const BookingsFiltersDialog = ({
       A window a stay has to touch rather than a bound on the check-in: both dates
       or neither, which is what the contract refuses half of.
     */}
-    <FilterField
-      name="from"
-      label="Stays after"
-      type="date"
-      value={values.from}
-      error={errors.from}
-    />
-    <FilterField
-      name="to"
-      label="Stays before"
-      type="date"
-      value={values.to}
-      error={errors.to}
-    />
+    <div className="grid grid-cols-2 items-start gap-4">
+      <FilterField
+        name="from"
+        label="Stays after"
+        type="date"
+        value={values.from}
+        error={errors.from}
+      />
+      <FilterField
+        name="to"
+        label="Stays before"
+        type="date"
+        value={values.to}
+        error={errors.to}
+      />
+    </div>
 
     {byGuest && (
       <LookupField

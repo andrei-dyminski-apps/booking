@@ -149,19 +149,21 @@ export const PaymentsFiltersDialog = ({
     )}
 
     {/* Either end alone is a question of its own: since a day, or up to one. */}
-    <FilterField
-      name="from"
-      label="Set aside from"
-      type="date"
-      value={values.from}
-      error={errors.from}
-    />
-    <FilterField
-      name="to"
-      label="Set aside until"
-      type="date"
-      value={values.to}
-      error={errors.to}
-    />
+    <div className="grid grid-cols-2 items-start gap-4">
+      <FilterField
+        name="from"
+        label="Set aside from"
+        type="date"
+        value={values.from}
+        error={errors.from}
+      />
+      <FilterField
+        name="to"
+        label="Set aside until"
+        type="date"
+        value={values.to}
+        error={errors.to}
+      />
+    </div>
   </FiltersDialog>
 );

@@ -55,12 +55,14 @@ describe("readCatalogueSearch", () => {
     );
     expect(activeFilters(values)).toContainEqual({
       key: "city",
-      label: "City Prague",
+      label: "City",
+      value: "Prague",
       href: "/listings?country=CZ&sort=priceAsc",
     });
     expect(activeFilters(values)).toContainEqual({
       key: "country",
-      label: "Czechia",
+      label: "Country",
+      value: "Czechia",
       href: "/listings?city=Prague&sort=priceAsc",
     });
     expect(clearedFiltersHref(values)).toBe("/listings?sort=priceAsc");
@@ -375,14 +377,17 @@ describe("activeFilters", () => {
     });
 
     expect(rest).toEqual([]);
-    expect(dates?.label).toBe("2 Jan 2030 → 9 Jan 2030");
+    expect(dates).toMatchObject({
+      label: "Dates",
+      value: "2 Jan 2030 → 9 Jan 2030",
+    });
     expect(dates?.href).toBe("/listings");
   });
 
   it("says which half of a range is missing rather than dropping the chip", () => {
     const [dates] = activeFilters({ ...NO_FILTERS, from: "2030-01-02" });
 
-    expect(dates?.label).toBe("2 Jan 2030 → any date");
+    expect(dates?.value).toBe("2 Jan 2030 → any date");
   });
 
   it("shows a price to the cent and keeps the rest of the search", () => {
@@ -392,7 +397,10 @@ describe("activeFilters", () => {
       guests: "3",
     });
 
-    expect(price?.label).toBe("From $120.50 a night");
+    expect(price).toMatchObject({
+      label: "Price from",
+      value: "$120.50 a night",
+    });
     expect(price?.href).toBe("/listings?guests=3");
   });
 
@@ -401,7 +409,7 @@ describe("activeFilters", () => {
     // search, and the chip is what lets a visitor take the refused filter off again.
     const [guests] = activeFilters({ ...NO_FILTERS, guests: "many" });
 
-    expect(guests?.label).toBe("many guests");
+    expect(guests).toMatchObject({ label: "Guests", value: "many" });
     expect(guests?.href).toBe("/listings");
   });
 
@@ -490,6 +498,12 @@ describe("the map's area", () => {
     expect(errors.bounds).toEqual([
       "The south edge of the map area must not be above its north edge",
     ]);
+    expect(activeFilters(values)).toContainEqual({
+      key: "bounds",
+      label: "Map area",
+      value: "10,0,5,10",
+      href: "/listings",
+    });
     expect(canonical).toBeNull();
   });
 
@@ -504,6 +518,7 @@ describe("the map's area", () => {
     expect(activeFilters(values)).toContainEqual({
       key: "bounds",
       label: "Map area",
+      value: "Custom",
       href: "/listings?guests=2&sort=priceAsc",
     });
   });

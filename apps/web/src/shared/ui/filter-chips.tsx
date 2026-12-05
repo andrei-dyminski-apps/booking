@@ -7,6 +7,7 @@ import { ButtonLink } from "./button-link";
 export type FilterChip = {
   key: string;
   label: string;
+  value: string;
   href: string;
 };
 
@@ -35,18 +36,20 @@ export const FilterChips = ({
   if (filters.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       {filters.map((filter) => (
         <Badge
           key={filter.key}
           variant="secondary"
-          className="h-7 gap-1 pr-1 pl-2.5"
+          className="h-7 max-w-full gap-1 pr-1 pl-2.5"
           render={<Link href={filter.href} />}
         >
-          {filter.label}
+          <span className="truncate">
+            {filter.label}: {filter.value}
+          </span>
           <span
             aria-hidden
-            className="grid size-4 place-items-center rounded-full bg-foreground/10"
+            className="grid size-4 shrink-0 place-items-center rounded-full bg-foreground/10"
           >
             <XIcon className="size-2.5" />
           </span>

@@ -17,7 +17,7 @@ import {
   toFieldErrors,
   type FieldErrors,
 } from "#shared/lib";
-import type { SortOption } from "#shared/ui";
+import type { FilterChip, SortOption } from "#shared/ui";
 
 /**
  * What the boxes of the filter form hold — text, because that is what a URL carries. The
@@ -131,12 +131,7 @@ function currentSort(value: string): UserSort | null {
 }
 
 /** A filter as a chip: what it says, and the link that takes it off. */
-export type ActiveFilter = {
-  key: string;
-  label: string;
-  /** The same search without this filter — and without a cursor, see `usersHref`. */
-  href: string;
-};
+export type ActiveFilter = FilterChip;
 
 /**
  * What is currently being filtered by, as chips. A value the contract refused is shown as
@@ -148,7 +143,8 @@ export function activeFilters(values: FilterValues): ActiveFilter[] {
   if (values.role !== "") {
     filters.push({
       key: "role",
-      label: roleLabel(values.role),
+      label: "Role",
+      value: roleLabel(values.role),
       href: usersHref({ ...values, role: "" }),
     });
   }
@@ -156,7 +152,8 @@ export function activeFilters(values: FilterValues): ActiveFilter[] {
   if (values.status !== "") {
     filters.push({
       key: "status",
-      label: statusLabel(values.status),
+      label: "Status",
+      value: statusLabel(values.status),
       href: usersHref({ ...values, status: "" }),
     });
   }
@@ -164,7 +161,8 @@ export function activeFilters(values: FilterValues): ActiveFilter[] {
   if (values.name !== "") {
     filters.push({
       key: "name",
-      label: `Name has “${values.name}”`,
+      label: "Name",
+      value: values.name,
       href: usersHref({ ...values, name: "" }),
     });
   }
@@ -172,7 +170,8 @@ export function activeFilters(values: FilterValues): ActiveFilter[] {
   if (values.email !== "") {
     filters.push({
       key: "email",
-      label: `Address has “${values.email}”`,
+      label: "Email",
+      value: values.email,
       href: usersHref({ ...values, email: "" }),
     });
   }

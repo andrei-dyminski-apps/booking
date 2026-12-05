@@ -12,6 +12,7 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from "@repo/ui/components/combobox";
+import { inputVariants } from "@repo/ui/components/input";
 import { cn } from "@repo/ui/lib/utils";
 import { Field, FieldError } from "@repo/ui/components/field";
 import { fieldMessages, type CountryOption } from "../lib";
@@ -28,6 +29,7 @@ export const CountryPicker = ({
   errors,
   disabled,
   clearable = true,
+  size = "default",
   description,
   className,
 }: {
@@ -46,6 +48,7 @@ export const CountryPicker = ({
    * requires one, cannot.
    */
   clearable?: boolean;
+  size?: "default" | "lg";
   description?: string;
   /** The row of the box and its clear button — where a form narrows the box. */
   className?: string;
@@ -54,6 +57,7 @@ export const CountryPicker = ({
   const [localValue, setLocalValue] = useState(defaultValue);
   const code = value ?? localValue;
   const selected = countries.find((country) => country.value === code) ?? null;
+  const canClear = clearable && code !== "";
   const errorId = errors === undefined ? undefined : `${id}-error`;
   const hint = hintOf(id, description);
   // Opening moves focus from the trigger into the popup's search box; that blur is not the
@@ -69,7 +73,7 @@ export const CountryPicker = ({
     <Field data-invalid={errorId !== undefined}>
       <HintLabel htmlFor={id} label="Country" hint={hint} />
       <input type="hidden" name={name} value={code} disabled={disabled} />
-      <div className={cn("flex items-center gap-2", className)}>
+      <div className={cn("relative", className)}>
         <Combobox
           items={countries}
           value={selected}
@@ -85,7 +89,9 @@ export const CountryPicker = ({
           <ComboboxTrigger
             id={id}
             ref={inputRef}
-            render={<Button variant="outline" />}
+            render={
+              <Button variant="outline" className={inputVariants({ size })} />
+            }
             onBlur={() => {
               if (!openRef.current) onBlur?.();
             }}
@@ -93,19 +99,17 @@ export const CountryPicker = ({
             aria-describedby={
               [hint?.id, errorId].filter(Boolean).join(" ") || undefined
             }
-            className="h-10 min-w-0 flex-1 justify-between text-base font-normal md:text-sm"
+            className="justify-between font-normal"
           >
-            {selected !== null ? (
-              <span className="truncate">{selected.label}</span>
-            ) : code !== "" ? (
-              // A code the list does not have — out of a URL, refused by the contract —
-              // stays as it was typed, like in every other box.
-              <span className="truncate">{code}</span>
-            ) : (
-              <span className="truncate text-muted-foreground">
-                Choose a country
-              </span>
-            )}
+            <span
+              className={cn(
+                "truncate",
+                canClear && "mr-7",
+                code === "" && "text-muted-foreground",
+              )}
+            >
+              {selected?.label ?? (code || "Choose a country")}
+            </span>
           </ComboboxTrigger>
           <ComboboxContent
             aria-label="Choose a country"
@@ -126,11 +130,12 @@ export const CountryPicker = ({
             </ComboboxList>
           </ComboboxContent>
         </Combobox>
-        {clearable && code !== "" && (
+        {canClear && (
           <Button
             type="button"
             variant="ghost"
-            size="icon"
+            size="icon-sm"
+            className="absolute top-1/2 right-7 -translate-y-1/2"
             aria-label="Clear country"
             disabled={disabled}
             onClick={() => choose("")}

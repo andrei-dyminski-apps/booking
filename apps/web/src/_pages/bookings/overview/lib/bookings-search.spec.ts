@@ -388,14 +388,17 @@ describe("activeFilters", () => {
     });
 
     expect(rest).toEqual([]);
-    expect(dates?.label).toBe("2 Jan 2030 → 9 Jan 2030");
+    expect(dates).toMatchObject({
+      label: "Dates",
+      value: "2 Jan 2030 → 9 Jan 2030",
+    });
     expect(dates?.href).toBe("/bookings");
   });
 
   it("says which half of a window is missing rather than dropping the chip", () => {
     const [dates] = activeFilters({ ...NO_FILTERS, from: "2030-01-02" });
 
-    expect(dates?.label).toBe("2 Jan 2030 → any date");
+    expect(dates?.value).toBe("2 Jan 2030 → any date");
   });
 
   it("calls a status what the badge on the row calls it", () => {
@@ -404,7 +407,10 @@ describe("activeFilters", () => {
       status: "PENDING_PAYMENT",
     });
 
-    expect(status?.label).toBe("Awaiting payment");
+    expect(status).toMatchObject({
+      label: "Status",
+      value: "Awaiting payment",
+    });
     expect(status?.href).toBe("/bookings");
   });
 
@@ -413,9 +419,10 @@ describe("activeFilters", () => {
 
     expect(
       activeFilters(values, { listing: "Loft above the harbour" })[0],
-    ).toMatchObject({ label: "Loft above the harbour" });
+    ).toMatchObject({ label: "Listing", value: "Loft above the harbour" });
     expect(activeFilters(values)[0]).toMatchObject({
-      label: "Listing 6d0f2c1e…",
+      label: "Listing",
+      value: "6d0f2c1e…",
     });
   });
 
@@ -423,10 +430,11 @@ describe("activeFilters", () => {
     const values = { ...NO_FILTERS, guestId: LISTING_ID };
 
     expect(activeFilters(values, { guest: "Maya Lindqvist" })[0]).toMatchObject(
-      { label: "Maya Lindqvist" },
+      { label: "Guest", value: "Maya Lindqvist" },
     );
     expect(activeFilters(values)[0]).toMatchObject({
-      label: "Guest 6d0f2c1e…",
+      label: "Guest",
+      value: "6d0f2c1e…",
     });
   });
 
@@ -435,7 +443,7 @@ describe("activeFilters", () => {
     // search, and the chip is what lets a visitor take the refused filter off again.
     const [status] = activeFilters({ ...NO_FILTERS, status: "PAID" });
 
-    expect(status?.label).toBe("PAID");
+    expect(status?.value).toBe("PAID");
     expect(status?.href).toBe("/bookings");
   });
 

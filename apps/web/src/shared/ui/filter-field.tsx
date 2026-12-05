@@ -16,10 +16,8 @@ import { HintLabel, hintOf } from "./hint-label";
  * into a dialog, and a label of theirs pointing at a bare `from` would follow whatever
  * else on the page ends up carrying that id.
  *
- * The description is a hint behind an icon beside the label rather than a line under the
- * box: the dialog is a single column of boxes, and a paragraph under some of them breaks
- * its rhythm. `HintLabel` draws it, and says why it is kept a second time as a visually
- * hidden description of the box.
+ * `HintLabel` draws the description beside the label and provides a visually hidden
+ * copy linked to the input.
  *
  * Uncontrolled on purpose. Nothing resets these — a submit is a navigation, and the values
  * come back out of the URL the server rendered from.
@@ -54,6 +52,7 @@ export const FilterField = ({
         id={id}
         name={name}
         type={type}
+        className={type === "date" ? "max-[375px]:px-1" : undefined}
         min={min}
         step={step}
         // A step is what tells the two apart: a box that takes a fraction wants the

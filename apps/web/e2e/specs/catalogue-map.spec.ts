@@ -38,10 +38,12 @@ test("a map area in a catalogue link narrows the list without a map, and its chi
   ).toHaveCount(0);
   await pages.check();
 
-  await page.getByRole("link", { name: /^Map area/ }).click();
+  await page.getByRole("link", { name: "Map area: Custom" }).click();
 
   await expect(page).toHaveURL(search);
-  await expect(page.getByRole("link", { name: /^Map area/ })).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Map area: Custom" }),
+  ).toHaveCount(0);
   await expect(page.getByRole("link", { name: outside.title })).toBeVisible();
   await expect(page.getByRole("link", { name: inside.title })).toBeVisible();
   await pages.check();

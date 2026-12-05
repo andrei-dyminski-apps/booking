@@ -80,7 +80,9 @@ test(
       `/listings?minPrice=${String(dollars)}&maxPrice=${String(dollars)}.20`,
     );
     await expect(
-      page.getByRole("link", { name: `From ${usd.format(dollars)} a night` }),
+      page.getByRole("link", {
+        name: `Price from: ${usd.format(dollars)} a night`,
+      }),
     ).toBeVisible();
     await expect(stays(page)).toHaveCount(20);
     await pages.check();
