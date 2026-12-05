@@ -458,6 +458,97 @@ describe("ListingController (e2e)", () => {
     ]);
   });
 
+  it("filters by the public point when the exact point lies outside the map area", async () => {
+    // Put the two points on opposite sides of the bounds every time, within the public
+    // point's radius. Publishing otherwise draws the public point at random.
+    await app.get(PrismaService).listing.update({
+      where: { id: listingId },
+      data: { mapLatitude: 38.7125, mapLongitude: -9.1302 },
+    });
+
+    await expect(
+      catalogue("?bounds=38.712,-9.131,38.713,-9.13").then(titles),
+    ).resolves.toEqual([input.title]);
+    await expect(
+      catalogue("?bounds=38.71,-9.131,38.711,-9.13").then(titles),
+    ).resolves.toEqual([]);
+  });
+
+  it("narrows the catalogue to a map area, across the antimeridian too", async () => {
+    // The default listing is in Lisbon. Each box below is a degree or more around its
+    // listings, far wider than the circle the public point is drawn in.
+    await publish({
+      title: "Fjord cabin",
+      address: { addressLine1: "3 Bryggen", latitude: 60.39, longitude: 5.32 },
+    });
+    await publish({
+      title: "Reef hut",
+      city: "Suva",
+      country: "FJ",
+      address: {
+        addressLine1: "4 Reef Road",
+        latitude: -17.7,
+        longitude: 179.9,
+      },
+    });
+    await publish({
+      title: "Lagoon fale",
+      city: "Apia",
+      country: "WS",
+      address: {
+        addressLine1: "5 Beach Road",
+        latitude: -13.8,
+        longitude: -171.8,
+      },
+    });
+
+    await expect(catalogue("?bounds=59,4,61,7").then(titles)).resolves.toEqual([
+      "Fjord cabin",
+    ]);
+    await expect(
+      catalogue("?bounds=30,-20,70,20&sort=oldest").then(titles),
+    ).resolves.toEqual([input.title, "Fjord cabin"]);
+    // West above east is the Pacific: both sides of the antimeridian, not an empty range.
+    await expect(
+      catalogue("?bounds=-20,179,-10,-171&sort=oldest").then(titles),
+    ).resolves.toEqual(["Reef hut", "Lagoon fale"]);
+    await expect(
+      catalogue("?bounds=-20,179,-10,180").then(titles),
+    ).resolves.toEqual(["Reef hut"]);
+    await expect(
+      catalogue("?bounds=0,100,10,110").then(titles),
+    ).resolves.toEqual([]);
+
+    // The box is one more filter, kept on every page of the keyset walk.
+    const first = await catalogue("?bounds=-20,179,-10,-171&limit=1");
+    expect(first.nextCursor).not.toBeNull();
+    const second = await catalogue(
+      `?bounds=-20,179,-10,-171&limit=1&cursor=${encodeURIComponent(first.nextCursor ?? "")}`,
+    );
+    expect([...titles(first), ...titles(second)].sort()).toEqual([
+      "Lagoon fale",
+      "Reef hut",
+    ]);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it("refuses a map area it cannot read or that is upside down", async () => {
+    for (const bounds of ["1,2,3", "a,b,c,d", "-91,0,10,10", "0,0,10,181"]) {
+      const refused = await anyone()
+        .get(`/listings?bounds=${bounds}`)
+        .expect(400);
+
+      expect(codeOf(refused)).toBe("VALIDATION_FAILED");
+      expect(issueCodesOf(refused)).toEqual(["MAP_BOUNDS_INVALID"]);
+    }
+
+    const inverted = await anyone()
+      .get("/listings?bounds=10,0,5,10")
+      .expect(400);
+
+    expect(issueCodesOf(inverted)).toEqual(["MAP_BOUNDS_INVERTED"]);
+  });
+
   it("narrows the catalogue to the listings of one owner", async () => {
     const otherId = await publish({ title: "Attic room" }, otherOwner);
     const { ownerId } = listingSchema.parse(
@@ -695,7 +786,8 @@ describe("ListingController (e2e)", () => {
       "?cursor=",
       "?sort=",
       "?from=&to=",
-      "?minPriceCents=&maxPriceCents=&guests=&limit=&cursor=&sort=&from=&to=",
+      "?bounds=",
+      "?minPriceCents=&maxPriceCents=&guests=&limit=&cursor=&sort=&from=&to=&bounds=",
     ]) {
       await expect(catalogue(query)).resolves.toEqual(unfiltered);
     }

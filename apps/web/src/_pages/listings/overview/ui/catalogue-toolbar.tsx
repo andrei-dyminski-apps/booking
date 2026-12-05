@@ -8,6 +8,7 @@ import {
 import { FilterChips, SortSelect } from "#shared/ui";
 import {
   clearedFiltersHref,
+  dialogFilters,
   sortOptions,
   type ActiveFilter,
   type FilterValues,
@@ -54,6 +55,9 @@ export const CatalogueToolbar = ({
   // Everything the contract refused except the ordering, which has a control of its own to
   // sit under.
   const hidden = messagesExcept(errors, "sort");
+  // The map's area is a chip but not a box: the dialog's button counts only what is in the
+  // dialog, and with nothing but the area on, "Clear all" would be a link to this page.
+  const boxed = dialogFilters(filters).length;
 
   return (
     <div className="flex flex-col gap-2">
@@ -63,12 +67,15 @@ export const CatalogueToolbar = ({
           errors={errors}
           earliest={earliest}
           countries={countryOptions()}
-          count={filters.length}
+          count={boxed}
         />
 
         <SortSelect options={sortOptions(values)} error={errors.sort} />
 
-        <FilterChips filters={filters} clearHref={clearedFiltersHref(values)} />
+        <FilterChips
+          filters={filters}
+          clearHref={boxed > 0 ? clearedFiltersHref(values) : null}
+        />
       </div>
 
       <FieldError errors={fieldMessages(hidden)} />

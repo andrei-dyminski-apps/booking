@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { ArrowDownWideNarrowIcon } from "lucide-react";
 import { FieldError } from "@repo/ui/components/field";
 import {
@@ -11,6 +10,7 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 import { fieldMessages } from "../lib";
+import { useSearchNavigation } from "./search-navigation";
 
 /**
  * One ordering, as a link: an ordering is another address, exactly like a filter. The
@@ -53,7 +53,7 @@ export const SortSelect = ({
   error: string[] | undefined;
   label?: string;
 }) => {
-  const router = useRouter();
+  const navigate = useSearchNavigation();
   const hrefs = new Map(options.map((option) => [option.value, option.href]));
 
   return (
@@ -68,7 +68,7 @@ export const SortSelect = ({
         onValueChange={(value: string | null) => {
           const href = value === null ? undefined : hrefs.get(value);
 
-          if (href !== undefined) router.push(href);
+          if (href !== undefined) navigate(href);
         }}
       >
         <SelectTrigger size="sm" aria-label={label}>

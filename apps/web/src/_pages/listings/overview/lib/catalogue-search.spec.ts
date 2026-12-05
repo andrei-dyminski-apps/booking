@@ -3,6 +3,7 @@ import {
   activeFilters,
   catalogueHref,
   clearedFiltersHref,
+  dialogFilters,
   readCatalogueSearch,
   sortOptions,
 } from "./catalogue-search";
@@ -15,6 +16,7 @@ const NO_FILTERS = {
   minPrice: "",
   maxPrice: "",
   guests: "",
+  bounds: "",
   sort: "",
 };
 
@@ -346,6 +348,7 @@ describe("catalogueHref", () => {
       minPrice: "50",
       maxPrice: "200.50",
       guests: "3",
+      bounds: "49.9,14.2,50.2,14.7",
       sort: "priceAsc",
     };
     const href = catalogueHref(values);
@@ -430,6 +433,110 @@ describe("activeFilters", () => {
     ]);
     expect(filters[3]?.href).toBe(
       "/listings?from=2030-01-02&to=2030-01-09&minPrice=50&maxPrice=200",
+    );
+  });
+});
+
+describe("the map's area", () => {
+  it("asks the contract for the box and writes it at five decimals", () => {
+    const { query, values, canonical } = readCatalogueSearch({
+      bounds: "38.123456789,-9.2,38.75,-9.100000",
+    });
+
+    expect(query?.bounds).toEqual({
+      south: 38.12346,
+      west: -9.2,
+      north: 38.75,
+      east: -9.1,
+    });
+    expect(values.bounds).toBe("38.12346,-9.2,38.75,-9.1");
+    expect(canonical).toBe("/listings?bounds=38.12346%2C-9.2%2C38.75%2C-9.1");
+  });
+
+  it("leaves a box already in its canonical form where it is", () => {
+    const { canonical } = readCatalogueSearch({
+      guests: "2",
+      bounds: "-20,170,-10,-170",
+      sort: "priceAsc",
+    });
+
+    expect(canonical).toBeNull();
+  });
+
+  it("canonicalises a nearly full wrap as an area covering all longitudes", () => {
+    const { query, canonical } = readCatalogueSearch({
+      bounds: "-90,0.000001,90,0",
+    });
+
+    expect(query?.bounds).toEqual({
+      south: -90,
+      west: -180,
+      north: 90,
+      east: 180,
+    });
+    expect(canonical).toBe("/listings?bounds=-90%2C-180%2C90%2C180");
+    expect(
+      readCatalogueSearch({ bounds: "-90,-180,90,180" }).canonical,
+    ).toBeNull();
+  });
+
+  it("keeps a box the contract refuses as typed, with the refusal under its name", () => {
+    const { query, values, errors, canonical } = readCatalogueSearch({
+      bounds: "10,0,5,10",
+    });
+
+    expect(query).toBeNull();
+    expect(values.bounds).toBe("10,0,5,10");
+    expect(errors.bounds).toEqual([
+      "The south edge of the map area must not be above its north edge",
+    ]);
+    expect(canonical).toBeNull();
+  });
+
+  it("is a chip that takes the area off and keeps the rest of the search", () => {
+    const values = {
+      ...NO_FILTERS,
+      guests: "2",
+      bounds: "38.7,-9.2,38.8,-9.1",
+      sort: "priceAsc",
+    };
+
+    expect(activeFilters(values)).toContainEqual({
+      key: "bounds",
+      label: "Map area",
+      href: "/listings?guests=2&sort=priceAsc",
+    });
+  });
+
+  it('stays when "Clear all" takes the other filters off', () => {
+    expect(
+      clearedFiltersHref({
+        ...NO_FILTERS,
+        guests: "2",
+        bounds: "38.7,-9.2,38.8,-9.1",
+        sort: "priceAsc",
+      }),
+    ).toBe("/listings?bounds=38.7%2C-9.2%2C38.8%2C-9.1&sort=priceAsc");
+  });
+
+  it("is not counted among the filters of the dialog", () => {
+    const filters = activeFilters({
+      ...NO_FILTERS,
+      guests: "2",
+      bounds: "38.7,-9.2,38.8,-9.1",
+    });
+
+    expect(dialogFilters(filters).map(({ key }) => key)).toEqual(["guests"]);
+  });
+
+  it("travels in every link the slice writes, and drops the cursor like any filter", () => {
+    const values = { ...NO_FILTERS, bounds: "38.7,-9.2,38.8,-9.1" };
+
+    expect(catalogueHref(values)).toBe(
+      "/listings?bounds=38.7%2C-9.2%2C38.8%2C-9.1",
+    );
+    expect(sortOptions(values)[2]?.href).toBe(
+      "/listings?bounds=38.7%2C-9.2%2C38.8%2C-9.1&sort=priceAsc",
     );
   });
 });

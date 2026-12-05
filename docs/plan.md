@@ -1658,24 +1658,26 @@ from the pin; it is out of scope here.
 
 ### 16.3 — The catalogue map
 
-- [ ] **Contract.** `bounds` on `listingQuerySchema`, `south,west,north,east` in degrees,
+- [x] **Contract.** `bounds` on `listingQuerySchema`, `south,west,north,east` in degrees,
       refused when out of range or when south is above north; `west > east` is a box across
       the antimeridian and allowed. Vitest for the parse.
-- [ ] **API.** The catalogue's `WHERE` on `map_latitude` / `map_longitude` inside the box,
+- [x] **API.** The catalogue's `WHERE` on `map_latitude` / `map_longitude` inside the box,
       both halves of an antimeridian box included, under every ordering and the keyset cursor
       as they are. e2e for the box, the antimeridian and the refusals.
-- [ ] **The screen** (`_pages/listings/overview`). On a wide screen the list and the map side
+- [x] **The screen** (`_pages/listings/overview`). On a wide screen the list and the map side
       by side; on a phone a "Map" button that swaps one for the other. A marker per listing of
-      the current page, with its nightly price (an `AdvancedMarker`, hence the Map ID); a
-      marker and its card highlight each other on hover and focus; a marker opens a small card
-      that links to the listing.
-- [ ] **The map writes the URL.** Moving it writes `bounds` into the address through
+      the current page, with its nightly price (an `AdvancedMarker` with a Map ID, a price
+      button in a map overlay without one); a marker and its card highlight each other on
+      hover and focus; a marker opens a small card that links to the listing.
+- [x] **The map writes the URL.** Moving it writes `bounds` into the address through
       `catalogueHref` after a 500 ms pause, as a filter like any other: the server renders
       from `searchParams`, the canonical redirect knows the parameter (rounded to five
-      decimals, so a box has one address), and a "Map area" chip takes it off. A search with
+      decimals, so a box has one address), and a "Map area" chip takes it off. The map
+      writes its view widened to a grid of 64 px at its zoom, so a small pan writes nothing
+      and the catalogue's cached pages stay few enough for its shared rate limit. A search with
       `bounds` and no map in view — a phone in list mode, a link somebody sent — still answers.
       "Search as I move the map" is on by default; there is no separate button.
-- [ ] **Specs.** Unit — the bounds' canonical form and the chip. Browser suite — a catalogue
+- [x] **Specs.** Unit — the bounds' canonical form and the chip. Browser suite — a catalogue
       address carrying `bounds` without a key: the filtered list and its chip.
 
 **Setting up the key** (a README section, done by the user in Google Cloud): a billing account;

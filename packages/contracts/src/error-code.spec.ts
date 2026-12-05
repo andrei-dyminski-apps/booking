@@ -641,6 +641,12 @@ describe("the listing rules", () => {
         maxPriceCents: "5000",
       }),
     ).toEqual([{ path: ["maxPriceCents"], code: "PRICE_RANGE_INVERTED" }]);
+    expect(codesOf(listingQuerySchema, { bounds: "1,2,3" })).toEqual([
+      { path: ["bounds"], code: "MAP_BOUNDS_INVALID" },
+    ]);
+    expect(codesOf(listingQuerySchema, { bounds: "10,0,5,10" })).toEqual([
+      { path: ["bounds"], code: "MAP_BOUNDS_INVERTED" },
+    ]);
   });
 
   it("names a day a search or a window could not read as the stay and the date price do", () => {

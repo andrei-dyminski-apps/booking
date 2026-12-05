@@ -26,8 +26,11 @@ export const FilterChips = ({
   clearHref,
 }: {
   filters: FilterChip[];
-  /** The same search with nothing filtered, and the ordering left where the visitor put it. */
-  clearHref: string;
+  /**
+   * The same search with nothing filtered, and the ordering left where the visitor put it;
+   * `null` when that is the page already, and "Clear all" would go nowhere.
+   */
+  clearHref: string | null;
 }) => {
   if (filters.length === 0) return null;
 
@@ -51,9 +54,11 @@ export const FilterChips = ({
         </Badge>
       ))}
 
-      <ButtonLink href={clearHref} variant="ghost" size="sm" className="h-7">
-        Clear all
-      </ButtonLink>
+      {clearHref !== null && (
+        <ButtonLink href={clearHref} variant="ghost" size="sm" className="h-7">
+          Clear all
+        </ButtonLink>
+      )}
     </div>
   );
 };

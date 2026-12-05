@@ -14,9 +14,8 @@ export function googleMapsApiKey(): string | null {
 }
 
 /**
- * The Map ID an `AdvancedMarker` needs — the listing form's pin, and the catalogue's price
- * markers once there is a catalogue map — or `null` when none is set, and the form's pin is
- * the classic `Marker`.
+ * The Map ID an `AdvancedMarker` needs — the listing form's pin and the catalogue's price
+ * markers. Without it the form uses a classic pin and the catalogue uses map overlays.
  */
 export function googleMapsMapId(): string | null {
   return process.env.GOOGLE_MAPS_MAP_ID || null;
@@ -29,10 +28,10 @@ export function googleMapsMapId(): string | null {
  */
 export const GOOGLE_MAPS_LANGUAGE = "en";
 
-/** The browser key and the Map ID, handed from the server to a form that draws a map. */
+/** The browser key and the Map ID, handed from the server to a screen that draws a map. */
 export type GoogleMaps = { apiKey: string; mapId: string | null };
 
-/** Both of the above for a form that draws a map, or `null` when there is no key. */
+/** Both of the above for a screen that draws a map, or `null` when there is no key. */
 export function googleMaps(): GoogleMaps | null {
   const apiKey = googleMapsApiKey();
 

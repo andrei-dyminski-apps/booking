@@ -18,5 +18,6 @@ export { NoMatchesNotice } from "./no-matches-notice";
 export { PageHeading } from "./page-heading";
 export { Pager } from "./pager";
 export { RefusedSearchNotice } from "./refused-search-notice";
+export { SearchNavigation } from "./search-navigation";
 export { SortSelect, type SortOption } from "./sort-select";
 export { StalePageNotice } from "./stale-page-notice";

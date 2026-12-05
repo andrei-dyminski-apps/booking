@@ -1,4 +1,9 @@
-import type { ListingQuery } from "@repo/contracts";
+import {
+  listingQuerySchema,
+  mapBoundsParam,
+  type ListingQuery,
+  type MapBounds,
+} from "@repo/contracts";
 import {
   listingFilterChips,
   listingSortOptions,
@@ -18,9 +23,16 @@ import type { FilterChip, SortOption } from "#shared/ui";
 
 /**
  * What the boxes of the filter form hold — the set `features/listing-search` describes, because
- * the admin's listings put the same question to the same contract.
+ * the admin's listings put the same question to the same contract — and `bounds`, the area of
+ * the map, which only the catalogue draws. It has no box: the map writes it, a chip takes it
+ * off, and the dialog carries it in a hidden field so a change of filters keeps the area.
  */
-export type FilterValues = ListingFilterValues;
+export type FilterValues = ListingFilterValues & { bounds: string };
+
+/** The chip of the map's area: a box of degrees says nothing a visitor reads. */
+export const MAP_AREA_LABEL = "Map area";
+
+const MAP_AREA_KEY = "bounds";
 
 export type CatalogueSearch = {
   /**
@@ -70,6 +82,7 @@ export function readCatalogueSearch(
     minPrice: singleParam(params.minPrice),
     maxPrice: singleParam(params.maxPrice),
     guests: singleParam(params.guests),
+    bounds: canonicalBounds(singleParam(params.bounds)),
     sort: singleParam(params.sort),
   };
 
@@ -81,6 +94,28 @@ export function readCatalogueSearch(
     href === searchParamsHref(ROUTES.catalogue, params) ? null : href;
 
   return { query, errors, values, canonical };
+}
+
+/**
+ * A map area in the one spelling the catalogue links it by — each edge rounded to five
+ * decimals (`mapBoundsParam`) — so a box the map reports with fifteen decimals and the same
+ * box typed by hand are one address. What the contract cannot read is left as it was typed:
+ * the parse refuses it under its own name, and the chip is what takes it off.
+ */
+/**
+ * The box a catalogue address names, or `null` when it names none the contract can read —
+ * also what the page hands the map, so the browser never parses the area itself.
+ */
+export function boundsOfParam(value: string): MapBounds | null {
+  const parsed = listingQuerySchema.shape.bounds.safeParse(value);
+
+  return parsed.success ? (parsed.data ?? null) : null;
+}
+
+function canonicalBounds(value: string): string {
+  const bounds = boundsOfParam(value);
+
+  return bounds === null ? value : mapBoundsParam(bounds);
 }
 
 /**
@@ -114,12 +149,22 @@ export function sortOptions(values: FilterValues): SortOption[] {
 }
 
 /**
- * The same ordering with nothing filtered, for the "Clear all" of the chips and of the
- * dialog. An ordering is not a filter — there is no unordered catalogue to fall back to —
- * so clearing the filters leaves it where the visitor put it.
+ * The same ordering and map area with nothing filtered, for the "Clear all" of the chips
+ * and of the dialog. An ordering is not a filter — there is no unordered catalogue to fall
+ * back to — so clearing the filters leaves it where the visitor put it. The area stays
+ * too: it is where the visitor is looking rather than what they asked for, and clearing a
+ * price should not fly the map somewhere else. Its own chip takes it off.
  */
 export function clearedFiltersHref(values: FilterValues): string {
-  return catalogueHref(withoutListingFilters(values));
+  return catalogueHref({
+    ...withoutListingFilters(values),
+    bounds: values.bounds,
+  });
+}
+
+/** The chips of the boxes in the dialog — every one but the map's area, which has none. */
+export function dialogFilters(filters: ActiveFilter[]): ActiveFilter[] {
+  return filters.filter((filter) => filter.key !== MAP_AREA_KEY);
 }
 
 /**
@@ -133,8 +178,19 @@ export type ActiveFilter = FilterChip;
 
 /**
  * What this visitor is currently filtering by, as chips — the dates as one, the reason
- * and the labels are in `listingFilterChips`.
+ * and the labels are in `listingFilterChips` — and the map's area last, which only this
+ * screen has.
  */
 export function activeFilters(values: FilterValues): ActiveFilter[] {
-  return listingFilterChips(values, catalogueHref);
+  const chips = listingFilterChips(values, catalogueHref);
+
+  if (values.bounds !== "") {
+    chips.push({
+      key: MAP_AREA_KEY,
+      label: MAP_AREA_LABEL,
+      href: catalogueHref({ ...values, bounds: "" }),
+    });
+  }
+
+  return chips;
 }

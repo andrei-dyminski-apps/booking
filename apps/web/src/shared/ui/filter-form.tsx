@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import { useSearchNavigation } from "./search-navigation";
 
 /**
  * The form a filter dialog is made of: a plain `GET` form that, where JavaScript is
@@ -49,7 +49,7 @@ export const FilterForm = ({
   onNavigate?: () => void;
   children: ReactNode;
 }) => {
-  const router = useRouter();
+  const navigate = useSearchNavigation();
 
   return (
     <form
@@ -63,7 +63,7 @@ export const FilterForm = ({
       onSubmit={(event) => {
         event.preventDefault();
         onNavigate?.();
-        router.push(href(submittedFields(event.currentTarget)));
+        navigate(href(submittedFields(event.currentTarget)));
       }}
     >
       {children}

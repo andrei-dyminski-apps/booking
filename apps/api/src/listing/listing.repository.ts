@@ -17,6 +17,7 @@ import type {
   ListingPricing,
   ListingQuery,
   ListingSort,
+  MapBounds,
   UpdateListingInput,
 } from "@repo/contracts";
 import {
@@ -459,8 +460,9 @@ export const STILL_OFFERED = {
 /**
  * The catalogue's filters, the availability one included. `undefined` is how Prisma spells
  * "no condition", so an absent filter needs no branch of its own — what does need one is
- * the date window, because it is a relation subquery rather than a comparison, and the
- * cursor, whose two comparisons are one condition.
+ * the date window, because it is a relation subquery rather than a comparison, the map's
+ * box, which may come in two halves, and the cursor, whose two comparisons are one
+ * condition.
  *
  * The dates read as: no stay against this listing both holds its slot and overlaps the
  * window. The two halves come from `booking-where.ts`, so the catalogue and the check
@@ -475,7 +477,7 @@ function catalogueWhere(
   query: ListingQuery,
   cursor: CatalogueCursor | null,
 ): Prisma.ListingWhereInput {
-  const { city, country, from, to } = query;
+  const { city, country, from, to, bounds } = query;
 
   return {
     ...STILL_OFFERED,
@@ -494,7 +496,38 @@ function catalogueWhere(
           },
         }
       : {}),
-    ...(cursor === null ? {} : { AND: afterCursor(cursor) }),
+    AND: [
+      ...(bounds === undefined ? [] : [withinBounds(bounds)]),
+      ...(cursor === null ? [] : [afterCursor(cursor)]),
+    ],
+  };
+}
+
+/**
+ * The listings whose public point lies inside the map's box. The point is the approximate
+ * one — what the visitor sees on that map — so the exact address never decides what a box
+ * shows. A box whose west edge is east of its east edge spans the antimeridian, and its
+ * longitudes are the two halves either side of it rather than an empty range.
+ *
+ * Under `AND` beside the cursor for the reason the cursor is there: an `OR` of the
+ * antimeridian and one of the cursor would replace each other as keys of one object.
+ */
+function withinBounds({
+  south,
+  west,
+  north,
+  east,
+}: MapBounds): Prisma.ListingWhereInput {
+  return {
+    mapLatitude: { gte: south, lte: north },
+    ...(west <= east
+      ? { mapLongitude: { gte: west, lte: east } }
+      : {
+          OR: [
+            { mapLongitude: { gte: west } },
+            { mapLongitude: { lte: east } },
+          ],
+        }),
   };
 }
 

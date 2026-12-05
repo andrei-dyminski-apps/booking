@@ -1006,6 +1006,20 @@ know the box changed.
 - **A chip is a link that removes one filter** (`active-filters.tsx`, `activeFilters` in
   `lib/catalogue-search.ts`). Removing a filter is another address, so it needs neither
   JavaScript nor an action, it survives a reload, and Back undoes it.
+- **The map's area is a filter with no box** (`bounds`, catalogue only). The map writes its
+  view widened outwards to a grid of 64 px at its zoom (`areaOfView` in `lib/map-camera.ts`):
+  every area is a page cached apart and fetched from the frontend's address inside the
+  catalogue's shared limit (`CATALOGUE_READS`), so a pan smaller than a cell writes nothing
+  and visitors near one place share an answer. The address rounds it to five decimals
+  (`mapBoundsParam` of `@repo/contracts`) so one box has one address. The map rounds its
+  edges outward to keep listings at the edge of the view in the search.
+  If rounding closes the gap in an antimeridian box, the address covers all longitudes.
+  A "Map area" chip takes it off and nothing else does: "Clear all" keeps it like the
+  ordering, since it is where the visitor is looking rather than what they asked for, and
+  the dialog carries it in a hidden field so a change of filters keeps the area. Not being
+  a box, it is left out of the count on the dialog's button (`dialogFilters`), and with
+  nothing else on, neither the chips nor the dialog offers "Clear all". A link carrying
+  one answers without a map in view — a phone in list mode, a deployment with no key.
 - **The dates are one chip, not two.** `listingQuerySchema` refuses half a range, so a
   chip that took away only the check-in would write a link the catalogue cannot answer.
 - **The ordering is a select over the same four links** (`catalogue-sort.tsx`,
@@ -1449,7 +1463,32 @@ Places (New) completion box fills the boxes, city and country included unless th
 booked, and a draggable pin under them writes the coordinates, which then have no boxes of
 their own. With no key, a key Google refuses at load, or the host pressing "Type the
 coordinates instead" — a place Places cannot find, a search that does not answer — the
-coordinates are typed. Every `APIProvider` loads in `GOOGLE_MAPS_LANGUAGE`: Google loads its
+coordinates are typed. The catalogue (`_pages/listings/overview`) puts the list beside a map
+of the page's listings (`catalogue-layout.tsx`, `catalogue-map.tsx`): side by side from `lg`,
+one at a time behind a "Map" button on a phone, the map mounted through `next/dynamic` only
+once it is on the screen and kept mounted after. A marker carries the nightly price at the
+listing's public `location` (an `AdvancedMarker` with a Map ID, a price button in a map
+overlay without one). The map is handed only what it draws of each listing
+(`toMapListing` in `lib/map-listing.ts`), not the whole `Listing` the server's list
+already carries. Markers open a small card linking to the listing, closed for good once
+its listing leaves the page. Hover and focus highlight the corresponding marker or row
+through `catalogue-highlight.tsx`. A camera gesture writes `bounds` through
+`catalogueHref` after 500 ms of stillness, using `router.replace` to keep each pan out of
+the Back history. A gesture ends once the map is idle with no pointer down. Input that
+leaves the camera unchanged expires, and a resize ends the gesture while keeping any
+area already queued. A pending map write yields when Next.js starts a navigation, including
+from the site menu or Back (`instrumentation-client.ts`), and a navigation the catalogue did
+not start keeps the map from writing until it commits — a replace would discard it. The
+page hands the map the area already parsed (`boundsOfParam` in `lib/catalogue-search.ts`),
+so the map's chunk carries no schema. Switching to the list on a phone still applies the
+latest area. Fits wait for a visible map and use the address's area, the shortest
+longitude arc around the current page's listings, or the world for an empty page.
+A map search that comes back preserves the camera and any newer gesture, and a search
+changed beside an area the view already writes leaves the camera where it is — fitting the
+widened area again would zoom out a step. Every same-tab link of the screen, a listing's
+included, goes through the transition a pending map write yields to. Every map here
+is raster, whatever the Map ID's own type (`renderingType`), so the CSP below holds for
+the markers too. Every `APIProvider` loads in `GOOGLE_MAPS_LANGUAGE`: Google loads its
 script once per document and ignores a second provider asking for another language.
 TypeScript 6 includes no `@types` package on its own, so `apps/web/tsconfig.json` names
 `google.maps` in `types`.
@@ -1637,8 +1676,11 @@ personal list when the event stream says it changed, and `FilterField`, `FilterS
 `LookupField`, `FilterForm`, `FiltersDialog`, `FilterChips`, `SortSelect`, `Pager`,
 `StalePageNotice`, `RefusedSearchNotice` and `NoMatchesNotice`, the parts every list
 screen — the catalogue, the stays and the admin's listings and users — searches and pages
-with. `DateRange` and `NightCount` draw a range of days and the nights it spans — on the
-stay's page and card, the waitlist's card and the admin's stuck stays and bounced refunds.
+with. Beside them, not a component, `SearchNavigation`: the context through which a screen
+hands `FilterForm` and `SortSelect` its own way of navigating — the catalogue's transition
+that a pending map write yields to — instead of their `router.push`. `DateRange` and
+`NightCount` draw a range of days and the nights it spans — on the stay's page and card,
+the waitlist's card and the admin's stuck stays and bounced refunds.
 `JsonLd` writes a page's structured data (see "Metadata and structured data").
 `CountryPicker` is the searchable country box of the listing form, the listing filters and
 the payout form, over the names `countryOptions` (`shared/lib`) builds on the server. One more
@@ -1817,7 +1859,11 @@ component:
   text cut to a snippet: at a word, within the length, never through half a character),
   the JSON-LD builders `catalogue-json-ld.ts` and
   `_pages/listings/listing/lib/listing-json-ld.ts` (cents to the currency's units, the
-  rating left out while there is none, the list left out on an empty page) and
+  rating left out while there is none, the list left out on an empty page),
+  `_pages/listings/overview/lib/map-camera.ts` (the map's view widened outwards to its
+  zoom's grid, a box across the antimeridian and the one the widening closes, the shortest
+  arc of longitudes around a page's listings — a box rounded inwards would drop a listing
+  at the edge of the view from the list) and
   `_pages/listings/listing/lib/months.ts` (the half-open range the calendar shades, the month
   rollover, the Monday-first offset — a stay's check-out day drawn as taken would be a
   free night the screen refuses to sell). What a stay costs is not here: the booking form

@@ -760,6 +760,122 @@ const queryDay = (subject: string) =>
   });
 
 /**
+ * A box on the map, in degrees: the catalogue's `bounds`, as the map on its screen reports
+ * the area in view. `west > east` is not a mistake but a box across the antimeridian — a
+ * map of the Pacific — and every reader of the box has to take it in two halves.
+ */
+export type MapBounds = {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+};
+
+/**
+ * A decimal in degrees as a URL spells one: an optional minus, digits, an optional fraction.
+ * Narrower than `Number`, which would also take `""`, `" 1"`, `1e2`, `0x10` and `Infinity` —
+ * spellings no map writes, and each of them a second address for the same box.
+ */
+const DEGREES = /^-?\d{1,3}(\.\d{1,15})?$/;
+
+/** `south,west,north,east` read as numbers within range, or `undefined` for anything else. */
+function readMapBounds(value: string): MapBounds | undefined {
+  const parts = value.split(",");
+
+  if (parts.length !== 4 || !parts.every((part) => DEGREES.test(part))) {
+    return undefined;
+  }
+
+  // The length is checked above; the defaults only satisfy `noUncheckedIndexedAccess`,
+  // and a `NaN` would fail the ranges below anyway.
+  const [south = NaN, west = NaN, north = NaN, east = NaN] = parts.map(Number);
+
+  const latitudes = [south, north].every((degrees) => Math.abs(degrees) <= 90);
+  const longitudes = [west, east].every((degrees) => Math.abs(degrees) <= 180);
+
+  return latitudes && longitudes ? { south, west, north, east } : undefined;
+}
+
+/**
+ * How many decimals of a degree a box keeps in a URL: five is about a metre, finer than any
+ * map on a screen can tell apart, so one box has one address however the map reported it.
+ */
+const MAP_BOUNDS_DECIMALS = 5;
+
+function roundDegrees(value: number, direction: "nearest" | "down" | "up") {
+  const nearest = Number(value.toFixed(MAP_BOUNDS_DECIMALS));
+  const step = 10 ** -MAP_BOUNDS_DECIMALS;
+
+  if (direction === "down" && nearest > value) {
+    return Number((nearest - step).toFixed(MAP_BOUNDS_DECIMALS));
+  }
+  if (direction === "up" && nearest < value) {
+    return Number((nearest + step).toFixed(MAP_BOUNDS_DECIMALS));
+  }
+  return nearest;
+}
+
+/**
+ * A box as the catalogue's `bounds` parameter carries it — `south,west,north,east`, each
+ * rounded to `MAP_BOUNDS_DECIMALS`. The one spelling both the frontend's links and its call
+ * to the API write, so the canonical address of a box and the question put to the API agree.
+ * A box from the map can round outward to keep every point in view inside the search.
+ */
+export function mapBoundsParam(
+  { south, west, north, east }: MapBounds,
+  rounding: "nearest" | "outward" = "nearest",
+): string {
+  const lower = rounding === "outward" ? "down" : "nearest";
+  const upper = rounding === "outward" ? "up" : "nearest";
+  let roundedWest = roundDegrees(west, lower);
+  let roundedEast = roundDegrees(east, upper);
+
+  // When rounding closes or overlaps the gap, the wrapped box covers every longitude.
+  if (west > east && roundedWest <= roundedEast) {
+    roundedWest = -180;
+    roundedEast = 180;
+  }
+
+  return [
+    roundDegrees(south, lower),
+    roundedWest,
+    roundDegrees(north, upper),
+    roundedEast,
+  ].join(",");
+}
+
+/**
+ * `bounds` of the catalogue query: a box the listings' public points have to fall inside.
+ * One code for a box that cannot be read and another for one upside down, so the second
+ * can say what is wrong with it. Each rule and the transform read the four numbers again,
+ * which is cheaper to follow than a schema of its own for the parts.
+ */
+const mapBoundsSchema = z
+  .string()
+  .refine((value) => readMapBounds(value) !== undefined, {
+    error: rule(
+      "MAP_BOUNDS_INVALID",
+      "The map area must be south,west,north,east in degrees, latitudes within ±90 and longitudes within ±180",
+    ),
+    abort: true,
+  })
+  .refine(
+    (value) => {
+      const bounds = readMapBounds(value);
+      return bounds === undefined || bounds.south <= bounds.north;
+    },
+    {
+      error: rule(
+        "MAP_BOUNDS_INVERTED",
+        "The south edge of the map area must not be above its north edge",
+      ),
+    },
+  )
+  // The first rule aborts on anything `readMapBounds` cannot read, so the fallback is
+  // never taken; it is there because the reader's type admits `undefined`.
+  .transform((value) => readMapBounds(value) ?? z.NEVER);
+
+/**
  * The catalogue query, as it arrives in the URL: `searchParams` on the frontend and a
  * query string here, so every value is a string until it is coerced. The filters live
  * there rather than in a body because a search that cannot be linked to is not a search —
@@ -772,6 +888,9 @@ const queryDay = (subject: string) =>
  * `ownerId` narrows the catalogue to one owner's listings. It is no secret — every listing
  * already carries its `ownerId` — and it is what the admin's section follows from an
  * account to what that account offers.
+ *
+ * `bounds` narrows it to the area of the map on the catalogue's screen, by each listing's
+ * public `location` — the point a visitor sees on that map, never the exact one.
  *
  * `cursor` and `limit` are the pair every paged read here takes, so they are spread in
  * from `PAGING` rather than spelled out — what they are and why the cursor travels with
@@ -801,6 +920,9 @@ export const listingQuerySchema = z
         .optional(),
     ),
     guests: blank(z.coerce.number().int().min(1).max(MAX_CAPACITY).optional()),
+    bounds: blank(mapBoundsSchema.optional()).describe(
+      "The map area as south,west,north,east in degrees; west above east crosses the antimeridian",
+    ),
     sort: blank(listingSortSchema.default("newest")),
     ...PAGING,
   })

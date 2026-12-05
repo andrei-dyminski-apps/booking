@@ -62,8 +62,11 @@ export const FiltersDialog = ({
    * ordering, which then has no box to carry and no `sort=` in what a submit sends.
    */
   sort?: string;
-  /** The same search with every filter taken off. */
-  clearHref: string;
+  /**
+   * The same search with every filter taken off; `null` when none of the boxes holds one,
+   * and "Clear all" would lead back to this page.
+   */
+  clearHref: string | null;
   submitLabel: string;
   /** How many filters are on, for the badge on the button that opens this. */
   count: number;
@@ -142,13 +145,15 @@ export const FiltersDialog = ({
               so a soft navigation that left the popup standing would leave them holding
               the filters this link has just taken off.
             */}
-            <ButtonLink
-              href={clearHref}
-              variant="ghost"
-              onClick={() => setOpen(false)}
-            >
-              Clear all
-            </ButtonLink>
+            {clearHref !== null && (
+              <ButtonLink
+                href={clearHref}
+                variant="ghost"
+                onClick={() => setOpen(false)}
+              >
+                Clear all
+              </ButtonLink>
+            )}
             <Button type="submit">{submitLabel}</Button>
           </DialogFooter>
         </FilterForm>

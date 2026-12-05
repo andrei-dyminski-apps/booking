@@ -16,14 +16,19 @@ import {
   RefusedSearchNotice,
   StalePageNotice,
 } from "#shared/ui";
+import { googleMaps } from "#shared/config";
 import { readCataloguePage } from "../api/read-catalogue-page";
 import { catalogueJsonLd } from "../lib/catalogue-json-ld";
+import { toMapListing } from "../lib/map-listing";
 import {
   activeFilters,
+  boundsOfParam,
   catalogueHref,
   readCatalogueSearch,
 } from "../lib/catalogue-search";
 import { CatalogueCard } from "./catalogue-card";
+import { CatalogueItem } from "./catalogue-highlight";
+import { CatalogueLayout } from "./catalogue-layout";
 import { CatalogueToolbar } from "./catalogue-toolbar";
 
 export const CataloguePage = async ({
@@ -55,25 +60,11 @@ export const CataloguePage = async ({
   // blame for it.
   const filters = activeFilters(values);
   const filtered = filters.length > 0;
+  // With a key the list stands beside a map; without one it is the list it always was.
+  const maps = googleMaps();
 
-  return (
-    <div className="flex flex-col gap-6">
-      {page !== null && (
-        <JsonLd data={catalogueJsonLd(page.items, catalogueHref(values))} />
-      )}
-
-      <PageHeading
-        title="Stays"
-        description="Every listing on offer. The filters live in the address bar, so a search is a link you can send."
-      />
-
-      <CatalogueToolbar
-        values={values}
-        errors={errors}
-        filters={filters}
-        earliest={earliestToday()}
-      />
-
+  const results = (
+    <>
       {staleCursor && <StalePageNotice firstPageHref={catalogueHref(values)} />}
 
       {page !== null &&
@@ -98,12 +89,25 @@ export const CataloguePage = async ({
             </Empty>
           )
         ) : (
-          <ul role="list" className="grid gap-4 sm:grid-cols-2">
-            {page.items.map((listing) => (
-              <li key={listing.id}>
-                <CatalogueCard listing={listing} />
-              </li>
-            ))}
+          <ul
+            role="list"
+            className={
+              maps === null
+                ? "grid gap-4 sm:grid-cols-2"
+                : "grid gap-4 sm:grid-cols-2 lg:grid-cols-1"
+            }
+          >
+            {page.items.map((listing) =>
+              maps === null ? (
+                <li key={listing.id}>
+                  <CatalogueCard listing={listing} />
+                </li>
+              ) : (
+                <CatalogueItem key={listing.id} id={listing.id}>
+                  <CatalogueCard listing={listing} />
+                </CatalogueItem>
+              ),
+            )}
           </ul>
         ))}
 
@@ -118,6 +122,45 @@ export const CataloguePage = async ({
           }
           firstHref={query?.cursor !== undefined ? catalogueHref(values) : null}
         />
+      )}
+    </>
+  );
+  const toolbar = (
+    <CatalogueToolbar
+      values={values}
+      errors={errors}
+      filters={filters}
+      earliest={earliestToday()}
+    />
+  );
+
+  return (
+    <div className="flex flex-col gap-6">
+      {page !== null && (
+        <JsonLd data={catalogueJsonLd(page.items, catalogueHref(values))} />
+      )}
+
+      <PageHeading
+        title="Stays"
+        description="Every listing on offer. The filters live in the address bar, so a search is a link you can send."
+      />
+
+      {maps === null ? (
+        <>
+          {toolbar}
+          {results}
+        </>
+      ) : (
+        <CatalogueLayout
+          maps={maps}
+          values={values}
+          area={boundsOfParam(values.bounds)}
+          searchHref={catalogueHref(values, query?.cursor)}
+          listings={page?.items.map(toMapListing) ?? []}
+          toolbar={toolbar}
+        >
+          {results}
+        </CatalogueLayout>
       )}
     </div>
   );
