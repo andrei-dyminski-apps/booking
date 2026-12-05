@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ServerEvent } from "@repo/contracts";
+import * as firstTab from "./server-events";
 
 /**
  * The protocol around the stream rather than the stream: how many connections a browser
  * holds, when a refused one is tried again, and what a listener hears first. Each of them
  * has a way to be wrong that only a sequence of answers shows — a reconnect every two
  * seconds against a route that keeps refusing, a second stream per tab — so the browser
- * APIs are faked and driven by hand. Every test imports the module afresh: its state is the
- * tab's, and a test is a tab.
+ * APIs are faked and driven by hand. The first tab is imported during collection so the
+ * cold load of the contract package runs outside the first test's timeout.
  */
 
 const unreadCount = vi.hoisted(() => vi.fn());
@@ -113,7 +114,7 @@ const MINUTES = 10 * 60_000;
 
 type Tab = typeof import("./server-events");
 
-/** A tab: the module with state of its own. */
+/** Additional tabs need their own module state; the first tab is reset by unsubscribing. */
 const openTab = async (): Promise<Tab> => {
   vi.resetModules();
 
@@ -161,10 +162,9 @@ describe("a tab on its own", () => {
     vi.spyOn(Math, "random").mockReturnValue(1 - Number.EPSILON);
   });
 
-  it("shares one stream among its listeners and closes it with the last", async () => {
-    const tab = await openTab();
-    const leaveFirst = listen(tab);
-    const leaveSecond = listen(tab);
+  it("shares one stream among its listeners and closes it with the last", () => {
+    const leaveFirst = listen(firstTab);
+    const leaveSecond = listen(firstTab);
 
     expect(FakeEventSource.live).toHaveLength(1);
 
@@ -176,11 +176,10 @@ describe("a tab on its own", () => {
   });
 
   it("starts a late listener with the latest count, and only that listener", async () => {
-    const tab = await openTab();
     const first: ServerEvent[] = [];
     const late: ServerEvent[] = [];
 
-    listen(tab, first);
+    listen(firstTab, first);
 
     const [source] = FakeEventSource.instances;
 
@@ -189,7 +188,7 @@ describe("a tab on its own", () => {
     // Counted earlier, arrived later: the count a newcomer starts from is the newer one.
     source?.emit({ ...sync(1, 5), type: "notifications.read" });
 
-    listen(tab, late);
+    listen(firstTab, late);
     await settle();
 
     expect(late).toEqual([sync(3, 10)]);
@@ -199,7 +198,7 @@ describe("a tab on its own", () => {
   it("backs off a stream that keeps being refused, even while the API answers", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
-    listen(await openTab());
+    listen(firstTab);
 
     FakeEventSource.instances.at(-1)?.refuse();
     await settle();
@@ -221,7 +220,7 @@ describe("a tab on its own", () => {
   it("starts the delay over once a connection opens", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
-    listen(await openTab());
+    listen(firstTab);
 
     FakeEventSource.instances.at(-1)?.refuse();
     await settle();
@@ -240,7 +239,7 @@ describe("a tab on its own", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     vi.mocked(Math.random).mockReturnValue(0);
 
-    listen(await openTab());
+    listen(firstTab);
 
     FakeEventSource.instances.at(-1)?.refuse();
     await settle();
@@ -257,7 +256,7 @@ describe("a tab on its own", () => {
     const browser = new EventTarget();
 
     vi.stubGlobal("window", browser);
-    listen(await openTab());
+    listen(firstTab);
 
     for (let failure = 0; failure < 3; failure += 1) {
       FakeEventSource.instances.at(-1)?.refuse();
@@ -289,7 +288,7 @@ describe("a tab on its own", () => {
   it("does not come back for a tab whose listeners left while it waited", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
-    const leave = listen(await openTab());
+    const leave = listen(firstTab);
 
     FakeEventSource.instances.at(-1)?.refuse();
     await settle();
@@ -306,9 +305,8 @@ describe("several tabs", () => {
   });
 
   it("holds one stream for the browser, and hands it over when the leading tab quits", async () => {
-    const leader = await openTab();
     const leaderHeard: ServerEvent[] = [];
-    const leaveLeader = listen(leader, leaderHeard);
+    const leaveLeader = listen(firstTab, leaderHeard);
 
     const follower = await openTab();
     const followerHeard: ServerEvent[] = [];
@@ -338,10 +336,9 @@ describe("several tabs", () => {
   });
 
   it("welcomes a tab that joins late with the count, and nobody else", async () => {
-    const leader = await openTab();
     const leaderHeard: ServerEvent[] = [];
 
-    listen(leader, leaderHeard);
+    listen(firstTab, leaderHeard);
     FakeEventSource.instances[0]?.emit(sync(4, 7));
 
     const first = await openTab();
@@ -363,9 +360,7 @@ describe("several tabs", () => {
   });
 
   it("starts a joining tab with a sync even when an event overtakes the welcome", async () => {
-    const leader = await openTab();
-
-    listen(leader);
+    listen(firstTab);
 
     const [stream] = FakeEventSource.instances;
 
