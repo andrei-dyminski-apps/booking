@@ -1,4 +1,5 @@
 import { ListingFormSkeleton } from "#features/save-listing";
+import { googleMapsApiKey } from "#shared/config";
 import { EditListingCard } from "./edit-listing-card";
 
 /**
@@ -8,6 +9,6 @@ import { EditListingCard } from "./edit-listing-card";
  */
 export const EditListingSkeleton = () => (
   <EditListingCard>
-    <ListingFormSkeleton editing />
+    <ListingFormSkeleton editing mapped={googleMapsApiKey() !== null} />
   </EditListingCard>
 );

@@ -109,6 +109,7 @@ describe("Transactional mail", () => {
   }
 
   async function confirmationToken() {
+    await app.get(MailOutboxRelay).sweep();
     let token: string | undefined;
     await waitUntil(() => {
       const letter = [...gateway.sent.values()].find(
@@ -212,7 +213,11 @@ describe("Transactional mail", () => {
             description: "A quiet loft above the harbour.",
             city: "Lisbon",
             country: "PT",
-            address: { addressLine1: "1 Quay Street" },
+            address: {
+              addressLine1: "1 Quay Street",
+              latitude: 38.7105,
+              longitude: -9.1302,
+            },
             pricePerNightCents: 12000,
             capacity: 4,
           })
@@ -706,6 +711,7 @@ describe("Transactional mail", () => {
     expect(attempts[1]).toEqual(attempts[0]);
   });
 
+  // Both the confirmation and the reset email have their own delivery deadline.
   it("stops pushing to the account's browsers once its password is reset", async () => {
     await confirm();
     const endpoint = "https://fcm.googleapis.com/fcm/send/before-reset";
@@ -737,7 +743,7 @@ describe("Transactional mail", () => {
       .post("/push/subscriptions/status")
       .send({ endpoint })
       .expect(200, { registered: false });
-  });
+  }, 30_000);
 
   it("drops an unsent reset when the account version changes", async () => {
     await confirm();

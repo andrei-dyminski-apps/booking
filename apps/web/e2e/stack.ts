@@ -155,6 +155,11 @@ const STACK_ENV: Record<string, string> = {
 
   ...(TARGET === "stripe" ? realStripeEnv() : STAND_IN_STRIPE_ENV),
 
+  // No maps: Google cannot be stood in for, so the stack draws every page as it is without a
+  // key, whatever the root .env holds.
+  GOOGLE_MAPS_API_KEY: "",
+  GOOGLE_MAPS_MAP_ID: "",
+
   // The reads a run caches go with its server, never into the next run.
   DATA_CACHE_IN_MEMORY: "true",
 

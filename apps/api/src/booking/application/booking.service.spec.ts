@@ -340,6 +340,8 @@ describe("BookingService", () => {
 
     const address = {
       addressLine1: "2 Harbour Lane",
+      latitude: 38.7105,
+      longitude: -9.1302,
       city: "Lisbon",
       country: "PT",
     };

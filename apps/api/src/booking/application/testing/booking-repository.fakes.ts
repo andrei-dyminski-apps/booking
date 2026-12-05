@@ -48,6 +48,8 @@ import { holdOf, type FakeBookingTable } from "./booking-table.fakes";
 /** Every listing has a check-in address; the stays of the fake are at this one. */
 const STAY_ADDRESS: BookingAddress = {
   addressLine1: "1 Quay Street",
+  latitude: 38.7105,
+  longitude: -9.1302,
   city: "Lisbon",
   country: "PT",
 };

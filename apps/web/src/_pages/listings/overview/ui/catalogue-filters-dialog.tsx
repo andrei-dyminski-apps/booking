@@ -50,11 +50,13 @@ export const CatalogueFiltersDialog = ({
         minPrice: fields.minPrice ?? "",
         maxPrice: fields.maxPrice ?? "",
         guests: fields.guests ?? "",
+        bounds: fields.bounds ?? "",
         sort: fields.sort ?? "",
       })
     }
     sort={values.sort}
-    clearHref={clearedFiltersHref(values)}
+    // The map's area has no box here, so with nothing else on there is nothing to clear.
+    clearHref={count > 0 ? clearedFiltersHref(values) : null}
     submitLabel="Show stays"
     count={count}
   >
@@ -64,5 +66,7 @@ export const CatalogueFiltersDialog = ({
       earliest={earliest}
       countries={countries}
     />
+    {/* The map's area has no box, and a submit would otherwise drop it. */}
+    <input type="hidden" name="bounds" defaultValue={values.bounds} />
   </FiltersDialog>
 );

@@ -216,6 +216,24 @@ const countrySchema = z
  */
 const storedCountrySchema = z.string().length(2);
 
+function coordinate(limit: number, message: string) {
+  const error = rule("ADDRESS_COORDINATES_INVALID", message);
+  return z.number({ error }).min(-limit, { error }).max(limit, { error });
+}
+
+const latitudeSchema = coordinate(90, "Enter a latitude between −90 and 90");
+const longitudeSchema = coordinate(
+  180,
+  "Enter a longitude between −180 and 180",
+);
+
+/**
+ * How far, in metres, a listing's public `location` may lie from the exact point of its
+ * address. The listing page draws a circle of this radius around the public point, and the
+ * true place is always inside it.
+ */
+export const APPROXIMATE_LOCATION_RADIUS_M = 400;
+
 /**
  * A place to stay, owned by exactly one account.
  *
@@ -312,6 +330,13 @@ export const listingSchema = z.object({
    */
   timeZone: storedTimeZoneSchema,
   checkInTime: checkInTimeSchema,
+  /**
+   * Roughly where the place is — never the address. The server draws it at random within
+   * `APPROXIMATE_LOCATION_RADIUS_M` of the exact point of the private address when the
+   * listing is created, and again only when the exact point moves out of that circle, so
+   * the true place is always inside it and reads cannot average it out.
+   */
+  location: z.object({ latitude: latitudeSchema, longitude: longitudeSchema }),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -495,15 +520,6 @@ const addressField = addressText.max(100, {
   }),
 });
 
-function coordinate(limit: number, message: string) {
-  const error = rule("ADDRESS_COORDINATES_INVALID", message);
-  return z
-    .number({ error })
-    .min(-limit, { error })
-    .max(limit, { error })
-    .optional();
-}
-
 /** An optional part is left out rather than sent empty, so no stored address holds `""`. */
 const notBlank = {
   error: rule("ADDRESS_FIELD_INVALID", "Leave the field out instead of empty"),
@@ -516,14 +532,14 @@ const addressFields = z.object({
   addressLine2: addressLine.min(1, notBlank).optional(),
   postalCode: addressField.min(1, notBlank).optional(),
   district: addressField.min(1, notBlank).optional(),
-  latitude: coordinate(90, "Enter a latitude between −90 and 90"),
-  longitude: coordinate(180, "Enter a longitude between −180 and 180"),
+  /**
+   * The exact point, required: the maps draw from it, and the public `location` of a
+   * listing is derived from it on the server. Inside the address so that every rule guarding
+   * the address — who reads it, who may correct it, what a stay keeps — guards it too.
+   */
+  latitude: latitudeSchema,
+  longitude: longitudeSchema,
 });
-
-const coordinatePairError = rule(
-  "ADDRESS_COORDINATES_INCOMPLETE",
-  "Enter both latitude and longitude",
-);
 
 /**
  * The private street address a listing is reached by, required of every listing — never on
@@ -531,17 +547,7 @@ const coordinatePairError = rule(
  * carries it as `bookingAddressSchema`. The city and the country are the listing's own
  * fields, so they are not repeated here.
  */
-export const listingAddressSchema = addressFields
-  .refine(
-    ({ latitude, longitude }) =>
-      longitude === undefined || latitude !== undefined,
-    { error: coordinatePairError, path: ["latitude"] },
-  )
-  .refine(
-    ({ latitude, longitude }) =>
-      latitude === undefined || longitude !== undefined,
-    { error: coordinatePairError, path: ["longitude"] },
-  );
+export const listingAddressSchema = addressFields;
 /**
  * `locationLocked`: a pending or previously paid booking fixes the city and the country —
  * a stay's history keeps naming the property it was at. `addressLocked`: a guest with a
@@ -572,11 +578,22 @@ export type EditableListing = z.infer<typeof editableListingSchema>;
 export type BookingAddress = z.infer<typeof bookingAddressSchema>;
 
 /**
+ * An address, or the edit form's draft of one, whose coordinates may not be typed in yet.
+ */
+type ComparableAddress = Omit<ListingAddress, "latitude" | "longitude"> & {
+  latitude: number | undefined;
+  longitude: number | undefined;
+};
+
+/**
  * Whether two addresses say the same thing, part by part — an absent optional part and an
  * empty one alike, the text compared as the schema stores it. The API decides by it whether
  * a `PATCH` corrected the address; the edit form, whether its boxes still hold the stored one.
  */
-export function sameAddress(a: ListingAddress, b: ListingAddress): boolean {
+export function sameAddress(
+  a: ComparableAddress,
+  b: ComparableAddress,
+): boolean {
   const text = (value: string | undefined) => (value ?? "").trim().normalize();
 
   return (
@@ -599,6 +616,7 @@ const listingInputFields = listingSchema
   .omit({
     id: true,
     ownerId: true,
+    location: true,
     createdAt: true,
     updatedAt: true,
   })
@@ -742,6 +760,122 @@ const queryDay = (subject: string) =>
   });
 
 /**
+ * A box on the map, in degrees: the catalogue's `bounds`, as the map on its screen reports
+ * the area in view. `west > east` is not a mistake but a box across the antimeridian — a
+ * map of the Pacific — and every reader of the box has to take it in two halves.
+ */
+export type MapBounds = {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+};
+
+/**
+ * A decimal in degrees as a URL spells one: an optional minus, digits, an optional fraction.
+ * Narrower than `Number`, which would also take `""`, `" 1"`, `1e2`, `0x10` and `Infinity` —
+ * spellings no map writes, and each of them a second address for the same box.
+ */
+const DEGREES = /^-?\d{1,3}(\.\d{1,15})?$/;
+
+/** `south,west,north,east` read as numbers within range, or `undefined` for anything else. */
+function readMapBounds(value: string): MapBounds | undefined {
+  const parts = value.split(",");
+
+  if (parts.length !== 4 || !parts.every((part) => DEGREES.test(part))) {
+    return undefined;
+  }
+
+  // The length is checked above; the defaults only satisfy `noUncheckedIndexedAccess`,
+  // and a `NaN` would fail the ranges below anyway.
+  const [south = NaN, west = NaN, north = NaN, east = NaN] = parts.map(Number);
+
+  const latitudes = [south, north].every((degrees) => Math.abs(degrees) <= 90);
+  const longitudes = [west, east].every((degrees) => Math.abs(degrees) <= 180);
+
+  return latitudes && longitudes ? { south, west, north, east } : undefined;
+}
+
+/**
+ * How many decimals of a degree a box keeps in a URL: five is about a metre, finer than any
+ * map on a screen can tell apart, so one box has one address however the map reported it.
+ */
+const MAP_BOUNDS_DECIMALS = 5;
+
+function roundDegrees(value: number, direction: "nearest" | "down" | "up") {
+  const nearest = Number(value.toFixed(MAP_BOUNDS_DECIMALS));
+  const step = 10 ** -MAP_BOUNDS_DECIMALS;
+
+  if (direction === "down" && nearest > value) {
+    return Number((nearest - step).toFixed(MAP_BOUNDS_DECIMALS));
+  }
+  if (direction === "up" && nearest < value) {
+    return Number((nearest + step).toFixed(MAP_BOUNDS_DECIMALS));
+  }
+  return nearest;
+}
+
+/**
+ * A box as the catalogue's `bounds` parameter carries it — `south,west,north,east`, each
+ * rounded to `MAP_BOUNDS_DECIMALS`. The one spelling both the frontend's links and its call
+ * to the API write, so the canonical address of a box and the question put to the API agree.
+ * A box from the map can round outward to keep every point in view inside the search.
+ */
+export function mapBoundsParam(
+  { south, west, north, east }: MapBounds,
+  rounding: "nearest" | "outward" = "nearest",
+): string {
+  const lower = rounding === "outward" ? "down" : "nearest";
+  const upper = rounding === "outward" ? "up" : "nearest";
+  let roundedWest = roundDegrees(west, lower);
+  let roundedEast = roundDegrees(east, upper);
+
+  // When rounding closes or overlaps the gap, the wrapped box covers every longitude.
+  if (west > east && roundedWest <= roundedEast) {
+    roundedWest = -180;
+    roundedEast = 180;
+  }
+
+  return [
+    roundDegrees(south, lower),
+    roundedWest,
+    roundDegrees(north, upper),
+    roundedEast,
+  ].join(",");
+}
+
+/**
+ * `bounds` of the catalogue query: a box the listings' public points have to fall inside.
+ * One code for a box that cannot be read and another for one upside down, so the second
+ * can say what is wrong with it. Each rule and the transform read the four numbers again,
+ * which is cheaper to follow than a schema of its own for the parts.
+ */
+const mapBoundsSchema = z
+  .string()
+  .refine((value) => readMapBounds(value) !== undefined, {
+    error: rule(
+      "MAP_BOUNDS_INVALID",
+      "The map area must be south,west,north,east in degrees, latitudes within ±90 and longitudes within ±180",
+    ),
+    abort: true,
+  })
+  .refine(
+    (value) => {
+      const bounds = readMapBounds(value);
+      return bounds === undefined || bounds.south <= bounds.north;
+    },
+    {
+      error: rule(
+        "MAP_BOUNDS_INVERTED",
+        "The south edge of the map area must not be above its north edge",
+      ),
+    },
+  )
+  // The first rule aborts on anything `readMapBounds` cannot read, so the fallback is
+  // never taken; it is there because the reader's type admits `undefined`.
+  .transform((value) => readMapBounds(value) ?? z.NEVER);
+
+/**
  * The catalogue query, as it arrives in the URL: `searchParams` on the frontend and a
  * query string here, so every value is a string until it is coerced. The filters live
  * there rather than in a body because a search that cannot be linked to is not a search —
@@ -754,6 +888,9 @@ const queryDay = (subject: string) =>
  * `ownerId` narrows the catalogue to one owner's listings. It is no secret — every listing
  * already carries its `ownerId` — and it is what the admin's section follows from an
  * account to what that account offers.
+ *
+ * `bounds` narrows it to the area of the map on the catalogue's screen, by each listing's
+ * public `location` — the point a visitor sees on that map, never the exact one.
  *
  * `cursor` and `limit` are the pair every paged read here takes, so they are spread in
  * from `PAGING` rather than spelled out — what they are and why the cursor travels with
@@ -783,6 +920,9 @@ export const listingQuerySchema = z
         .optional(),
     ),
     guests: blank(z.coerce.number().int().min(1).max(MAX_CAPACITY).optional()),
+    bounds: blank(mapBoundsSchema.optional()).describe(
+      "The map area as south,west,north,east in degrees; west above east crosses the antimeridian",
+    ),
     sort: blank(listingSortSchema.default("newest")),
     ...PAGING,
   })

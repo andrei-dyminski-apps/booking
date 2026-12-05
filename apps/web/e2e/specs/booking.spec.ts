@@ -8,7 +8,12 @@ test(
   "a guest reads a listing, holds the nights, pays and lands on a confirmed stay",
   { tag: EVERY_TARGET },
   async ({ page, pages, arrange, another }) => {
-    const address = { addressLine1: "2 Harbour Lane", addressLine2: "Unit B" };
+    const address = {
+      addressLine1: "2 Harbour Lane",
+      addressLine2: "Unit B",
+      latitude: 60.3913,
+      longitude: 5.3221,
+    };
     const listing = await arrange.listing({
       pricePerNightCents: 12_000,
       address,
@@ -26,6 +31,12 @@ test(
     await expect(
       page.getByRole("heading", { level: 2, name: "Availability" }),
     ).toBeVisible();
+    // Without a maps key the place is the line under the title, and no map is drawn.
+    if (TARGET !== "live") {
+      await expect(
+        page.getByRole("heading", { name: "Where you’ll be" }),
+      ).toHaveCount(0);
+    }
     await pages.check();
 
     await expect(page.getByText(address.addressLine1)).toHaveCount(0);
@@ -36,6 +47,14 @@ test(
     await expect(
       page.getByText(address.addressLine1, { exact: true }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Open in maps/ }),
+    ).toBeVisible();
+    if (TARGET !== "live") {
+      await expect(page.getByTitle(/Map of the check-in address/)).toHaveCount(
+        0,
+      );
+    }
     await expect(
       page.getByText(address.addressLine2, { exact: true }),
     ).toBeVisible();

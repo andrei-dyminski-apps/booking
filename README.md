@@ -249,7 +249,7 @@ of the catalogue and a listing's reviews is behind the global `JwtAuthGuard` and
 | `GET`    | `/auth/me`                         | the current user; `401` — no session, the user is gone or blocked                                               |
 | `GET`    | `/listings`                        | the catalogue: filters (`ownerId` among them), an ordering and a cursor; public                                 |
 | `GET`    | `/listings/mine`                   | the caller's own listings; USER only                                                                            |
-| `GET`    | `/listings/:id`                    | a single listing, `404` if missing or retired; public                                                           |
+| `GET`    | `/listings/:id`                    | a single listing with its approximate `location`, never the address; `404` if missing or retired; public        |
 | `GET`    | `/listings/:id/availability`       | the nights already taken, for a `from`/`to` window; public                                                      |
 | `GET`    | `/listings/:id/edit`               | private check-in address and its locks; owner or ADMIN; retired listings are ADMIN only; `no-store`             |
 | `POST`   | `/listings`                        | create with its private check-in address, the owner taken from the session; USER only                           |
@@ -440,10 +440,19 @@ send:
 | `from`, `to`                     | free for those nights — both or neither, check-out exclusive |
 | `minPriceCents`, `maxPriceCents` | the nightly price, in whole cents like the column            |
 | `guests`                         | listings that hold at least that many                        |
+| `bounds`                         | a map area, `south,west,north,east` in degrees — see below   |
 | `sort`                           | `newest` (the default), `oldest`, `priceAsc`, `priceDesc`    |
 | `cursor`, `limit`                | the page: a cursor from the previous answer, at most 50 rows |
 
 The answer is `{ items, nextCursor }`, and `nextCursor` is `null` on the last page.
+
+- **`bounds` filters on the public point, not the address.** It is the box of the map on
+  the catalogue's screen, and a listing is inside it when its approximate `location` is —
+  the point that map draws, so the exact coordinates never decide what a box shows. A west
+  edge east of the east edge is a box across the antimeridian, answered as both halves
+  either side of it; a south edge above the north one is `MAP_BOUNDS_INVERTED`, anything
+  that is not four numbers in range `MAP_BOUNDS_INVALID`. The two columns carry a b-tree
+  index and no PostGIS: at this size a range on two floats is all a box needs.
 
 - **The pages are keyset, not offset.** A listing published while somebody is paging shifts
   every offset after it — one row shown twice, another skipped. The cursor names the row a
@@ -766,50 +775,52 @@ The `nest.json` preset adds what Nest cannot work without: decorators with metad
 
 All settings live in a single `.env` in the repository root — there are no per-app `.env` files inside `apps/*`.
 
-| Variable                                      | What it sets                                                                 | Default                                                 |
-| --------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `NODE_ENV`                                    | `production`: no Swagger, `Secure` cookies, JSON logs (not `pino-pretty`)    | unset, set by the runtime                               |
-| `WEB_PORT`                                    | Next port (`apps/web`)                                                       | `3000`                                                  |
-| `API_PORT`                                    | Nest port (`apps/api`)                                                       | `3001`                                                  |
-| `API_HOST`                                    | the interface Nest listens on                                                | `0.0.0.0`                                               |
-| `API_ORIGIN`                                  | API address the Next.js server forwards to (server-side only)                | required, no fallback                                   |
-| `MAIL_SMTP_URL`                               | Local Mailpit SMTP URL. Unset on Railway.                                    | `smtp://localhost:1025`                                 |
-| `MAIL_FROM`                                   | Sender address on the domain verified by Resend                              | `staydesk@mail.staydesk.dev`                            |
-| `MAIL_REPLY_DOMAIN`                           | Domain configured to receive thread replies                                  | `mail.staydesk.dev`                                     |
-| `MAIL_SNAPSHOT_SECRET`                        | Stable secret that encrypts pending delivery requests                        | `JWT_REFRESH_SECRET`                                    |
-| `RESEND_API_KEY`                              | Resend API key with send, inbound read and suppression read access           | production secret                                       |
-| `RESEND_WEBHOOK_SECRET`                       | Signing secret for the mail webhook endpoint                                 | production secret                                       |
-| `VAPID_SUBJECT`                               | Contact address the push services are given (`mailto:` or `https:`)          | unset: push off                                         |
-| `VAPID_PUBLIC_KEY`                            | Public VAPID key browsers subscribe to push with (`push:keys` makes a pair)  | unset: push off                                         |
-| `VAPID_PRIVATE_KEY`                           | Private VAPID key every push is signed with — all three or none              | unset: push off                                         |
-| `WEB_ORIGIN`                                  | origin(s) for CORS in Nest, several — comma-separated                        | `http://localhost:3000`                                 |
-| `SITE_ORIGIN`                                 | the frontend's public address: canonical links, `og:url`, JSON-LD            | `VERCEL_PROJECT_PRODUCTION_URL`, else `localhost`       |
-| `DEMO_PASSWORD`                               | Public demo account password for the seed and the frontend sign-in form      | Required for the seed, optional for the frontend        |
-| `POSTGRES_USER`                               | user inside the Postgres container                                           | `booking`                                               |
-| `POSTGRES_PASSWORD`                           | password inside the Postgres container                                       | `booking`                                               |
-| `POSTGRES_DB`                                 | database name inside the Postgres container                                  | `booking`                                               |
-| `POSTGRES_PORT`                               | host port the Postgres container publishes                                   | `5432`                                                  |
-| `DATABASE_URL`                                | PostgreSQL connection string for the application                             | see `.env.example`                                      |
-| `REDIS_PORT`                                  | host port the Redis container publishes                                      | `6379`                                                  |
-| `REDIS_URL`                                   | Redis for the hold-expiry queue and the event stream's pub/sub               | see `.env.example`                                      |
-| `JWT_ACCESS_SECRET`                           | signing key of the access token                                              | required, no fallback                                   |
-| `JWT_REFRESH_SECRET`                          | signing key of the refresh token — a different one on purpose                | required, no fallback                                   |
-| `JWT_ACCESS_TTL`                              | access token lifetime, seconds (also the cookie Max-Age)                     | `900`                                                   |
-| `JWT_REFRESH_TTL`                             | refresh token lifetime, seconds                                              | `604800`                                                |
-| `AUTH_COOKIE_DOMAIN`                          | Domain of the auth cookies; empty means the host that set them               | empty                                                   |
-| `TRUST_PROXY`                                 | trusted `X-Forwarded-For` entries — the rate limiter's key                   | `0`                                                     |
-| `STRIPE_SECRET_KEY`                           | Stripe secret key (`sk_test_…`); the API opens, cancels and refunds payments | required, no fallback                                   |
-| `STRIPE_PAYMENT_WEBHOOK_SECRET`               | signs the webhook deliveries; `stripe listen` prints it locally              | required, no fallback                                   |
-| `STRIPE_PAYOUT_WEBHOOK_SECRET`                | signs the deliveries about hosts' payout accounts (a separate destination)   | `STRIPE_PAYMENT_WEBHOOK_SECRET`; required in production |
-| `STRIPE_SITE`                                 | this deployment's name on its payments; another site's are left alone        | `local`; required in production                         |
-| `STRIPE_PUBLISHABLE_KEY`                      | Stripe.js key, read by the frontend server and handed to the form            | required, no fallback                                   |
-| `STRIPE_STAND_IN_URL`                         | the API sends every Stripe call to this local stand-in instead of Stripe     | empty; refused in production                            |
-| `DATA_CACHE_IN_MEMORY`                        | `true`: the frontend's Data Cache lives in the process, not `.next/cache`    | empty                                                   |
-| `E2E_TARGET`                                  | the browser suite's target: `hermetic`, `stripe` (Stripe real) or `live`     | `hermetic`; set by `pnpm test:browser:stripe` / `:live` |
-| `E2E_LIVE_GUEST_EMAIL`, `E2E_LIVE_HOST_EMAIL` | verified inboxes of replacement live suite accounts                          | empty, defaults to the existing dedicated accounts      |
-| `E2E_LIVE_PASSWORD`                           | password of the browser suite's two accounts on the live demo                | empty; a repository secret for the live workflow        |
-| `VERCEL_ENV`                                  | set by Vercel; `preview` lets its toolbar through the frontend's CSP         | empty, set by the platform                              |
-| `VERCEL_PROJECT_PRODUCTION_URL`               | set by Vercel; the production domain `SITE_ORIGIN` falls back to             | empty, set by the platform                              |
+| Variable                                      | What it sets                                                                 | Default                                                         |
+| --------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `NODE_ENV`                                    | `production`: no Swagger, `Secure` cookies, JSON logs (not `pino-pretty`)    | unset, set by the runtime                                       |
+| `WEB_PORT`                                    | Next port (`apps/web`)                                                       | `3000`                                                          |
+| `API_PORT`                                    | Nest port (`apps/api`)                                                       | `3001`                                                          |
+| `API_HOST`                                    | the interface Nest listens on                                                | `0.0.0.0`                                                       |
+| `API_ORIGIN`                                  | API address the Next.js server forwards to (server-side only)                | required, no fallback                                           |
+| `MAIL_SMTP_URL`                               | Local Mailpit SMTP URL. Unset on Railway.                                    | `smtp://localhost:1025`                                         |
+| `MAIL_FROM`                                   | Sender address on the domain verified by Resend                              | `staydesk@mail.staydesk.dev`                                    |
+| `MAIL_REPLY_DOMAIN`                           | Domain configured to receive thread replies                                  | `mail.staydesk.dev`                                             |
+| `MAIL_SNAPSHOT_SECRET`                        | Stable secret that encrypts pending delivery requests                        | `JWT_REFRESH_SECRET`                                            |
+| `RESEND_API_KEY`                              | Resend API key with send, inbound read and suppression read access           | production secret                                               |
+| `RESEND_WEBHOOK_SECRET`                       | Signing secret for the mail webhook endpoint                                 | production secret                                               |
+| `VAPID_SUBJECT`                               | Contact address the push services are given (`mailto:` or `https:`)          | unset: push off                                                 |
+| `VAPID_PUBLIC_KEY`                            | Public VAPID key browsers subscribe to push with (`push:keys` makes a pair)  | unset: push off                                                 |
+| `VAPID_PRIVATE_KEY`                           | Private VAPID key every push is signed with — all three or none              | unset: push off                                                 |
+| `WEB_ORIGIN`                                  | origin(s) for CORS in Nest, several — comma-separated                        | `http://localhost:3000`                                         |
+| `SITE_ORIGIN`                                 | the frontend's public address: canonical links, `og:url`, JSON-LD            | `VERCEL_PROJECT_PRODUCTION_URL`, else `localhost`               |
+| `DEMO_PASSWORD`                               | Public demo account password for the seed and the frontend sign-in form      | Required for the seed, optional for the frontend                |
+| `POSTGRES_USER`                               | user inside the Postgres container                                           | `booking`                                                       |
+| `POSTGRES_PASSWORD`                           | password inside the Postgres container                                       | `booking`                                                       |
+| `POSTGRES_DB`                                 | database name inside the Postgres container                                  | `booking`                                                       |
+| `POSTGRES_PORT`                               | host port the Postgres container publishes                                   | `5432`                                                          |
+| `DATABASE_URL`                                | PostgreSQL connection string for the application                             | see `.env.example`                                              |
+| `REDIS_PORT`                                  | host port the Redis container publishes                                      | `6379`                                                          |
+| `REDIS_URL`                                   | Redis for the hold-expiry queue and the event stream's pub/sub               | see `.env.example`                                              |
+| `JWT_ACCESS_SECRET`                           | signing key of the access token                                              | required, no fallback                                           |
+| `JWT_REFRESH_SECRET`                          | signing key of the refresh token — a different one on purpose                | required, no fallback                                           |
+| `JWT_ACCESS_TTL`                              | access token lifetime, seconds (also the cookie Max-Age)                     | `900`                                                           |
+| `JWT_REFRESH_TTL`                             | refresh token lifetime, seconds                                              | `604800`                                                        |
+| `AUTH_COOKIE_DOMAIN`                          | Domain of the auth cookies; empty means the host that set them               | empty                                                           |
+| `TRUST_PROXY`                                 | trusted `X-Forwarded-For` entries — the rate limiter's key                   | `0`                                                             |
+| `STRIPE_SECRET_KEY`                           | Stripe secret key (`sk_test_…`); the API opens, cancels and refunds payments | required, no fallback                                           |
+| `STRIPE_PAYMENT_WEBHOOK_SECRET`               | signs the webhook deliveries; `stripe listen` prints it locally              | required, no fallback                                           |
+| `STRIPE_PAYOUT_WEBHOOK_SECRET`                | signs the deliveries about hosts' payout accounts (a separate destination)   | `STRIPE_PAYMENT_WEBHOOK_SECRET`; required in production         |
+| `STRIPE_SITE`                                 | this deployment's name on its payments; another site's are left alone        | `local`; required in production                                 |
+| `STRIPE_PUBLISHABLE_KEY`                      | Stripe.js key, read by the frontend server and handed to the form            | required, no fallback                                           |
+| `GOOGLE_MAPS_API_KEY`                         | browser key for the maps, read by the frontend server and handed to them     | empty: no maps, text in their place                             |
+| `GOOGLE_MAPS_MAP_ID`                          | Map ID (JavaScript, vector): catalogue price markers, the form's pin         | empty: price buttons in map overlays, a classic pin in the form |
+| `STRIPE_STAND_IN_URL`                         | the API sends every Stripe call to this local stand-in instead of Stripe     | empty; refused in production                                    |
+| `DATA_CACHE_IN_MEMORY`                        | `true`: the frontend's Data Cache lives in the process, not `.next/cache`    | empty                                                           |
+| `E2E_TARGET`                                  | the browser suite's target: `hermetic`, `stripe` (Stripe real) or `live`     | `hermetic`; set by `pnpm test:browser:stripe` / `:live`         |
+| `E2E_LIVE_GUEST_EMAIL`, `E2E_LIVE_HOST_EMAIL` | verified inboxes of replacement live suite accounts                          | empty, defaults to the existing dedicated accounts              |
+| `E2E_LIVE_PASSWORD`                           | password of the browser suite's two accounts on the live demo                | empty; a repository secret for the live workflow                |
+| `VERCEL_ENV`                                  | set by Vercel; `preview` lets its toolbar through the frontend's CSP         | empty, set by the platform                                      |
+| `VERCEL_PROJECT_PRODUCTION_URL`               | set by Vercel; the production domain `SITE_ORIGIN` falls back to             | empty, set by the platform                                      |
 
 The root scripts start turbo through `node --env-file-if-exists=.env`, so the variables reach the environment of both tasks. The same `.env` is read by `docker compose` — it sits next to `docker-compose.yml`, so `POSTGRES_*` and `REDIS_PORT` are substituted into the services without extra flags; compose declares defaults for them, so the database comes up even without a `.env`.
 
@@ -1043,7 +1054,7 @@ The seed deletes every review, booking, conversation, listing and user before wr
 
 ### Resetting the deployed database before a release
 
-Since the deployment holds demo data only, a migration may add a required column with no default and no backfill. It then runs only over an empty table, and `preDeploy` fails while the demo rows are there. `20261130120000_add_listing_address` is the first one of that kind: `listings.address` is `NOT NULL`, and the demo listings have none. Releasing a migration like that takes three steps, in this order:
+Since the deployment holds demo data only, a migration may add a required column with no default and no backfill. It then runs only over an empty table, and `preDeploy` fails while the demo rows are there. `20261130120000_add_listing_address` is the first one of that kind: `listings.address` is `NOT NULL`, and the demo listings have none. `20261202193515_add_listing_map_point` is the second: `map_latitude` and `map_longitude` are drawn from the exact coordinates of the address, which older addresses may lack. Releasing a migration like that takes three steps, in this order:
 
 1. Before the release reaches Railway, empty the database from the deployment still running. Every table is dropped and the migrations that deployment knows are applied again:
 
@@ -1055,6 +1066,19 @@ Since the deployment holds demo data only, a migration may add a required column
 3. Write the demo data back with `pnpm db:seed:railway` (above).
 
 Between steps 1 and 3 the demo has no accounts and no listings. Like the seed, the reset wipes everything visitors created, so it is run only on purpose.
+
+### Setting up the maps key
+
+The maps are optional: with `GOOGLE_MAPS_API_KEY` empty no Google script is loaded and every page falls back to text. A listing's exact point lives inside its private address; public reads carry `location`, a point the API draws at random within 400 m of it (`APPROXIMATE_LOCATION_RADIUS_M`) when the listing is created, and again only when the exact point moves out of that circle. The listing page draws that circle, and the stay page draws the exact point through the Maps Embed API wherever the address itself is shown. In the listing form the address is looked up with Places Autocomplete and its point set with a draggable pin; without a key the host types the coordinates. The catalogue stands beside a map of the page's listings, each a marker with its nightly price at its public point; moving the map writes the area in view into the address as `bounds` (`south,west,north,east`), widened to a grid of 64 px at its zoom so a small pan asks the API nothing new, and the list follows it — without a key the parameter still filters, so a link carrying one answers the same.
+
+Done once in Google Cloud by the owner of the deployment:
+
+1. A billing account with a card — the key does not work without one. The demo stays inside the free monthly caps of each SKU (10,000 calls for Dynamic Maps and for Places Autocomplete; the Maps Embed API is free without a cap).
+2. Enable the Maps JavaScript API, Places API (New) and Maps Embed API.
+3. Create a key restricted to those three APIs and to the HTTP referrers `https://staydesk.dev/*`, `http://localhost:3000/*` and the Vercel preview hostnames. Use the actual `WEB_PORT` in the localhost referrer if it differs from `3000`.
+4. Set daily quotas well under the free caps (for instance 300 map loads and 300 autocomplete sessions a day) and a budget alert at $1.
+5. Create a Map ID (JavaScript, vector) for `GOOGLE_MAPS_MAP_ID`. Without one the catalogue uses price buttons in map overlays, and the form uses the classic `google.maps.Marker`. Google has deprecated that pin and logs a warning where it is drawn. Every map is drawn raster whatever the Map ID says (`renderingType`), the kind the CSP was checked against.
+6. Put both variables on Vercel as runtime variables, like `STRIPE_PUBLISHABLE_KEY`; the API needs neither.
 
 ## Build cache
 

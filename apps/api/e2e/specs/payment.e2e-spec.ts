@@ -213,7 +213,11 @@ const listingInput: CreateListingInput = {
   description: "Two rooms under the roof and a wall of glass facing the water.",
   city: "Lisbon",
   country: "PT",
-  address: { addressLine1: "1 Quay Street" },
+  address: {
+    addressLine1: "1 Quay Street",
+    latitude: 38.7105,
+    longitude: -9.1302,
+  },
   pricePerNightCents: cents(12_035),
   capacity: 4,
 };
@@ -1383,9 +1387,10 @@ describe("Payments (e2e)", () => {
     const booking = await begun();
     const transferId = `tr_${booking.id.replaceAll("-", "")}`;
     const paidOut = hostShare(booking.amountCents, NO_CENTS);
+    const db = app.get(PrismaService);
 
     payoutGateway.sent.set(transferId, paidOut);
-    await app.get(PrismaService).booking.update({
+    await db.booking.update({
       where: { id: booking.id },
       data: { transferId, paidOutAmountCents: paidOut, paidOutAt: new Date() },
     });
@@ -1401,16 +1406,18 @@ describe("Payments (e2e)", () => {
       cents(2 * listingInput.pricePerNightCents),
     );
 
-    await waitUntil(() => Promise.resolve(payoutGateway.reversals.length > 0));
+    // The worker records the adjusted payout after the gateway accepts the reversal.
+    await waitUntil(async () => {
+      const { paidOutAmountCents } = await db.booking.findUniqueOrThrow({
+        where: { id: booking.id },
+        select: { paidOutAmountCents: true },
+      });
+
+      return paidOutAmountCents === owed;
+    });
     expect(payoutGateway.reversals).toEqual([
       { transferId, amount: paidOut - owed },
     ]);
-
-    const row = await app
-      .get(PrismaService)
-      .booking.findUniqueOrThrow({ where: { id: booking.id } });
-
-    expect(row.paidOutAmountCents).toBe(owed);
   });
 
   it("takes a signed account event and refuses a forged one", async () => {

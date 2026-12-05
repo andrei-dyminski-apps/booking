@@ -6,7 +6,7 @@ import {
   RetiredAddressForm,
 } from "#features/save-listing";
 import { requireRole } from "#shared/api";
-import { ROUTES } from "#shared/config";
+import { googleMaps, ROUTES } from "#shared/config";
 import { countryOptions, requireId } from "#shared/lib";
 import { anyListing } from "../api/any-listing";
 import { EditListingCard } from "./edit-listing-card";
@@ -32,7 +32,11 @@ export const EditListingPage = async ({
         title="Correct check-in address"
         description={`${listing.title} is retired. The host and guests with confirmed upcoming stays will be notified of changes.`}
       >
-        <RetiredAddressForm listing={listing} cancelHref={ROUTES.admin} />
+        <RetiredAddressForm
+          listing={listing}
+          cancelHref={ROUTES.admin}
+          maps={googleMaps()}
+        />
       </ListingFormCard>
     );
   }
@@ -44,6 +48,7 @@ export const EditListingPage = async ({
         canCorrectBookedAddress
         earliest={earliestToday()}
         countries={countryOptions()}
+        maps={googleMaps()}
         cancelHref={ROUTES.admin}
         extraAction={<DeleteListingButton listingId={listing.id} />}
       />

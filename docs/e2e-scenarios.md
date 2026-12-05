@@ -58,6 +58,11 @@ contract's Vitest suite and the frontend's own specs, so none of them belongs he
       straight from the header's "Find a stay", filters and orders the stays; the list
       changes, survives a reload and a shared link, "next page" continues it, and a stay on
       it opens its listing's page. _Every target. Cheap._
+- [x] **A map area in a link.** A visitor opens a catalogue link carrying a map area on a
+      stack without a maps key: no map is drawn, the list holds only what lies inside the
+      area, and its "Map area" chip takes it off. The map itself needs Google, which the
+      hermetic stack cannot stand in for, so it is checked by hand with a real key.
+      _Hermetic only. Cheap._
 - [x] **Booking and payment.** A guest opens a listing, reads its description, price and
       availability calendar, picks dates, sees the quote, holds the stay, sees the countdown,
       pays, and lands on a confirmed stay. Finding a listing is the catalogue's scenario.

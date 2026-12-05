@@ -1,4 +1,8 @@
 import type { $ZodConfig } from "zod/v4/core";
+import {
+  ROUTER_TRANSITION_START,
+  type RouterTransitionType,
+} from "./src/shared/config/router-transition";
 
 // Zod 4 reads this shared config when its core loads. Set it before the first
 // schema can probe `new Function` under the CSP, without importing Zod on every page.
@@ -7,3 +11,12 @@ const browser = globalThis as typeof globalThis & {
 };
 
 (browser.__zod_globalConfig ??= {}).jitless = true;
+
+export function onRouterTransitionStart(
+  href: string,
+  type: RouterTransitionType,
+) {
+  window.dispatchEvent(
+    new CustomEvent(ROUTER_TRANSITION_START, { detail: { href, type } }),
+  );
+}

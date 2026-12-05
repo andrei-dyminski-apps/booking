@@ -26,7 +26,11 @@ export class CreateListingDto extends createZodDto(
       "A top-floor loft with a balcony over the water, a full kitchen and a desk by the window.",
     city: "Lisbon",
     country: "PT",
-    address: { addressLine1: "1 Quay Street" },
+    address: {
+      addressLine1: "1 Quay Street",
+      latitude: 38.7105,
+      longitude: -9.1302,
+    },
     pricePerNightCents: 12_000,
     capacity: 3,
     cancellationPolicy: "MODERATE",

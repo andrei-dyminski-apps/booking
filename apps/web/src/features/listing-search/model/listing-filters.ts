@@ -218,7 +218,9 @@ function priceLabel(value: string): string {
  * typed into — the one name a visitor knows.
  */
 export function parseListingQuery(
-  values: ListingFilterValues & { ownerId?: string },
+  // Each screen's extra filter is named here, so a rewrite that picks fields explicitly
+  // cannot drop one unnoticed: the admin's owner, the catalogue's map area.
+  values: ListingFilterValues & { ownerId?: string; bounds?: string },
   cursor: string,
 ):
   | { query: ListingQuery; errors: FieldErrors }

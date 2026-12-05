@@ -1522,6 +1522,176 @@ outbox relay.
 Out of scope: caching pages for offline use (every page is personal or live), background sync
 of actions taken offline, and push on the real-Stripe and live targets of the browser suite.
 
+## Phase 16 — Maps
+
+Every booking platform puts its stays on a map: the catalogue beside a map of price markers
+that narrows the list to the area on the screen, a listing page that shows the neighbourhood
+but not the door, the exact pin only once a stay is confirmed, and an address form that
+completes what the host starts typing. StayDesk has the private address since its own release
+(`listingAddressSchema`, readable by the guest of a confirmed stay, the host and an admin), with
+optional coordinates the host types by hand and a link that opens the place on Google Maps
+(`check-in-address.tsx`). This phase makes the coordinates required, publishes an approximate
+point derived from them, and draws the maps.
+
+**Why Google Maps, and what it costs.** Since March 2025 the Maps Platform has no $200 credit;
+every SKU has a free monthly cap of its own instead — 10,000 calls for an Essentials SKU, 5,000
+for Pro, 1,000 for Enterprise — and the Maps Embed API is free without a cap. The demo stays
+well inside the caps, but a billing account with a card is required for the key to work at
+all. MapLibre over OpenFreeMap tiles was weighed as the free alternative: the map itself is as
+good, but address completion has no free provider fit for typing (the public Nominatim allows
+one request a second and forbids autocomplete), and Google's terms forbid showing its geocoding
+or Places data on a map that is not Google's, so the two cannot be mixed.
+
+| Where                                      | API                                                                                                              | SKU tier, free calls a month |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| The catalogue map, the listing page's area | Maps JavaScript API (Dynamic Maps), a Map ID for HTML markers                                                    | Essentials, 10,000           |
+| Address completion in the listing form     | Places API (New): Autocomplete under a session token, then Place Details with `addressComponents` and `location` | Essentials, 10,000           |
+| The exact pin on a confirmed stay          | Maps Embed API (an iframe)                                                                                       | free, no cap                 |
+
+No Geocoding API on the server: the coordinates come from the place the host picked, or from
+the pin they moved. The Time Zone API (Essentials) could later fill the listing's `timeZone`
+from the pin; it is out of scope here.
+
+**Decisions that hold for every step:**
+
+- **The exact coordinates stay inside the private address.** `latitude` and `longitude` of
+  `listingAddressSchema` become required, so every rule that already guards the address —
+  who reads it, the admin-only correction of a booked listing, the snapshot a stay no longer
+  ahead keeps in `completedAddress`, the notices of a correction — guards them too, with
+  nothing new to write.
+- **The public point is approximate, and the server makes it.** Two new columns on
+  `listings`, `map_latitude` and `map_longitude`, hold a point drawn uniformly at random from
+  a disc of `APPROXIMATE_LOCATION_RADIUS_M` (400 m) around the exact one — radius `R·√u`, angle
+  `2πv` — so the true place is always inside the circle drawn around the public point. It is
+  drawn when the listing is created and again only when its exact coordinates leave that
+  circle — a nudge within it keeps the point, since every redraw is one more sample of nearly
+  the same door — and never per request: points drawn afresh on every read average out to the address. Blurring in the
+  browser is not an option either, since the exact point would then be in a public response.
+- **The catalogue filters on the approximate point.** It is what the visitor sees on the map,
+  and as plain columns with a b-tree index it needs no PostGIS for a catalogue this size.
+- **No key, no maps.** With `GOOGLE_MAPS_API_KEY` empty no Google script is loaded: the
+  catalogue is the list it is today, the listing page shows its city and country, the stay
+  page its address and the "Open in maps" link, and the form keeps its typed latitude and
+  longitude boxes. This is the `VAPID_*` pattern, and it is what keeps the hermetic browser
+  suite and CI away from Google.
+- **The key is read on the server per request**, like `STRIPE_PUBLISHABLE_KEY`
+  (`shared/config/stripe.ts`), not inlined as a `NEXT_PUBLIC_` variable, and handed to the
+  client components as a prop. It is a browser key by nature; its protection is the
+  restrictions set in Google Cloud (below), not secrecy.
+- **The React side is `@vis.gl/react-google-maps`**, the library Google maintains, at its
+  latest version checked with `npm view` and its API read through Context7 when the step is
+  written. The loader gets the request's CSP nonce.
+- **Maps load only when they are needed** — the listing page's map when it scrolls into view,
+  the catalogue's map on a phone when "Map" is pressed. That spends the quota on maps somebody
+  looks at, and keeps the Lighthouse scores of phase 8.
+
+### 16.1 — Required coordinates, the approximate point, the listing page and the stay page
+
+- [x] **Contract.** `latitude`/`longitude` required in `listingAddressSchema` (the pair
+      refinements and `ADDRESS_COORDINATES_INCOMPLETE` go; `ADDRESS_COORDINATES_INVALID`
+      stays). `listingSchema` gains `location: { latitude, longitude }` — the approximate
+      point — and the contract exports `APPROXIMATE_LOCATION_RADIUS_M`. Vitest for both.
+- [x] **Schema.** `mapLatitude` / `mapLongitude` (`Float`, required, `@map`ped to
+      `map_latitude` / `map_longitude`) on `Listing`, a migration with range `CHECK`s and an
+      index on the pair. The columns are required with no backfill — existing addresses may
+      have no coordinates — so the deployed database is reset before this release ("Resetting
+      the deployed database before a release" in `README.md`), run only when the user asks.
+- [x] **The point.** A pure `approximateLocation(exact, random)` in the
+      listing module's domain, with a spec: always within the radius, uniform over the disc
+      (no clustering at the centre), longitude wrapped at ±180, and bearings spread evenly
+      at both poles. The repository draws it on create, and on a `PATCH` or an admin's
+      correction only when the new exact point falls outside the stored point's circle
+      (`keepsPublishedPoint`, under the row lock); an address change that keeps the
+      coordinates, or nudges them within the circle, keeps the point.
+- [x] **Seed.** Coordinates on every demo listing — plausible points in each listing's city,
+      not real private addresses — and a point drawn for each.
+- [x] **OpenAPI** for the new field, and the README's description of what a public read
+      carries.
+- [x] **Listing page.** A map of the area: a circle of `APPROXIMATE_LOCATION_RADIUS_M`
+      around `location`, no marker, and an initial zoom that fits the circle in the viewport.
+      A line says the exact address is shared after booking. Loaded when it scrolls into
+      view; with no key, nothing is drawn.
+- [x] **Stay page.** Beside "Open in maps" in `check-in-address.tsx`, a Maps Embed iframe of
+      the exact coordinates (`/maps/embed/v1/place?q=lat,lng`), lazy, with a `title` for
+      screen readers and a viewport of at least 200 × 200 px. Shown wherever the address
+      is shown today and nowhere else.
+- [x] **CSP** (`content-security-policy.ts`), only with a key: `https://maps.googleapis.com`
+      in `script-src`; the Maps hosts in `connect-src`, `img-src`, `style-src` and `font-src`
+      (`*.googleapis.com`, `*.gstatic.com`, `fonts.googleapis.com`, `fonts.gstatic.com`);
+      `https://www.google.com` in `frame-src` for the Embed iframe. No `'unsafe-eval'` and no
+      `blob:`, which Google's guide lists and the raster map was checked in Chromium not to
+      need; the vector map of 16.3 is checked again before either is added. `proxy.spec.ts`
+      follows.
+- [x] **Configuration.** `GOOGLE_MAPS_API_KEY` and `GOOGLE_MAPS_MAP_ID` in `.env.example`,
+      `globalEnv` of `turbo.json` and the README's table; read in `shared/config/google-maps.ts`.
+- [x] **Specs.** e2e — no public read (`GET /listings`, `GET /listings/:id`, the owner's and
+      the admin's lists) carries the exact coordinates; the approximate point is within the
+      radius, the same on every read, and redrawn only when the coordinates leave its circle; an
+      address without coordinates is refused. Browser suite — the pages without a key: no map,
+      nothing broken, the address and the link where they were.
+
+### 16.2 — Address completion and the pin in the listing form
+
+- [x] **The completion box** in `features/save-listing` (`address-autocomplete.tsx`), built
+      like `shared/ui/lookup-field`: a Base UI combobox, one request per 300 ms pause, the
+      answer to a term no longer typed dropped (the call takes no `AbortSignal`), the
+      suggestions from `AutocompleteSuggestion.fetchAutocompleteSuggestions` under one
+      session token until a place is picked. Picking one asks for `addressComponents` and
+      `location` and fills the street line, the postal code, the district, the city, the
+      country and the coordinates; the host can still edit every box afterwards. A key Google
+      refuses at load falls back to the typed coordinates, and so does "Type the coordinates
+      instead", for a place Places cannot find or a search that does not answer.
+- [x] **The pin.** A small map under the address with a draggable marker at the picked place
+      (an `AdvancedMarker` on a raster map with a Map ID, the classic `Marker` without);
+      dragging it rewrites the coordinates, which the form holds without boxes of their own.
+      With no key the typed latitude and longitude boxes stay as they are.
+- [x] **The locks still hold.** With `locationLocked` the suggestions are limited to the
+      listing's country (`includedRegionCodes`), and the pick leaves the city and the country
+      alone; a place Google names in another city earns a note under the address rather than
+      a refusal, since Google's name for a city need not be the one the host typed. With
+      `addressLocked` the box is not offered to the host, as the address boxes are not, and
+      the pin does not move. The retired listing's correction form searches its own country.
+- [x] **Specs.** Unit — mapping `addressComponents` to the form's fields, the countries the
+      contract does not know, a place with no street number. Browser suite — the form without
+      a key, as today. The completion itself is checked by hand with a real key: Google
+      cannot be stood in for inside the hermetic stack.
+
+### 16.3 — The catalogue map
+
+- [x] **Contract.** `bounds` on `listingQuerySchema`, `south,west,north,east` in degrees,
+      refused when out of range or when south is above north; `west > east` is a box across
+      the antimeridian and allowed. Vitest for the parse.
+- [x] **API.** The catalogue's `WHERE` on `map_latitude` / `map_longitude` inside the box,
+      both halves of an antimeridian box included, under every ordering and the keyset cursor
+      as they are. e2e for the box, the antimeridian and the refusals.
+- [x] **The screen** (`_pages/listings/overview`). On a wide screen the list and the map side
+      by side; on a phone a "Map" button that swaps one for the other. A marker per listing of
+      the current page, with its nightly price (an `AdvancedMarker` with a Map ID, a price
+      button in a map overlay without one); a marker and its card highlight each other on
+      hover and focus; a marker opens a small card that links to the listing.
+- [x] **The map writes the URL.** Moving it writes `bounds` into the address through
+      `catalogueHref` after a 500 ms pause, as a filter like any other: the server renders
+      from `searchParams`, the canonical redirect knows the parameter (rounded to five
+      decimals, so a box has one address), and a "Map area" chip takes it off. The map
+      writes its view widened to a grid of 64 px at its zoom, so a small pan writes nothing
+      and the catalogue's cached pages stay few enough for its shared rate limit. A search with
+      `bounds` and no map in view — a phone in list mode, a link somebody sent — still answers.
+      "Search as I move the map" is on by default; there is no separate button.
+- [x] **Specs.** Unit — the bounds' canonical form and the chip. Browser suite — a catalogue
+      address carrying `bounds` without a key: the filtered list and its chip.
+
+**Setting up the key** (a README section, done by the user in Google Cloud): a billing account;
+the Maps JavaScript API, Places API (New) and Maps Embed API enabled; the key restricted to
+those three APIs and to HTTP referrers `https://staydesk.dev/*`, `http://localhost:3000/*`
+(with the actual `WEB_PORT` if different) and the Vercel preview hostnames; daily quotas
+well under the free caps (for instance 300 map loads and 300 autocomplete sessions a day)
+and a budget alert at $1; a Map ID (JavaScript, vector) for
+`GOOGLE_MAPS_MAP_ID`. The live demo then gets the two variables on Vercel; the API needs neither.
+
+Out of scope: listings drawn as clusters beyond the current page, a map on the stays screen,
+Street View, travel times, the time zone from the pin, and the maps in the browser suite's
+real-Stripe and live targets.
+
 ## Decisions already made
 
 - **Prisma** (v7: `prisma.config.ts`, the `prisma-client` generator, the `@prisma/adapter-pg` driver adapter) — the most recognizable ORM; interactive transactions and raw migrations cover phase 4.
@@ -1554,7 +1724,7 @@ of actions taken offline, and push on the real-Stripe and live targets of the br
   before React has hydrated, and `refresh()` / `updateTag` are reachable only from there.
   The client path stays for what a round trip cannot express — a poll for a webhook — and
   phase 6 is what brings the first of those.
-- The order of the phases follows the dependencies: database → auth → roles → concurrency → catalogue → Stripe → cancellation policies → polish → deployment → error codes → frontend e2e → account deletion → email → password change → push notifications. The frontend e2e suite comes after the features it covers: it needs screens that have stopped changing, and it describes what a visitor sees rather than how the page is produced. Account deletion comes after it because its refusals are written in the codes of phase 10 and its erasure has to know every money path that can still be open. Email follows the erasure, which decides who is never written to, and the password change follows email, because a reset is a link sent by mail and a change has to be announced by one. Push comes last: it is a third road for the news the bell and the mail already carry, and it reuses their outbox pattern and the erasure's cleanup. The cancellation policies follow Stripe directly because they change the rules its refund machinery runs on, and they come before the error codes because they add refusals the codes would otherwise be written for twice. The catalogue comes before Stripe because the dependency runs one way only: Stripe Elements needs a booking to attach to, and a booking is created from the form on the listing page, which is the catalogue's. Nothing in the catalogue needs a payment — it is server-rendered from `searchParams`, and TanStack Query arrives with the polling of the webhook.
+- The order of the phases follows the dependencies: database → auth → roles → concurrency → catalogue → Stripe → cancellation policies → polish → deployment → error codes → frontend e2e → account deletion → email → password change → push notifications → maps. The frontend e2e suite comes after the features it covers: it needs screens that have stopped changing, and it describes what a visitor sees rather than how the page is produced. Account deletion comes after it because its refusals are written in the codes of phase 10 and its erasure has to know every money path that can still be open. Email follows the erasure, which decides who is never written to, and the password change follows email, because a reset is a link sent by mail and a change has to be announced by one. Push comes last: it is a third road for the news the bell and the mail already carry, and it reuses their outbox pattern and the erasure's cleanup. Maps follow it as a feature of the catalogue rather than of the machinery: they need the private address and its access rules, which arrived with the check-in address, and they change no money path. The cancellation policies follow Stripe directly because they change the rules its refund machinery runs on, and they come before the error codes because they add refusals the codes would otherwise be written for twice. The catalogue comes before Stripe because the dependency runs one way only: Stripe Elements needs a booking to attach to, and a booking is created from the form on the listing page, which is the catalogue's. Nothing in the catalogue needs a payment — it is server-rendered from `searchParams`, and TanStack Query arrives with the polling of the webhook.
 
 ## Decisions deliberately not taken
 

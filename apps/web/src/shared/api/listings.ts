@@ -6,6 +6,7 @@ import {
   listingListSchema,
   listingPageSchema,
   listingSchema,
+  mapBoundsParam,
   type AvailabilityQuery,
   type CreateListingInput,
   type Listing,
@@ -26,12 +27,20 @@ export const listingsApi = {
   /**
    * One page of the catalogue. The filters and the cursor travel in the query string
    * because that is where they live on this side too — a search is a link somebody can
-   * send, which is the whole reason the API takes them as a `GET`.
+   * send, which is the whole reason the API takes them as a `GET`. The map's box is the one
+   * value the parse turned into more than text, so it is written back in the spelling the
+   * catalogue links it by.
    */
-  page: (query: ListingQuery, read: ReadOptions): Promise<ListingPage> =>
+  page: (
+    { bounds, ...query }: ListingQuery,
+    read: ReadOptions,
+  ): Promise<ListingPage> =>
     apiRequest({
       method: "GET",
-      path: `/listings${queryString(query)}`,
+      path: `/listings${queryString({
+        ...query,
+        bounds: bounds === undefined ? undefined : mapBoundsParam(bounds),
+      })}`,
       schema: listingPageSchema,
       read,
     }),

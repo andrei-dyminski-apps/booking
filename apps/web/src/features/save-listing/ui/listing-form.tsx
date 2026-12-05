@@ -19,10 +19,11 @@ import {
 import { Input } from "@repo/ui/components/input";
 import { Switch } from "@repo/ui/components/switch";
 import { Textarea } from "@repo/ui/components/textarea";
-import { ROUTES } from "#shared/config";
+import { ROUTES, type GoogleMaps } from "#shared/config";
 import { messagesOf, useActionForm, type CountryOption } from "#shared/lib";
 import { ButtonLink, CountryPicker, FormField } from "#shared/ui";
 import { saveListingAction } from "../api/save-listing-action";
+import type { PlaceAddress } from "../lib/place-address";
 import { toNumber } from "../lib/to-number";
 import {
   addressFromBoxes,
@@ -53,6 +54,7 @@ export const ListingForm = ({
   listing,
   earliest,
   countries,
+  maps,
   canCorrectBookedAddress = false,
   cancelHref = ROUTES.dashboard,
   extraAction,
@@ -68,6 +70,8 @@ export const ListingForm = ({
   earliest: string;
   /** `countryOptions()`, from the server — see `CountryPicker`. */
   countries: CountryOption[];
+  /** The maps key and Map ID, from the server — `null` keeps the typed coordinates. */
+  maps: GoogleMaps | null;
   /** Where "Cancel" leads: the section of whoever is editing — an owner's or the admin's. */
   cancelHref?: string;
   /**
@@ -83,6 +87,7 @@ export const ListingForm = ({
   const [confirmedLocation, setConfirmedLocation] = useState<string | null>(
     null,
   );
+  const [readingPlace, setReadingPlace] = useState(false);
   const { form, submit, pending, message } = useActionForm({
     // An edit that leaves the address as it was sends none, so the API keeps it — and
     // refuses a move to another city or country until the switch below says to keep it
@@ -149,6 +154,23 @@ export const ListingForm = ({
     !locationLocked &&
     location !== locationKey(listing.city, listing.country) &&
     sameAddress(addressFromBoxes(addressBoxes), listing.address);
+
+  // A picked place fills the city and the country of a listing not booked yet — a locked
+  // one's are `AddressFields`' to compare. The two come from one place: a place in another
+  // country that names no city empties the box, rather than leave the old city there, and
+  // a place in a country the contract does not know leaves both, rather than put its city
+  // in the country the form had.
+  const placePicked = (address: PlaceAddress) => {
+    if (address.country === null) return;
+
+    if (address.city !== "" || address.country !== country) {
+      form.setValue("city", address.city, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
+    onCountryChange(address.country);
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -223,6 +245,11 @@ export const ListingForm = ({
             <AddressFields
               pending={pending}
               readOnly={addressHeld && !canCorrectBookedAddress}
+              maps={maps}
+              regionCodes={locationLocked ? [country] : null}
+              lockedCity={locationLocked ? city : null}
+              onPlace={placePicked}
+              onReading={setReadingPlace}
             />
           </FormProvider>
           {addressHeld && (
@@ -312,7 +339,13 @@ export const ListingForm = ({
       {/* Stacked and full-width on a phone, an inline row from `sm` up. The submit reaches
           the form through `form` rather than by being inside it — see `extraAction`. */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Button type="submit" form={formId} size="lg" loading={pending}>
+        <Button
+          type="submit"
+          form={formId}
+          size="lg"
+          loading={pending}
+          disabled={pending || readingPlace}
+        >
           {listing === undefined ? "Create listing" : "Save changes"}
         </Button>
         <ButtonLink href={cancelHref} variant="ghost" size="lg">

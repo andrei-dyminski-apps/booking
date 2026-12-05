@@ -17,6 +17,7 @@ import type {
   ListingPricing,
   ListingQuery,
   ListingSort,
+  MapBounds,
   UpdateListingInput,
 } from "@repo/contracts";
 import {
@@ -48,6 +49,11 @@ import {
 } from "./listing.errors";
 import { toPricing } from "./listing-pricing";
 import type { CatalogueCursor } from "./catalogue-cursor";
+import {
+  approximateLocation,
+  keepsPublishedPoint,
+  type MapPoint,
+} from "./domain/approximate-location";
 
 export type ListingUpdate = {
   listing: Listing;
@@ -207,6 +213,7 @@ export class ListingRepository {
    */
   async create(ownerId: string, input: CreateListingInput): Promise<Listing> {
     const { address, pricing, ...fields } = input;
+    const location = approximateLocation(address, Math.random);
 
     return this.prismaService.$transaction(async (tx) => {
       const owner = await tx.$queryRaw<{ id: string }[]>`
@@ -221,6 +228,8 @@ export class ListingRepository {
         data: {
           ...fields,
           address,
+          mapLatitude: location.latitude,
+          mapLongitude: location.longitude,
           ownerId,
           ...(pricing === undefined ? {} : pricingRows(pricing)),
         },
@@ -265,12 +274,15 @@ export class ListingRepository {
       fields.country !== undefined;
 
     try {
-      const update = (db: Prisma.TransactionClient) =>
+      const update = (db: Prisma.TransactionClient, point?: MapPoint) =>
         db.listing.update({
           where: { id, ...(includeRetired ? {} : STILL_OFFERED) },
           data: {
             ...fields,
             address,
+            ...(point === undefined
+              ? {}
+              : { mapLatitude: point.latitude, mapLongitude: point.longitude }),
             ...(pricing === undefined
               ? {}
               : { updatedAt: new Date(), ...pricingRows(pricing, true) }),
@@ -301,9 +313,12 @@ export class ListingRepository {
             address: Prisma.JsonValue;
             deleted_at: Date | null;
             updated_at: Date;
+            map_latitude: number;
+            map_longitude: number;
           }[]
         >`
-          SELECT city, country, address, updated_at, deleted_at
+          SELECT city, country, address, updated_at, deleted_at,
+            map_latitude, map_longitude
           FROM listings WHERE id = ${id}::uuid
           ${includeRetired ? Prisma.empty : Prisma.sql`AND deleted_at IS NULL`}
           FOR UPDATE
@@ -367,7 +382,25 @@ export class ListingRepository {
           });
         }
 
-        const listing = toListing(await update(tx));
+        // A new public point only when the stored one no longer covers the exact point: an
+        // edit that keeps the coordinates, or nudges them within the circle, keeps it, so the
+        // reads get no fresh samples of nearly the same place to average out.
+        const pointMoved =
+          address !== undefined &&
+          !keepsPublishedPoint(
+            {
+              latitude: current.map_latitude,
+              longitude: current.map_longitude,
+            },
+            currentAddress,
+            address,
+          );
+        const listing = toListing(
+          await update(
+            tx,
+            pointMoved ? approximateLocation(address, Math.random) : undefined,
+          ),
+        );
         const notices = addressChanged
           ? await recordAddressNotices(tx, listing, ahead)
           : [];
@@ -427,8 +460,9 @@ export const STILL_OFFERED = {
 /**
  * The catalogue's filters, the availability one included. `undefined` is how Prisma spells
  * "no condition", so an absent filter needs no branch of its own — what does need one is
- * the date window, because it is a relation subquery rather than a comparison, and the
- * cursor, whose two comparisons are one condition.
+ * the date window, because it is a relation subquery rather than a comparison, the map's
+ * box, which may come in two halves, and the cursor, whose two comparisons are one
+ * condition.
  *
  * The dates read as: no stay against this listing both holds its slot and overlaps the
  * window. The two halves come from `booking-where.ts`, so the catalogue and the check
@@ -443,7 +477,7 @@ function catalogueWhere(
   query: ListingQuery,
   cursor: CatalogueCursor | null,
 ): Prisma.ListingWhereInput {
-  const { city, country, from, to } = query;
+  const { city, country, from, to, bounds } = query;
 
   return {
     ...STILL_OFFERED,
@@ -462,7 +496,38 @@ function catalogueWhere(
           },
         }
       : {}),
-    ...(cursor === null ? {} : { AND: afterCursor(cursor) }),
+    AND: [
+      ...(bounds === undefined ? [] : [withinBounds(bounds)]),
+      ...(cursor === null ? [] : [afterCursor(cursor)]),
+    ],
+  };
+}
+
+/**
+ * The listings whose public point lies inside the map's box. The point is the approximate
+ * one — what the visitor sees on that map — so the exact address never decides what a box
+ * shows. A box whose west edge is east of its east edge spans the antimeridian, and its
+ * longitudes are the two halves either side of it rather than an empty range.
+ *
+ * Under `AND` beside the cursor for the reason the cursor is there: an `OR` of the
+ * antimeridian and one of the cursor would replace each other as keys of one object.
+ */
+function withinBounds({
+  south,
+  west,
+  north,
+  east,
+}: MapBounds): Prisma.ListingWhereInput {
+  return {
+    mapLatitude: { gte: south, lte: north },
+    ...(west <= east
+      ? { mapLongitude: { gte: west, lte: east } }
+      : {
+          OR: [
+            { mapLongitude: { gte: west } },
+            { mapLongitude: { lte: east } },
+          ],
+        }),
   };
 }
 
@@ -552,6 +617,7 @@ function toListing(row: ListingRow): Listing {
     nonRefundableDiscountBps: row.nonRefundableDiscountBps,
     timeZone: row.timeZone,
     checkInTime: row.checkInTime,
+    location: { latitude: row.mapLatitude, longitude: row.mapLongitude },
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

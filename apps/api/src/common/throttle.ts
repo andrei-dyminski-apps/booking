@@ -17,9 +17,11 @@ import { minutes } from "@nestjs/throttler";
  * 600 is what a cold cache costs rather than a number picked for the feel of it: a page
  * of the catalogue and a listing beside its availability are three URLs, the frontend
  * stores each of them for a minute, and the filters are free text — so the misses scale
- * with the searches being asked, not with the visitors asking them. It is still a limit:
- * `limit` caps a page at 50 rows and the availability window at a year, so nothing here
- * hands over the table faster than it would without one.
+ * with the searches being asked, not with the visitors asking them. The catalogue's map
+ * is the largest source of them, a page per area a visitor pans to, which is why the
+ * frontend writes an area only on a grid of its zoom rather than to the metre. It is
+ * still a limit: `limit` caps a page at 50 rows and the availability window at a year,
+ * so nothing here hands over the table faster than it would without one.
  *
  * A route that stops being public stops needing this — the session buckets it by visitor
  * again, and the default is the right ceiling for that.
