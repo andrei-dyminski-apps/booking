@@ -28,6 +28,7 @@ import {
   toFieldErrors,
   type FieldErrors,
 } from "#shared/lib";
+import type { FilterChip } from "#shared/ui";
 
 /*
  * The four lists of what the money paths set aside, one per tab — `SET_ASIDE_LISTS` in
@@ -184,12 +185,7 @@ export function clearedFiltersHref(
 }
 
 /** A filter as a chip: what it says, and the link that takes it off. */
-export type ActiveFilter = {
-  key: string;
-  label: string;
-  /** The same view without this filter — and without a cursor. */
-  href: string;
-};
+export type ActiveFilter = FilterChip;
 
 /** The names of the rows the id filters name, where the page could resolve them. */
 export type FilterNames = {
@@ -209,17 +205,23 @@ export function activeFilters(
   values: FilterValues,
   names: FilterNames = {},
 ): ActiveFilter[] {
-  const label: Record<Exclude<SetAsideFilterKey, "status">, string> = {
-    eventId: `Event ${values.eventId}`,
-    type: `Type has “${values.type}”`,
-    refundId: `Refund ${values.refundId}`,
-    paymentId: `Payment ${values.paymentId}`,
-    bookingId: `Stay ${shortId(values.bookingId)}`,
-    listingId: names.listing ?? `Listing ${shortId(values.listingId)}`,
-    guestId: names.guest ?? `Guest ${shortId(values.guestId)}`,
-    hostId: names.host ?? `Host ${shortId(values.hostId)}`,
-    from: `Set aside from ${dayLabelOrAny(values.from)}`,
-    to: `Set aside until ${dayLabelOrAny(values.to)}`,
+  const chips: Record<
+    Exclude<SetAsideFilterKey, "status">,
+    Pick<FilterChip, "label" | "value">
+  > = {
+    eventId: { label: "Event id", value: values.eventId },
+    type: { label: "Event type", value: values.type },
+    refundId: { label: "Refund id", value: values.refundId },
+    paymentId: { label: "Payment id", value: values.paymentId },
+    bookingId: { label: "Stay id", value: shortId(values.bookingId) },
+    listingId: {
+      label: "Listing",
+      value: names.listing ?? shortId(values.listingId),
+    },
+    guestId: { label: "Guest", value: names.guest ?? shortId(values.guestId) },
+    hostId: { label: "Host", value: names.host ?? shortId(values.hostId) },
+    from: { label: "Set aside from", value: dayLabelOrAny(values.from) },
+    to: { label: "Set aside until", value: dayLabelOrAny(values.to) },
   };
 
   return SET_ASIDE_FILTERS_OF[list].flatMap((key) =>
@@ -228,7 +230,7 @@ export function activeFilters(
       : [
           {
             key,
-            label: label[key],
+            ...chips[key],
             href: setAsideHref(list, { ...values, [key]: "" }),
           },
         ],

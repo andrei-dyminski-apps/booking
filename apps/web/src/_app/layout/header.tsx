@@ -24,8 +24,8 @@ import { TimeZoneCookie } from "./time-zone-cookie";
  * and `ServiceWorker` the worker only a browser can install.
  */
 export const Header = ({ user }: { user: User | null }) => (
-  <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur-sm supports-backdrop-filter:bg-background/60">
-    <div className="flex h-14 items-center gap-2 px-4 sm:px-6">
+  <header className="sticky top-0 z-30 h-(--app-header-height) shrink-0 border-b border-border bg-background/80 backdrop-blur-sm supports-backdrop-filter:bg-background/60">
+    <div className="flex h-full items-center gap-2 px-4 sm:px-6">
       <div className="lg:hidden">
         <MobileNav user={user} />
       </div>

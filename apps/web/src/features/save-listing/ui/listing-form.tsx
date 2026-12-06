@@ -231,6 +231,7 @@ export const ListingForm = ({
               errors={messagesOf(countryState.error)}
               disabled={pending || locationLocked}
               clearable={false}
+              size="lg"
             />
           </div>
 

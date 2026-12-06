@@ -7,7 +7,6 @@ import {
 } from "@repo/contracts";
 import {
   centsFromInput,
-  countOf,
   countryName,
   dayLabelOrAny,
   formatMoney,
@@ -149,7 +148,8 @@ export function listingFilterChips<Values extends ListingFilterValues>(
   if (values.city !== "") {
     chips.push({
       key: "city",
-      label: `City ${values.city}`,
+      label: "City",
+      value: values.city,
       href: href({ ...values, city: "" }),
     });
   }
@@ -157,7 +157,8 @@ export function listingFilterChips<Values extends ListingFilterValues>(
   if (values.country !== "") {
     chips.push({
       key: "country",
-      label: countryName(values.country),
+      label: "Country",
+      value: countryName(values.country),
       href: href({ ...values, country: "" }),
     });
   }
@@ -165,7 +166,8 @@ export function listingFilterChips<Values extends ListingFilterValues>(
   if (values.from !== "" || values.to !== "") {
     chips.push({
       key: "dates",
-      label: `${dayLabelOrAny(values.from)} → ${dayLabelOrAny(values.to)}`,
+      label: "Dates",
+      value: `${dayLabelOrAny(values.from)} → ${dayLabelOrAny(values.to)}`,
       href: href({ ...values, from: "", to: "" }),
     });
   }
@@ -173,7 +175,8 @@ export function listingFilterChips<Values extends ListingFilterValues>(
   if (values.minPrice !== "") {
     chips.push({
       key: "minPrice",
-      label: `From ${priceLabel(values.minPrice)} a night`,
+      label: "Price from",
+      value: priceLabel(values.minPrice),
       href: href({ ...values, minPrice: "" }),
     });
   }
@@ -181,7 +184,8 @@ export function listingFilterChips<Values extends ListingFilterValues>(
   if (values.maxPrice !== "") {
     chips.push({
       key: "maxPrice",
-      label: `Up to ${priceLabel(values.maxPrice)} a night`,
+      label: "Price to",
+      value: priceLabel(values.maxPrice),
       href: href({ ...values, maxPrice: "" }),
     });
   }
@@ -189,7 +193,8 @@ export function listingFilterChips<Values extends ListingFilterValues>(
   if (values.guests !== "") {
     chips.push({
       key: "guests",
-      label: guestsLabel(values.guests),
+      label: "Guests",
+      value: values.guests,
       href: href({ ...values, guests: "" }),
     });
   }
@@ -197,18 +202,11 @@ export function listingFilterChips<Values extends ListingFilterValues>(
   return chips;
 }
 
-/** A count of guests, agreed with its noun — or the text as it arrived, like the price. */
-function guestsLabel(value: string): string {
-  const count = Number(value);
-
-  return Number.isInteger(count) ? countOf(count, "guest") : `${value} guests`;
-}
-
 /** A price on its way to a screen, like everywhere else — or the text as it arrived. */
 function priceLabel(value: string): string {
   const amount = centsSchema.safeParse(centsFromInput(value));
 
-  return amount.success ? formatMoney(amount.data) : value;
+  return amount.success ? `${formatMoney(amount.data)} a night` : value;
 }
 
 /**

@@ -90,7 +90,8 @@ describe("readPaymentsSearch", () => {
     expect(activeFilters(search.list, search.values)).toEqual([
       {
         key: "listingId",
-        label: "Listing not-a-uuid",
+        label: "Listing",
+        value: "not-a-uuid",
         href: "/admin/payments?list=bounced",
       },
     ]);
@@ -227,12 +228,14 @@ describe("tabs, pages and chips", () => {
     ).toEqual([
       {
         key: "listingId",
-        label: "Cabin by the lake",
+        label: "Listing",
+        value: "Cabin by the lake",
         href: "/admin/payments?list=bounced&status=RESOLVED&from=2026-10-01",
       },
       {
         key: "from",
-        label: "Set aside from 1 Oct 2026",
+        label: "Set aside from",
+        value: "1 Oct 2026",
         href: `/admin/payments?list=bounced&status=RESOLVED&listingId=${LISTING_ID}`,
       },
     ]);

@@ -29,9 +29,6 @@ import type { FilterChip, SortOption } from "#shared/ui";
  */
 export type FilterValues = ListingFilterValues & { bounds: string };
 
-/** The chip of the map's area: a box of degrees says nothing a visitor reads. */
-export const MAP_AREA_LABEL = "Map area";
-
 const MAP_AREA_KEY = "bounds";
 
 export type CatalogueSearch = {
@@ -187,7 +184,8 @@ export function activeFilters(values: FilterValues): ActiveFilter[] {
   if (values.bounds !== "") {
     chips.push({
       key: MAP_AREA_KEY,
-      label: MAP_AREA_LABEL,
+      label: "Map area",
+      value: boundsOfParam(values.bounds) === null ? values.bounds : "Custom",
       href: catalogueHref({ ...values, bounds: "" }),
     });
   }

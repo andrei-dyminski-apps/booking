@@ -1,11 +1,5 @@
-import { FieldError } from "@repo/ui/components/field";
-import {
-  countryOptions,
-  fieldMessages,
-  messagesExcept,
-  type FieldErrors,
-} from "#shared/lib";
-import { FilterChips, SortSelect } from "#shared/ui";
+import { countryOptions, messagesExcept, type FieldErrors } from "#shared/lib";
+import { FilterToolbar, SortSelect } from "#shared/ui";
 import {
   clearedFiltersHref,
   dialogFilters,
@@ -60,25 +54,20 @@ export const CatalogueToolbar = ({
   const boxed = dialogFilters(filters).length;
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <CatalogueFiltersDialog
-          values={values}
-          errors={errors}
-          earliest={earliest}
-          countries={countryOptions()}
-          count={boxed}
-        />
+    <FilterToolbar
+      filters={filters}
+      clearHref={boxed > 0 ? clearedFiltersHref(values) : null}
+      errors={hidden}
+    >
+      <CatalogueFiltersDialog
+        values={values}
+        errors={errors}
+        earliest={earliest}
+        countries={countryOptions()}
+        count={boxed}
+      />
 
-        <SortSelect options={sortOptions(values)} error={errors.sort} />
-
-        <FilterChips
-          filters={filters}
-          clearHref={boxed > 0 ? clearedFiltersHref(values) : null}
-        />
-      </div>
-
-      <FieldError errors={fieldMessages(hidden)} />
-    </div>
+      <SortSelect options={sortOptions(values)} error={errors.sort} />
+    </FilterToolbar>
   );
 };

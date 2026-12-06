@@ -63,7 +63,7 @@ describe("readListingsSearch", () => {
     expect(ownerId).toBeNull();
     expect(errors.ownerId).toHaveLength(1);
     expect(activeFilters(values)).toEqual([
-      { key: "ownerId", label: "Owner smith", href: "/admin" },
+      { key: "ownerId", label: "Owner", value: "smith", href: "/admin" },
     ]);
   });
 
@@ -134,12 +134,16 @@ describe("activeFilters", () => {
 
     expect(
       activeFilters(values, { owner: "owner@example.com" }).map(
-        ({ key, label }) => ({ key, label }),
+        ({ key, label, value }) => ({ key, label, value }),
       ),
     ).toEqual([
-      { key: "ownerId", label: "Owner owner@example.com" },
-      { key: "dates", label: expect.stringMatching(/^.+ → .+$/) },
-      { key: "guests", label: "2 guests" },
+      { key: "ownerId", label: "Owner", value: "owner@example.com" },
+      {
+        key: "dates",
+        label: "Dates",
+        value: expect.stringMatching(/^.+ → .+$/),
+      },
+      { key: "guests", label: "Guests", value: "2" },
     ]);
     expect(activeFilters(values)[0]?.href).toBe(
       "/admin?from=2030-01-10&to=2030-01-12&guests=2&sort=priceDesc",

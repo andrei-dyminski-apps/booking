@@ -45,7 +45,7 @@ describe("readUsersSearch", () => {
     expect(errors.role).toHaveLength(1);
     expect(values.role).toBe("SUPERUSER");
     expect(activeFilters(values)).toEqual([
-      { key: "role", label: "SUPERUSER", href: "/admin/users" },
+      { key: "role", label: "Role", value: "SUPERUSER", href: "/admin/users" },
     ]);
   });
 
@@ -100,22 +100,26 @@ describe("activeFilters", () => {
     expect(activeFilters(values)).toEqual([
       {
         key: "role",
-        label: "Administrator",
+        label: "Role",
+        value: "Administrator",
         href: "/admin/users?status=ACTIVE&name=Anna&email=smith&sort=oldest",
       },
       {
         key: "status",
-        label: "Active",
+        label: "Status",
+        value: "Active",
         href: "/admin/users?role=ADMIN&name=Anna&email=smith&sort=oldest",
       },
       {
         key: "name",
-        label: "Name has “Anna”",
+        label: "Name",
+        value: "Anna",
         href: "/admin/users?role=ADMIN&status=ACTIVE&email=smith&sort=oldest",
       },
       {
         key: "email",
-        label: "Address has “smith”",
+        label: "Email",
+        value: "smith",
         href: "/admin/users?role=ADMIN&status=ACTIVE&name=Anna&sort=oldest",
       },
     ]);
