@@ -135,7 +135,7 @@ export const CataloguePage = async ({
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {page !== null && (
         <JsonLd data={catalogueJsonLd(page.items, catalogueHref(values))} />
       )}

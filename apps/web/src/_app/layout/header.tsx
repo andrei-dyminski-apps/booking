@@ -26,23 +26,23 @@ import { TimeZoneCookie } from "./time-zone-cookie";
 export const Header = ({ user }: { user: User | null }) => (
   <header className="sticky top-0 z-30 h-(--app-header-height) shrink-0 border-b border-border bg-background/80 backdrop-blur-sm supports-backdrop-filter:bg-background/60">
     <div className="flex h-full items-center gap-2 px-4 sm:px-6">
-      <div className="lg:hidden">
+      <div className="-ml-2 xl:hidden">
         <MobileNav user={user} />
       </div>
 
       <Link
         href={ROUTES.home}
-        className="flex items-center gap-2 font-semibold tracking-tight lg:hidden"
+        className="flex min-w-0 items-center gap-2 font-semibold tracking-tight xl:hidden"
       >
         <BrandMark className="size-7" />
-        {SITE_NAME}
+        <span className="truncate">{SITE_NAME}</span>
       </Link>
 
       <SessionRecovery signedIn={user !== null} />
       <TimeZoneCookie signedIn={user !== null} />
       <ServiceWorker userId={user?.id ?? null} />
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="-mr-2 ml-auto flex items-center gap-2">
         <FindStayLink />
 
         {user === null && (

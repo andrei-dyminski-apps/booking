@@ -27,7 +27,7 @@ export const UnreadConversationsBadge = () => {
 };
 
 /**
- * A dot on the menu button below `lg`, where the link and its badge are behind a closed
+ * A dot on the menu button below `xl`, where the link and its badge are behind a closed
  * sheet: without it a phone would show news in a thread nowhere at all. The text beside it
  * is part of the button's name, which is why the button names itself by its content.
  */

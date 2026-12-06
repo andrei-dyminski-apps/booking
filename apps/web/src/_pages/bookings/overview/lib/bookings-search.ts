@@ -131,15 +131,14 @@ export const statusOptions = bookingStatusSchema.options.map((value) => ({
   label: BOOKING_STATUS_LABELS[value],
 }));
 
-/**
- * How each ordering reads on the screen. The names of the contract say what is compared
- * and in which direction; these say what a visitor is choosing between.
- */
-const SORT_LABELS: Record<BookingSort, string> = {
-  newest: "Booked most recently",
-  oldest: "Booked first",
-  checkInAsc: "Check-in: earliest",
-  checkInDesc: "Check-in: latest",
+const SORT_OPTIONS: Record<
+  BookingSort,
+  Pick<SortOption, "label" | "direction">
+> = {
+  newest: { label: "Booking date", direction: "desc" },
+  oldest: { label: "Booking date", direction: "asc" },
+  checkInAsc: { label: "Check-in", direction: "asc" },
+  checkInDesc: { label: "Check-in", direction: "desc" },
 };
 
 /**
@@ -152,8 +151,7 @@ const DEFAULT_SORT: BookingSort = "newest";
 /**
  * The four orderings the contract offers, each of them a link to this same search under
  * it. The set is `bookingSortSchema.options` rather than a list written out here, so a
- * fifth ordering added to the contract appears on the screen with a label and nothing else
- * to remember.
+ * fifth ordering added to the contract needs a field label and a direction.
  *
  * The default leaves no trace in the URL, and every link drops the cursor: page four of
  * the newest stays is not a place in the earliest ones, and the API says so with a `400`.
@@ -163,7 +161,7 @@ export function sortOptions(values: FilterValues): SortOption[] {
 
   return bookingSortSchema.options.map((value) => ({
     value,
-    label: SORT_LABELS[value],
+    ...SORT_OPTIONS[value],
     href: bookingsHref({
       ...values,
       sort: value === DEFAULT_SORT ? "" : value,

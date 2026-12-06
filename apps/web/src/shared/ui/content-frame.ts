@@ -1,5 +1,5 @@
 /** The width and side padding the page content and the footer share, so the two stay aligned. */
-export const CONTENT_FRAME = "mx-auto w-full max-w-7xl px-4 sm:px-6";
+export const CONTENT_FRAME = "mx-auto w-full px-4 sm:px-6";
 
 /**
  * Stretches a direct child of the content frame over the frame's side padding, so a bar's

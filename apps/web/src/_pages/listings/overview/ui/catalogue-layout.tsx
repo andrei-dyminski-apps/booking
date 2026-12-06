@@ -3,6 +3,8 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
+  createContext,
+  use,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -35,6 +37,34 @@ const CatalogueMap = dynamic(
 
 /** Tailwind's `lg`, where the list and the map stand side by side. */
 const WIDE = "(min-width: 64rem)";
+
+type View = "list" | "map";
+
+const CatalogueView = createContext<{
+  view: View;
+  setView: (view: View) => void;
+} | null>(null);
+
+export const CatalogueViewToggle = () => {
+  const catalogueView = use(CatalogueView);
+  if (catalogueView === null) return null;
+
+  const { view, setView } = catalogueView;
+  const showMap = view === "list";
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="ms-auto lg:hidden"
+      onClick={() => setView(showMap ? "map" : "list")}
+    >
+      {showMap ? <MapIcon /> : <ListIcon />}
+      {showMap ? "Map" : "List"}
+    </Button>
+  );
+};
 
 /**
  * The catalogue with a map: the list and the map side by side on a wide screen, and on a
@@ -72,7 +102,8 @@ export const CatalogueLayout = ({
   });
   const [hovered, hover] = useState<string | null>(null);
   const [focused, focus] = useState<string | null>(null);
-  const [view, setView] = useState<"list" | "map">("list");
+  const [view, setView] = useState<View>("list");
+  const catalogueView = useMemo(() => ({ view, setView }), [view]);
   const wide = useMediaQuery(WIDE);
   const [drawn, setDrawn] = useState(false);
   const visible = wide || view === "map";
@@ -127,28 +158,26 @@ export const CatalogueLayout = ({
   return (
     <SearchNavigation value={navigate}>
       <CatalogueHighlight value={highlight}>
-        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
+        <div className="flex flex-col gap-x-5 gap-y-3 lg:grid lg:grid-cols-[1fr_2fr] lg:items-start">
+          <div onClickCapture={followLink} className="contents lg:*:col-span-2">
+            <CatalogueView value={catalogueView}>{toolbar}</CatalogueView>
+          </div>
+
           <div
             onClickCapture={followLink}
-            className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6"
+            className={cn(
+              "flex min-w-0 flex-col gap-6",
+              view === "map" && "max-lg:hidden",
+            )}
           >
-            {toolbar}
-            <div
-              className={cn(
-                // Room under the list for the phone's floating "Map" button.
-                "flex min-w-0 flex-col gap-6 max-lg:pb-16",
-                view === "map" && "max-lg:hidden",
-              )}
-            >
-              {children}
-            </div>
+            {children}
           </div>
 
           <section
             aria-label="Map of the stays"
             inert={searchPending}
             className={cn(
-              "h-[70dvh] overflow-hidden rounded-xl border lg:sticky lg:top-[calc(var(--app-header-height)+1rem)] lg:h-[calc(100dvh-var(--app-header-height)-2rem)]",
+              "h-[70dvh] overflow-hidden rounded-xl border lg:sticky lg:top-[calc(var(--app-header-height)+var(--sticky-toolbar-height,0px)+1rem)] lg:h-[calc(100dvh-var(--app-header-height)-var(--sticky-toolbar-height,0px)-2rem)]",
               view === "list" && "max-lg:hidden",
             )}
           >
@@ -171,14 +200,6 @@ export const CatalogueLayout = ({
             )}
           </section>
         </div>
-
-        <Button
-          className="fixed bottom-4 left-1/2 z-20 -translate-x-1/2 rounded-full shadow-lg lg:hidden"
-          onClick={() => setView(view === "list" ? "map" : "list")}
-        >
-          {view === "list" ? <MapIcon /> : <ListIcon />}
-          {view === "list" ? "Map" : "List"}
-        </Button>
       </CatalogueHighlight>
     </SearchNavigation>
   );

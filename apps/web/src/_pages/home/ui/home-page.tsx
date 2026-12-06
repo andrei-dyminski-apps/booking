@@ -41,7 +41,7 @@ export const HomePage = async ({ searchParams }: PageProps<"/">) => {
     ACCOUNT_DELETED_PARAM.value;
 
   return (
-    <div className="flex flex-col gap-10 sm:gap-14">
+    <div className="flex flex-col gap-6 sm:gap-8">
       {user === null && deleted && (
         <p
           role="status"

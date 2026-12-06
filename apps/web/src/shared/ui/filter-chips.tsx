@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import { XIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Badge } from "@repo/ui/components/badge";
 import { ButtonLink } from "./button-link";
 
@@ -10,6 +13,12 @@ export type FilterChip = {
   value: string;
   href: string;
 };
+
+function updateScrollEdges(row: HTMLDivElement) {
+  const remaining = row.scrollWidth - row.clientWidth - row.scrollLeft;
+  row.toggleAttribute("data-overflow-left", row.scrollLeft > 1);
+  row.toggleAttribute("data-overflow-right", remaining > 1);
+}
 
 /**
  * What a list is currently being filtered by, and the way to take each of it off again.
@@ -33,31 +42,50 @@ export const FilterChips = ({
    */
   clearHref: string | null;
 }) => {
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const row = rowRef.current;
+    if (row === null) return;
+
+    updateScrollEdges(row);
+    const observer = new ResizeObserver(() => updateScrollEdges(row));
+    observer.observe(row);
+    for (const chip of row.children) observer.observe(chip);
+    return () => observer.disconnect();
+  }, [filters]);
+
   if (filters.length === 0) return null;
 
   return (
-    <div className="flex min-w-0 flex-[1_1_16rem] items-center gap-6">
-      {/* Keep the absolutely positioned screen reader text inside the scroller. */}
-      <div className="relative -m-1 flex min-w-0 scrollbar-none items-center gap-2 overflow-x-auto overscroll-x-contain p-1">
-        {filters.map((filter) => (
-          <Badge
-            key={filter.key}
-            variant="secondary"
-            className="h-7 max-w-full shrink-0 gap-1 pr-1 pl-2.5"
-            render={<Link href={filter.href} />}
-          >
-            <span className="truncate">
-              {filter.label}: {filter.value}
-            </span>
-            <span
-              aria-hidden
-              className="grid size-4 shrink-0 place-items-center rounded-full bg-foreground/10"
+    <div className="flex min-w-0 grow basis-full items-start gap-6 lg:basis-[max-content]">
+      <div className="relative -m-1 min-w-0 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:z-10 before:hidden before:w-5 before:bg-linear-to-r before:from-background before:to-transparent after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:z-10 after:hidden after:w-5 after:bg-linear-to-l after:from-background after:to-transparent has-data-overflow-left:before:block has-data-overflow-right:after:block">
+        {/* Position the screen reader text inside the scroller. */}
+        <div
+          ref={rowRef}
+          className="relative flex min-w-0 scroll-px-5 scrollbar-none items-center gap-2 overflow-x-auto overscroll-x-contain p-1 not-any-pointer-coarse:flex-wrap not-any-pointer-coarse:overflow-visible"
+          onScroll={(event) => updateScrollEdges(event.currentTarget)}
+        >
+          {filters.map((filter) => (
+            <Badge
+              key={filter.key}
+              variant="secondary"
+              className="h-7 max-w-full shrink-0 gap-1 pr-1 pl-2.5"
+              render={<Link href={filter.href} />}
             >
-              <XIcon className="size-2.5" />
-            </span>
-            <span className="sr-only">— remove this filter</span>
-          </Badge>
-        ))}
+              <span className="truncate">
+                {filter.label}: {filter.value}
+              </span>
+              <span
+                aria-hidden
+                className="grid size-4 shrink-0 place-items-center rounded-full bg-foreground/10"
+              >
+                <XIcon className="size-2.5" />
+              </span>
+              <span className="sr-only">— remove this filter</span>
+            </Badge>
+          ))}
+        </div>
       </div>
 
       {clearHref !== null && (
@@ -65,7 +93,7 @@ export const FilterChips = ({
           href={clearHref}
           variant="ghost"
           size="sm"
-          className="-mx-2.5 h-7"
+          className="-mx-2.5 h-7 shrink-0"
         >
           Clear all
         </ButtonLink>

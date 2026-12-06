@@ -8,15 +8,12 @@ import {
   type FilterValues,
 } from "../lib/catalogue-search";
 import { CatalogueFiltersDialog } from "./catalogue-filters-dialog";
+import { CatalogueViewToggle } from "./catalogue-layout";
 
 /**
- * The head of the catalogue: one row — the button that opens every filter, the ordering,
- * and what has been asked for so far as chips.
- *
- * Every box lives in the dialog now, so the screen above the list is two controls rather
- * than a panel of inputs: the filters are set once and then read back off the chips, each
- * of which is a link to the same search without it. The ordering is a box for the same
- * reason — four links only ever showed one answer at a time.
+ * Filters are set in the dialog and then shown as chips, each of which links to the same
+ * search without that filter. The sort select sits beside the filters, followed on a
+ * phone by the map toggle when a map is available.
  *
  * The price of putting the boxes behind a door is that a refusal would be behind it too,
  * so whatever the contract said about a filter is repeated out here, next to the chip that
@@ -58,6 +55,7 @@ export const CatalogueToolbar = ({
       filters={filters}
       clearHref={boxed > 0 ? clearedFiltersHref(values) : null}
       errors={hidden}
+      controlsClassName="max-lg:w-full max-lg:flex-nowrap max-lg:items-start"
     >
       <CatalogueFiltersDialog
         values={values}
@@ -68,6 +66,7 @@ export const CatalogueToolbar = ({
       />
 
       <SortSelect options={sortOptions(values)} error={errors.sort} />
+      <CatalogueViewToggle />
     </FilterToolbar>
   );
 };

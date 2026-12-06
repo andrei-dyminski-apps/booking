@@ -2,10 +2,10 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, type Pages } from "./fixtures";
 
 /**
- * The width from which the shell keeps its sidebar open — Tailwind's `lg`, which
+ * The width from which the shell keeps its sidebar open — Tailwind's `xl`, which
  * `header.tsx` hides the menu button at. Below it the navigation is in the sheet.
  */
-const SIDEBAR_FROM = 1024;
+const SIDEBAR_FROM = 1280;
 
 /**
  * A section of the navigation, by its label, in the sidebar the shell draws on a wide
