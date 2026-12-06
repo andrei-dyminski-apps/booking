@@ -1,12 +1,6 @@
 import type { LookupOption } from "@repo/contracts";
-import { FieldError } from "@repo/ui/components/field";
-import {
-  countryOptions,
-  fieldMessages,
-  messagesExcept,
-  type FieldErrors,
-} from "#shared/lib";
-import { FilterChips, SortSelect } from "#shared/ui";
+import { countryOptions, messagesExcept, type FieldErrors } from "#shared/lib";
+import { FilterToolbar, SortSelect } from "#shared/ui";
 import {
   clearedFiltersHref,
   sortOptions,
@@ -38,23 +32,21 @@ export const ListingsToolbar = ({
   const hidden = messagesExcept(errors, "sort");
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <ListingsFiltersDialog
-          values={values}
-          errors={errors}
-          earliest={earliest}
-          countries={countryOptions()}
-          count={filters.length}
-          owner={owner}
-        />
+    <FilterToolbar
+      filters={filters}
+      clearHref={clearedFiltersHref(values)}
+      errors={hidden}
+    >
+      <ListingsFiltersDialog
+        values={values}
+        errors={errors}
+        earliest={earliest}
+        countries={countryOptions()}
+        count={filters.length}
+        owner={owner}
+      />
 
-        <SortSelect options={sortOptions(values)} error={errors.sort} />
-
-        <FilterChips filters={filters} clearHref={clearedFiltersHref(values)} />
-      </div>
-
-      <FieldError errors={fieldMessages(hidden)} />
-    </div>
+      <SortSelect options={sortOptions(values)} error={errors.sort} />
+    </FilterToolbar>
   );
 };

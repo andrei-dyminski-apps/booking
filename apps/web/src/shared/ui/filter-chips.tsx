@@ -36,29 +36,37 @@ export const FilterChips = ({
   if (filters.length === 0) return null;
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
-      {filters.map((filter) => (
-        <Badge
-          key={filter.key}
-          variant="secondary"
-          className="h-7 max-w-full gap-1 pr-1 pl-2.5"
-          render={<Link href={filter.href} />}
-        >
-          <span className="truncate">
-            {filter.label}: {filter.value}
-          </span>
-          <span
-            aria-hidden
-            className="grid size-4 shrink-0 place-items-center rounded-full bg-foreground/10"
+    <div className="flex min-w-0 flex-[1_1_16rem] items-center gap-6">
+      {/* Keep the absolutely positioned screen reader text inside the scroller. */}
+      <div className="relative -m-1 flex min-w-0 scrollbar-none items-center gap-2 overflow-x-auto overscroll-x-contain p-1">
+        {filters.map((filter) => (
+          <Badge
+            key={filter.key}
+            variant="secondary"
+            className="h-7 max-w-full shrink-0 gap-1 pr-1 pl-2.5"
+            render={<Link href={filter.href} />}
           >
-            <XIcon className="size-2.5" />
-          </span>
-          <span className="sr-only">— remove this filter</span>
-        </Badge>
-      ))}
+            <span className="truncate">
+              {filter.label}: {filter.value}
+            </span>
+            <span
+              aria-hidden
+              className="grid size-4 shrink-0 place-items-center rounded-full bg-foreground/10"
+            >
+              <XIcon className="size-2.5" />
+            </span>
+            <span className="sr-only">— remove this filter</span>
+          </Badge>
+        ))}
+      </div>
 
       {clearHref !== null && (
-        <ButtonLink href={clearHref} variant="ghost" size="sm" className="h-7">
+        <ButtonLink
+          href={clearHref}
+          variant="ghost"
+          size="sm"
+          className="-mx-2.5 h-7"
+        >
           Clear all
         </ButtonLink>
       )}

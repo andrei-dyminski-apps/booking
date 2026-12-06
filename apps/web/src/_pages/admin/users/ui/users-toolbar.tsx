@@ -1,6 +1,5 @@
-import { FieldError } from "@repo/ui/components/field";
-import { fieldMessages, messagesExcept, type FieldErrors } from "#shared/lib";
-import { FilterChips, SortSelect } from "#shared/ui";
+import { messagesExcept, type FieldErrors } from "#shared/lib";
+import { FilterToolbar, SortSelect } from "#shared/ui";
 import {
   clearedFiltersHref,
   sortOptions,
@@ -26,20 +25,18 @@ export const UsersToolbar = ({
   const hidden = messagesExcept(errors, "sort");
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <UsersFiltersDialog
-          values={values}
-          errors={errors}
-          count={filters.length}
-        />
+    <FilterToolbar
+      filters={filters}
+      clearHref={clearedFiltersHref(values)}
+      errors={hidden}
+    >
+      <UsersFiltersDialog
+        values={values}
+        errors={errors}
+        count={filters.length}
+      />
 
-        <SortSelect options={sortOptions(values)} error={errors.sort} />
-
-        <FilterChips filters={filters} clearHref={clearedFiltersHref(values)} />
-      </div>
-
-      <FieldError errors={fieldMessages(hidden)} />
-    </div>
+      <SortSelect options={sortOptions(values)} error={errors.sort} />
+    </FilterToolbar>
   );
 };

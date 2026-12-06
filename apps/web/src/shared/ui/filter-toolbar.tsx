@@ -1,0 +1,35 @@
+import type { ReactNode } from "react";
+import { FieldError } from "@repo/ui/components/field";
+import { cn } from "@repo/ui/lib/utils";
+import { fieldMessages } from "../lib";
+import { CONTENT_FRAME_EDGE } from "./content-frame";
+import { FilterChips, type FilterChip } from "./filter-chips";
+import { StickyToolbar } from "./sticky-toolbar";
+
+export const FilterToolbar = ({
+  children,
+  filters,
+  clearHref,
+  errors,
+}: {
+  children: ReactNode;
+  filters: FilterChip[];
+  clearHref: string | null;
+  errors: string[];
+}) => (
+  <StickyToolbar
+    className={cn(
+      CONTENT_FRAME_EDGE,
+      "sticky top-(--app-header-height) z-20 flex flex-col gap-2 border-b bg-background py-2",
+    )}
+  >
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {children}
+      </div>
+      <FilterChips filters={filters} clearHref={clearHref} />
+    </div>
+
+    <FieldError errors={fieldMessages(errors)} />
+  </StickyToolbar>
+);

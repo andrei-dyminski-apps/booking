@@ -6,8 +6,7 @@ import {
   SITE_NAME,
   TECH_STACK,
 } from "#shared/config";
-import { ExternalLink } from "#shared/ui";
-import { CONTENT_FRAME } from "./content-frame";
+import { CONTENT_FRAME, ExternalLink } from "#shared/ui";
 
 // The padding and the gap between the links put their centres 24px apart, the spacing
 // PageSpeed's touch target audit asks of a text-xs link; gap-2 on the left keeps its

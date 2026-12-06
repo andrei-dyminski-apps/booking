@@ -1,6 +1,6 @@
 import { cn } from "@repo/ui/lib/utils";
 import { currentUser } from "#shared/api";
-import { CONTENT_FRAME } from "./content-frame";
+import { CONTENT_FRAME } from "#shared/ui";
 import { Header } from "./header";
 import { Sidebar } from "./sidebar";
 import { SiteFooter } from "./site-footer";

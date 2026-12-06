@@ -1,2 +1,14 @@
 /* The design tokens live in @repo/ui — the app only pulls them in. */
 @import "@repo/ui/globals.css";
+
+@layer base {
+  /* The header sticks, and so does a list's toolbar under it (`StickyToolbar` writes its
+     height here): a focused element, an anchor or a scrolled-to card stops below both
+     rather than under them. */
+  :root {
+    --app-header-height: calc(--spacing(14) + 1px);
+    scroll-padding-top: calc(
+      var(--app-header-height) + var(--sticky-toolbar-height, 0px) + --spacing(2)
+    );
+  }
+}

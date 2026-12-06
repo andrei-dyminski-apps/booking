@@ -1,8 +1,7 @@
 import type { LookupOption } from "@repo/contracts";
-import { FieldError } from "@repo/ui/components/field";
 import type { SetAsideList } from "#shared/config";
-import { fieldMessages, messagesExcept, type FieldErrors } from "#shared/lib";
-import { FilterChips } from "#shared/ui";
+import { messagesExcept, type FieldErrors } from "#shared/lib";
+import { FilterToolbar } from "#shared/ui";
 import {
   clearedFiltersHref,
   type ActiveFilter,
@@ -32,24 +31,19 @@ export const PaymentsToolbar = ({
   guest: LookupOption | undefined;
   host: LookupOption | undefined;
 }) => (
-  <div className="flex flex-col gap-2">
-    <div className="flex flex-wrap items-center gap-2">
-      <PaymentsFiltersDialog
-        list={list}
-        values={values}
-        errors={errors}
-        count={filters.length}
-        listing={listing}
-        guest={guest}
-        host={host}
-      />
-
-      <FilterChips
-        filters={filters}
-        clearHref={clearedFiltersHref(list, values)}
-      />
-    </div>
-
-    <FieldError errors={fieldMessages(messagesExcept(errors))} />
-  </div>
+  <FilterToolbar
+    filters={filters}
+    clearHref={clearedFiltersHref(list, values)}
+    errors={messagesExcept(errors)}
+  >
+    <PaymentsFiltersDialog
+      list={list}
+      values={values}
+      errors={errors}
+      count={filters.length}
+      listing={listing}
+      guest={guest}
+      host={host}
+    />
+  </FilterToolbar>
 );

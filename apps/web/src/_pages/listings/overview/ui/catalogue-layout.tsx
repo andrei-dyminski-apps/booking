@@ -140,26 +140,28 @@ export const CatalogueLayout = ({
   return (
     <SearchNavigation value={navigate}>
       <CatalogueHighlight value={highlight}>
-        <div onClickCapture={followLink}>{toolbar}</div>
-        <div
-          onClickCapture={followLink}
-          className="grid gap-6 lg:grid-cols-2 lg:items-start"
-        >
+        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
           <div
-            className={cn(
-              // Room under the list for the phone's floating "Map" button.
-              "flex min-w-0 flex-col gap-6 max-lg:pb-16",
-              view === "map" && "max-lg:hidden",
-            )}
+            onClickCapture={followLink}
+            className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6"
           >
-            {children}
+            {toolbar}
+            <div
+              className={cn(
+                // Room under the list for the phone's floating "Map" button.
+                "flex min-w-0 flex-col gap-6 max-lg:pb-16",
+                view === "map" && "max-lg:hidden",
+              )}
+            >
+              {children}
+            </div>
           </div>
 
           <section
             aria-label="Map of the stays"
             inert={searchPending}
             className={cn(
-              "h-[70dvh] overflow-hidden rounded-xl border lg:sticky lg:top-18 lg:h-[calc(100dvh-5.5rem)]",
+              "h-[70dvh] overflow-hidden rounded-xl border lg:sticky lg:top-[calc(var(--app-header-height)+1rem)] lg:h-[calc(100dvh-var(--app-header-height)-2rem)]",
               view === "list" && "max-lg:hidden",
             )}
           >

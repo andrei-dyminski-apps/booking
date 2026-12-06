@@ -1,12 +1,14 @@
 export { BackLink } from "./back-link";
 export { ButtonLink } from "./button-link";
+export { CONTENT_FRAME } from "./content-frame";
 export { CountryPicker } from "./country-picker";
 export { DateRange } from "./date-range";
 export { ExternalLink } from "./external-link";
-export { FilterChips, type FilterChip } from "./filter-chips";
+export type { FilterChip } from "./filter-chips";
 export { FilterField } from "./filter-field";
 export { FilterForm } from "./filter-form";
 export { FilterSelect } from "./filter-select";
+export { FilterToolbar } from "./filter-toolbar";
 export { FiltersDialog } from "./filters-dialog";
 export { FormField, type FormControl } from "./form-field";
 export { HintFieldSet, HintLabel, hintOf } from "./hint-label";
