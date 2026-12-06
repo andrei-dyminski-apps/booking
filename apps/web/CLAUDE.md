@@ -169,7 +169,7 @@ is the wrong shape for a list that keeps growing.
   `REPOSITORY_URL`, `AUTHOR_NAME`, `AUTHOR_URL`), so changing who signs it or what it
   names is an edit there and not in the markup. It stays two lines tall on a desktop — it
   is on every page, the signed-in ones included.
-- **One list of links, drawn twice** (`navigation.ts`): the sidebar from `lg` up, the
+- **One list of links, drawn twice** (`navigation.ts`): the sidebar from `xl` up, the
   sheet below it. Two lists would be two sets of role rules to keep in step, and those are
   exactly the rules that drift. It offers, it does not permit — every section behind a
   link answers the same way with or without one.
@@ -1026,7 +1026,9 @@ know the box changed.
   `sortOptions` in `lib/catalogue-search.ts`). Choosing one navigates to the address that
   option writes, so it is still a value of the URL: it can be sent to somebody else and
   Back undoes it. The set comes from `listingSortSchema.options`, so a fifth ordering
-  added to the contract appears in the box with a label and nothing else to remember. Each
+  added to the contract needs a field label and a direction. Both the trigger and the
+  menu show the field label and direction icon, with the direction also available to
+  assistive technology. Each
   option drops the cursor, and has to: the API issues one under the ordering it was asked
   for and refuses it under another.
 - **The default ordering leaves no trace in the URL.** `newest` is what the contract picks
@@ -1189,7 +1191,7 @@ stream.
   tab's own reads, and two roads do not keep each other's order: each count carries its
   `unreadRevision` — one sequence for both counts — and each of them keeps the highest. That
   rule is written once, in `useLatestCount`, and so is the badge's ceiling (`badgeCount`).
-  Below `lg` the badge is behind the closed sheet, so the menu button carries a dot of its
+  Below `xl` the badge is behind the closed sheet, so the menu button carries a dot of its
   own and says the count in its name.
 - **The BFF streams this one answer.** Everything else is buffered and cut off after nine
   seconds; a `text/event-stream` is handed on as it arrives, the deadline covers its
@@ -1944,7 +1946,7 @@ root to run them in Chromium against the hermetic stack started by the Playwrigh
   the Stripe stand-in — and it answers every page load. `offline.spec.ts`, the scenario that
   proves the worker, is the one that lets it in.
 - **Two projects: `desktop` runs every scenario, `phone` (a Pixel 7) only what a narrow
-  screen changes** — the navigation and the catalogue up to a listing's page. Below `lg`
+  screen changes** — the navigation and the catalogue up to a listing's page. Below `xl`
   the shell draws its navigation in a sheet behind the menu button instead of the sidebar,
   so a scenario that walks the menu goes through `openFromMenu`, `expectCurrentSection`,
   `expectSignedInAs`, `checkMenu` and `signOutFromMenu` (`e2e/support/shell.ts`), which read the page's

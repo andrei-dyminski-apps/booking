@@ -94,12 +94,23 @@ test(
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 
-    await page.getByRole("combobox", { name: "Sort by" }).click();
-    await page.getByRole("option", { name: "Price: low to high" }).click();
+    const sort = page.getByRole("combobox", { name: "Sort by" });
+    const sortValue = sort.locator("[data-slot='select-value']");
+    await expect(sortValue).toHaveText("Created");
+    await sort.click();
+    await expect(page.getByRole("option")).toHaveText([
+      "Created",
+      "Created",
+      "Price",
+      "Price",
+    ]);
+    await page.getByRole("option", { name: "Price, ascending" }).click();
 
     const ordered = `/listings?minPrice=${String(dollars)}&maxPrice=${String(dollars)}.20&sort=priceAsc`;
 
     await expect(page).toHaveURL(ordered);
+    await expect(sortValue).toHaveText("Price");
+    await expect(sort).toHaveAccessibleDescription("Price, ascending");
     await expectFirstStay(page, cheapest.title);
     await pages.check();
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { useEventListener } from "@repo/ui/hooks/use-event-listener";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -75,15 +76,13 @@ export const FiltersDialog = ({
 }) => {
   const [open, setOpen] = useState(false);
 
+  useEventListener(externalTriggerId, (event) => {
+    event.preventDefault();
+    setOpen(true);
+  });
+
   useEffect(() => {
     if (externalTriggerId === undefined) return;
-
-    const openDialog = (event: Event) => {
-      event.preventDefault();
-      setOpen(true);
-    };
-
-    window.addEventListener(externalTriggerId, openDialog);
 
     let frame: number | undefined;
     const hash = `#${externalTriggerId}`;
@@ -100,7 +99,6 @@ export const FiltersDialog = ({
     }
 
     return () => {
-      window.removeEventListener(externalTriggerId, openDialog);
       if (frame !== undefined) window.cancelAnimationFrame(frame);
     };
   }, [externalTriggerId]);

@@ -93,9 +93,12 @@ export function sideTabs(
   }));
 }
 
-const SORT_LABELS: Record<WaitlistSort, string> = {
-  checkInAsc: "Check-in: earliest",
-  newest: "Joined most recently",
+const SORT_OPTIONS: Record<
+  WaitlistSort,
+  Pick<SortOption, "label" | "direction">
+> = {
+  checkInAsc: { label: "Check-in", direction: "asc" },
+  newest: { label: "Date joined", direction: "desc" },
 };
 
 /** The default `waitlistDemandQuerySchema` writes, needed before the query is parsed. */
@@ -110,7 +113,7 @@ export function sortOptions(values: WaitlistValues): SortOption[] {
 
   return waitlistSortSchema.options.map((value) => ({
     value,
-    label: SORT_LABELS[value],
+    ...SORT_OPTIONS[value],
     href: waitlistHref({
       ...values,
       sort: value === DEFAULT_SORT ? "" : value,

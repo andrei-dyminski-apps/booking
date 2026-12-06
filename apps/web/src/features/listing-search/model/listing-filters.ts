@@ -72,15 +72,14 @@ export function withoutListingFilters<Values extends ListingFilterValues>(
   };
 }
 
-/**
- * How each ordering reads on the screen. The names of the contract say what is compared
- * and in which direction; these say what a visitor is choosing between.
- */
-const SORT_LABELS: Record<ListingSort, string> = {
-  newest: "Newest",
-  oldest: "Oldest",
-  priceAsc: "Price: low to high",
-  priceDesc: "Price: high to low",
+const SORT_OPTIONS: Record<
+  ListingSort,
+  Pick<SortOption, "label" | "direction">
+> = {
+  newest: { label: "Created", direction: "desc" },
+  oldest: { label: "Created", direction: "asc" },
+  priceAsc: { label: "Price", direction: "asc" },
+  priceDesc: { label: "Price", direction: "desc" },
 };
 
 /**
@@ -95,9 +94,8 @@ const DEFAULT_SORT: ListingSort = "newest";
  * written by `href` — the slice's own link builder.
  *
  * The set is `listingSortSchema.options` rather than a list written out here, so a fifth
- * ordering added to the contract appears on both screens with a label and nothing else to
- * remember. The default leaves no trace in the URL, so `href` is handed a blank for it
- * rather than the name the schema would have chosen anyway.
+ * ordering added to the contract needs a field label and a direction. The default
+ * leaves no trace in the URL, so `href` is handed a blank for it.
  */
 export function listingSortOptions<Values extends ListingFilterValues>(
   values: Values,
@@ -107,7 +105,7 @@ export function listingSortOptions<Values extends ListingFilterValues>(
 
   return listingSortSchema.options.map((value) => ({
     value,
-    label: SORT_LABELS[value],
+    ...SORT_OPTIONS[value],
     href: href({ ...values, sort: value === DEFAULT_SORT ? "" : value }),
     current: value === current,
   }));

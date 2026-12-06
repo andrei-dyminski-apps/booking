@@ -1,6 +1,10 @@
 "use client";
 
-import { ArrowDownWideNarrowIcon } from "lucide-react";
+import {
+  ArrowDownWideNarrowIcon,
+  ArrowUpDownIcon,
+  ArrowUpNarrowWideIcon,
+} from "lucide-react";
 import { FieldError } from "@repo/ui/components/field";
 import {
   Select,
@@ -20,8 +24,14 @@ import { useSearchNavigation } from "./search-navigation";
 export type SortOption = {
   value: string;
   label: string;
+  direction: "asc" | "desc";
   href: string;
   current: boolean;
+};
+
+const DIRECTIONS = {
+  asc: { icon: ArrowUpNarrowWideIcon, label: "ascending" },
+  desc: { icon: ArrowDownWideNarrowIcon, label: "descending" },
 };
 
 /**
@@ -55,13 +65,17 @@ export const SortSelect = ({
 }) => {
   const navigate = useSearchNavigation();
   const hrefs = new Map(options.map((option) => [option.value, option.href]));
+  const current = options.find((option) => option.current);
+  const SortIcon = current
+    ? DIRECTIONS[current.direction].icon
+    : ArrowUpDownIcon;
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1">
       <Select
         // Null rather than a value the contract refused: the parse has already refused the
         // search, and marking one of the options as chosen would state the opposite.
-        value={options.find((option) => option.current)?.value ?? null}
+        value={current?.value ?? null}
         items={Object.fromEntries(
           options.map((option) => [option.value, option.label]),
         )}
@@ -71,17 +85,43 @@ export const SortSelect = ({
           if (href !== undefined) navigate(href);
         }}
       >
-        <SelectTrigger size="sm" aria-label={label}>
-          <ArrowDownWideNarrowIcon className="size-3.5 text-muted-foreground" />
-          <SelectValue placeholder={label} />
+        <SelectTrigger
+          size="sm"
+          aria-label={label}
+          aria-description={
+            current
+              ? `${current.label}, ${DIRECTIONS[current.direction].label}`
+              : undefined
+          }
+          className="max-w-full *:data-[slot=select-value]:block"
+        >
+          <SortIcon aria-hidden className="size-3.5 text-muted-foreground" />
+          <SelectValue className="min-w-0 truncate" placeholder={label} />
         </SelectTrigger>
 
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
+        <SelectContent
+          alignItemWithTrigger={false}
+          align="start"
+          className="w-max max-w-(--available-width) min-w-(--anchor-width)"
+        >
+          {options.map(({ value, label, direction }) => {
+            const { icon: DirectionIcon, label: directionLabel } =
+              DIRECTIONS[direction];
+
+            return (
+              <SelectItem
+                key={value}
+                value={value}
+                aria-label={`${label}, ${directionLabel}`}
+              >
+                <DirectionIcon
+                  aria-hidden
+                  className="size-3.5 text-muted-foreground"
+                />
+                {label}
+              </SelectItem>
+            );
+          })}
         </SelectContent>
       </Select>
 

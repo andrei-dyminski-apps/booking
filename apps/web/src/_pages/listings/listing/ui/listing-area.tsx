@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useIntersectionObserver } from "@repo/ui/hooks/use-intersection-observer";
 import { APPROXIMATE_LOCATION_RADIUS_M, type Listing } from "@repo/contracts";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
@@ -27,29 +28,18 @@ export const ListingArea = ({
   apiKey: string;
   location: Listing["location"];
 }) => {
-  const frame = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const canShowMap = Math.abs(location.latitude) <= MAX_AREA_CENTER_LATITUDE;
 
-  useEffect(() => {
-    const element = frame.current;
-    if (!canShowMap || element === null) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setNear(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "200px" },
-    );
-    observer.observe(element);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [canShowMap]);
+  const { ref: frame } = useIntersectionObserver(
+    (entries, observer) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setNear(true);
+        observer.disconnect();
+      }
+    },
+    { rootMargin: "200px" },
+  );
 
   const fallback = (
     <p role="status" className="text-sm text-muted-foreground">
@@ -69,7 +59,7 @@ export const ListingArea = ({
       </div>
       {canShowMap ? (
         <div
-          ref={frame}
+          ref={near ? null : frame}
           className="aspect-video w-full overflow-hidden rounded-lg border"
         >
           {near && (

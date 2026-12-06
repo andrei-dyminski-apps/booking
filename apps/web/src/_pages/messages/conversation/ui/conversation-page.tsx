@@ -146,7 +146,11 @@ export const ConversationPage = async ({
             </ol>
 
             {conversation.unread && newestShown !== undefined && (
-              <MarkRead conversationId={id} upTo={newestShown.createdAt} />
+              <MarkRead
+                key={`${id}:${newestShown.createdAt}`}
+                conversationId={id}
+                upTo={newestShown.createdAt}
+              />
             )}
           </div>
         </>

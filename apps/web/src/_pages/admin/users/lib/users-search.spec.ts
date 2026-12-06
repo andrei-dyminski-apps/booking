@@ -134,13 +134,15 @@ describe("sortOptions", () => {
     expect(options).toEqual([
       {
         value: "newest",
-        label: "Joined most recently",
+        label: "Date joined",
+        direction: "desc",
         href: "/admin/users?role=USER",
         current: true,
       },
       {
         value: "oldest",
-        label: "Joined first",
+        label: "Date joined",
+        direction: "asc",
         href: "/admin/users?role=USER&sort=oldest",
         current: false,
       },

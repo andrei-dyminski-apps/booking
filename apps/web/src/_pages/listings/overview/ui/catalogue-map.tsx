@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type RefObject } from "react";
+import { useState, type RefObject } from "react";
+import { useEventListener } from "@repo/ui/hooks/use-event-listener";
 import {
   AdvancedMarker,
   APILoadingStatus,
@@ -174,21 +175,8 @@ const PriceMarker = ({
   const title = `${listing.title}, ${price} a night`;
   const [ref, marker] = useAdvancedMarkerRef();
 
-  useEffect(() => {
-    if (marker === null) return;
-
-    const focus = () => onFocus(listing.id);
-
-    const blur = () => onFocus(null);
-
-    marker.addEventListener("focusin", focus);
-    marker.addEventListener("focusout", blur);
-
-    return () => {
-      marker.removeEventListener("focusin", focus);
-      marker.removeEventListener("focusout", blur);
-    };
-  }, [marker, listing.id, onFocus]);
+  useEventListener("focusin", () => onFocus(listing.id), marker);
+  useEventListener("focusout", () => onFocus(null), marker);
 
   const label = (
     <span

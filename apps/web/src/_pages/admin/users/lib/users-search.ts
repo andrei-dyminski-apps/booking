@@ -91,9 +91,12 @@ export const statusOptions = userStatusSchema.options.map((value) => ({
   label: STATUS_LABELS[value],
 }));
 
-const SORT_LABELS: Record<UserSort, string> = {
-  newest: "Joined most recently",
-  oldest: "Joined first",
+const SORT_OPTIONS: Record<
+  UserSort,
+  Pick<SortOption, "label" | "direction">
+> = {
+  newest: { label: "Date joined", direction: "desc" },
+  oldest: { label: "Date joined", direction: "asc" },
 };
 
 /** The default `userQuerySchema` writes, known here before the query is parsed. */
@@ -105,7 +108,7 @@ export function sortOptions(values: FilterValues): SortOption[] {
 
   return userSortSchema.options.map((value) => ({
     value,
-    label: SORT_LABELS[value],
+    ...SORT_OPTIONS[value],
     href: usersHref({ ...values, sort: value === DEFAULT_SORT ? "" : value }),
     current: value === current,
   }));

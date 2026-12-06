@@ -15,7 +15,7 @@ import type { MapListing } from "./map-listing";
 
 /** An empty page and no area in the address: the whole world, to pan from. */
 export const WORLD_CENTER = { lat: 20, lng: 0 };
-export const WORLD_ZOOM = 2;
+export const WORLD_ZOOM = 3;
 
 const WRITE_DELAY_MS = 500;
 const CAMERA_KEYS = new Set([
