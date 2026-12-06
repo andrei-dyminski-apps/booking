@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "#components/button";
+import { useClipboard } from "#hooks/use-clipboard";
 
 function CopyButton({
   value,
@@ -12,23 +12,13 @@ function CopyButton({
   value: string;
   label?: string;
 }) {
-  const [result, setResult] = useState<{ value: string } | null>(null);
-  const copied = result?.value === value;
-
-  useEffect(() => {
-    if (result === null) return;
-
-    const timeout = setTimeout(() => setResult(null), 2_000);
-
-    return () => clearTimeout(timeout);
-  }, [result]);
+  const { copiedValue, copyText } = useClipboard(2_000);
+  const copied = copiedValue === value;
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(value);
-      setResult({ value });
+      await copyText(value);
     } catch {
-      setResult(null);
       toast.error("Could not copy to clipboard.");
     }
   };

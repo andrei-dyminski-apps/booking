@@ -8,11 +8,11 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   useTransition,
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { useMediaQuery } from "@repo/ui/hooks/use-media-query";
 import { ListIcon, MapIcon } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
 import { Skeleton } from "@repo/ui/components/skeleton";
@@ -35,15 +35,6 @@ const CatalogueMap = dynamic(
 
 /** Tailwind's `lg`, where the list and the map stand side by side. */
 const WIDE = "(min-width: 64rem)";
-
-function subscribeToWidth(onChange: () => void): () => void {
-  const query = window.matchMedia(WIDE);
-  query.addEventListener("change", onChange);
-
-  return () => {
-    query.removeEventListener("change", onChange);
-  };
-}
 
 /**
  * The catalogue with a map: the list and the map side by side on a wide screen, and on a
@@ -82,11 +73,7 @@ export const CatalogueLayout = ({
   const [hovered, hover] = useState<string | null>(null);
   const [focused, focus] = useState<string | null>(null);
   const [view, setView] = useState<"list" | "map">("list");
-  const wide = useSyncExternalStore(
-    subscribeToWidth,
-    () => window.matchMedia(WIDE).matches,
-    () => false,
-  );
+  const wide = useMediaQuery(WIDE);
   const [drawn, setDrawn] = useState(false);
   const visible = wide || view === "map";
   const highlight = useMemo(

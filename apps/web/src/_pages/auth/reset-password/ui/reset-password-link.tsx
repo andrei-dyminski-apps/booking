@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useEventListener } from "@repo/ui/hooks/use-event-listener";
 import { passwordResetTokenSchema } from "@repo/contracts";
 import { FieldError } from "@repo/ui/components/field";
 import { ApiResponseError, ApiUnreachableError, authApi } from "#shared/api";
@@ -12,44 +13,41 @@ type LinkStatus = { token: string } | "checking" | "invalid" | "unavailable";
 
 export const ResetPasswordLink = () => {
   const [status, setStatus] = useState<LinkStatus>("checking");
+  const pending = useRef<AbortController | null>(null);
+
+  const checkCurrentLink = useCallback(() => {
+    pending.current?.abort();
+    const abort = new AbortController();
+    pending.current = abort;
+    const fragment = window.location.hash;
+
+    checkLink(fragment, abort.signal).then(
+      (next) => {
+        if (!abort.signal.aborted && window.location.hash === fragment)
+          setStatus(next);
+      },
+      (error: unknown) => {
+        // A drift from the contract belongs to the error boundary, which a rejection
+        // outside a render never reaches.
+        if (!abort.signal.aborted)
+          setStatus(() => {
+            throw error;
+          });
+      },
+    );
+  }, []);
+
+  useEventListener("hashchange", () => {
+    setStatus("checking");
+    checkCurrentLink();
+  });
 
   useEffect(() => {
-    let pending: AbortController | undefined;
-
-    function checkCurrentLink() {
-      pending?.abort();
-      const abort = new AbortController();
-      pending = abort;
-      const fragment = window.location.hash;
-
-      checkLink(fragment, abort.signal).then(
-        (next) => {
-          if (!abort.signal.aborted && window.location.hash === fragment)
-            setStatus(next);
-        },
-        (error: unknown) => {
-          // A drift from the contract belongs to the error boundary, which a rejection
-          // outside a render never reaches.
-          if (!abort.signal.aborted)
-            setStatus(() => {
-              throw error;
-            });
-        },
-      );
-    }
-
-    function onHashChange() {
-      setStatus("checking");
-      checkCurrentLink();
-    }
-
-    window.addEventListener("hashchange", onHashChange);
     checkCurrentLink();
     return () => {
-      window.removeEventListener("hashchange", onHashChange);
-      pending?.abort();
+      pending.current?.abort();
     };
-  }, []);
+  }, [checkCurrentLink]);
 
   if (typeof status === "object")
     return <ResetPasswordForm key={status.token} token={status.token} />;

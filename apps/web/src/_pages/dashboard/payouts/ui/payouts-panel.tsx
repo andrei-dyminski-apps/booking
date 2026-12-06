@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
+import { useLatest } from "@repo/ui/hooks/use-latest";
 import {
   loadConnectAndInitialize,
   type AppearanceOptions,
@@ -50,11 +51,7 @@ export const PayoutsPanel = ({
   const [connect, setConnect] = useState<StripeConnectInstance | null>(null);
   // Read by the effect that makes the instance, which must not run again on a theme change:
   // the instance is born in the current theme rather than drawn in the light one first.
-  const theme = useRef(resolvedTheme);
-
-  useEffect(() => {
-    theme.current = resolvedTheme;
-  }, [resolvedTheme]);
+  const theme = useLatest(resolvedTheme);
 
   const checkWithStripe = useCallback(async () => {
     try {
@@ -100,7 +97,7 @@ export const PayoutsPanel = ({
       instance?.logout().catch(() => undefined);
       setConnect(null);
     };
-  }, [publishableKey]);
+  }, [publishableKey, theme]);
 
   // A theme switched later: the one option the instance takes a change of after it was made.
   useEffect(() => {
