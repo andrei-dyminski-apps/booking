@@ -178,6 +178,8 @@ pnpm lint:fix                          # from the root: the generator formats it
 
 The import is per file — `@repo/ui/components/dialog`; inside the package the components reach each other through the `imports` map (`#components/button`, `#lib/utils`). The theme is switched by `next-themes` through a class on `<html>`.
 
+The frontend uses ReactUse hooks for media queries, DOM observers, event listeners, and clipboard writes.
+
 ### Screens
 
 Routing belongs to Next.js and everything else to Feature-Sliced Design, so each file under `apps/web/app` is a one-line re-export of a slice in `apps/web/src/_pages` — the rules are in [`apps/web/CLAUDE.md`](apps/web/CLAUDE.md).

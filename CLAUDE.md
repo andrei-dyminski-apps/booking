@@ -10,6 +10,8 @@ are the inventory.
 
 Node 26 (`engines` and `devEngines.runtime`), the same in CI, on Railway and on Vercel (`engines` of `apps/web`), the package manager is **pnpm 12** (`packageManager` in the root `package.json`).
 
+`apps/web` and `@repo/ui` use ReactUse (`@reactuses/core`) for browser hooks. Import each hook from its package subpath, for example `@reactuses/core/useBreakpoints`. A width that changes rendered markup goes through `useBreakpoints`, which is built on `useSyncExternalStore`, rather than `useMediaQuery`, which starts every mount from its default and corrects it in an effect.
+
 ## Commands
 
 Everything runs **from the repository root**, through turbo:

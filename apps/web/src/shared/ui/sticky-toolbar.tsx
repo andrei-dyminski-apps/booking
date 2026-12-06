@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { useResizeObserver } from "@reactuses/core/useResizeObserver";
 
 const HEIGHT_PROPERTY = "--sticky-toolbar-height";
 
@@ -18,19 +19,19 @@ export const StickyToolbar = ({
 }) => {
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useResizeObserver(ref, () => {
     const element = ref.current;
     if (element === null) return;
 
-    const root = document.documentElement;
-    const observer = new ResizeObserver(() => {
-      root.style.setProperty(HEIGHT_PROPERTY, `${element.offsetHeight}px`);
-    });
-    observer.observe(element);
+    document.documentElement.style.setProperty(
+      HEIGHT_PROPERTY,
+      `${element.offsetHeight}px`,
+    );
+  });
 
+  useEffect(() => {
     return () => {
-      observer.disconnect();
-      root.style.removeProperty(HEIGHT_PROPERTY);
+      document.documentElement.style.removeProperty(HEIGHT_PROPERTY);
     };
   }, []);
 

@@ -45,6 +45,7 @@
   "dependencies": {
     "@date-fns/tz": "^1.5.0",
     "@hookform/resolvers": "^7.0.6",
+    "@reactuses/core": "6.7.0",
     "@repo/contracts": "workspace:^",
     "@repo/ui": "workspace:*",
     "@stripe/connect-js": "^3.5.0",

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef, useState } from "react";
+import { useEventListener } from "@reactuses/core/useEventListener";
+import { useIntersectionObserver } from "@reactuses/core/useIntersectionObserver";
 import { conversationsApi } from "#shared/api";
 
 /**
@@ -9,6 +11,7 @@ import { conversationsApi } from "#shared/api";
  * between the render and here stays news. A write of its own rather than a side effect of
  * the server render: a render can be a prefetch nobody looked at, and a thread marked read
  * by a hover would be news lost. The page only mounts this while the thread is unread.
+ * It keys the mark by the conversation and `upTo` so each newly drawn message gets a fresh watch.
  *
  * **Only once the end of the thread is on the screen.** What this renders is an empty mark
  * the page places right after the newest message, and the call waits for it to enter the
@@ -33,39 +36,31 @@ export const MarkRead = ({
   upTo: string;
 }) => {
   const end = useRef<HTMLDivElement>(null);
+  const onScreen = useRef(false);
+  const [visibilityListener] = useState(() => new AbortController());
 
-  useEffect(() => {
-    const target = end.current;
-
-    if (target === null) return;
-
-    let onScreen = false;
-
+  const stopObserving = useIntersectionObserver(end, (entries) => {
     // One callback may carry several entries for the one target; the last is the latest.
-    const observer = new IntersectionObserver((entries) => {
-      onScreen = entries.at(-1)?.isIntersecting ?? onScreen;
-      settle();
-    });
+    onScreen.current = entries.at(-1)?.isIntersecting ?? onScreen.current;
+    settle();
+  });
 
-    const stop = () => {
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", settle);
-    };
+  function settle() {
+    if (
+      visibilityListener.signal.aborted ||
+      !onScreen.current ||
+      document.visibilityState !== "visible"
+    )
+      return;
 
-    function settle() {
-      if (!onScreen || document.visibilityState !== "visible") return;
+    stopObserving();
+    visibilityListener.abort();
+    conversationsApi.markRead(conversationId, { upTo }).catch(() => undefined);
+  }
 
-      stop();
-      conversationsApi
-        .markRead(conversationId, { upTo })
-        .catch(() => undefined);
-    }
-
-    observer.observe(target);
-    document.addEventListener("visibilitychange", settle);
-
-    return stop;
-  }, [conversationId, upTo]);
+  useEventListener("visibilitychange", settle, () => document, {
+    signal: visibilityListener.signal,
+  });
 
   return <div ref={end} aria-hidden />;
 };

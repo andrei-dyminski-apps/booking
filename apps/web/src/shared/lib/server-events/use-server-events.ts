@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
+import { useLatest } from "@reactuses/core/useLatest";
 import type { ServerEventListener } from "../../api";
 
 /**
@@ -12,11 +13,7 @@ import type { ServerEventListener } from "../../api";
  * function every render — neither resubscribes nor is called stale.
  */
 export function useServerEvents(listener: ServerEventListener): void {
-  const latest = useRef(listener);
-
-  useEffect(() => {
-    latest.current = listener;
-  });
+  const latest = useLatest(listener);
 
   // The stream is imported when the first listener mounts rather than with this hook. The
   // shell's badges reach the hook on every page, a stranger's included, and the module
@@ -48,5 +45,5 @@ export function useServerEvents(listener: ServerEventListener): void {
       unmounted = true;
       unsubscribe?.();
     };
-  }, []);
+  }, [latest]);
 }

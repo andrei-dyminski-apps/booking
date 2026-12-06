@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useIntersectionObserver } from "@reactuses/core/useIntersectionObserver";
 import { APPROXIMATE_LOCATION_RADIUS_M, type Listing } from "@repo/contracts";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
@@ -31,25 +32,16 @@ export const ListingArea = ({
   const [near, setNear] = useState(false);
   const canShowMap = Math.abs(location.latitude) <= MAX_AREA_CENTER_LATITUDE;
 
-  useEffect(() => {
-    const element = frame.current;
-    if (!canShowMap || element === null) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setNear(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "200px" },
-    );
-    observer.observe(element);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [canShowMap]);
+  useIntersectionObserver(
+    canShowMap && !near ? frame : null,
+    (entries, observer) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setNear(true);
+        observer.disconnect();
+      }
+    },
+    { rootMargin: "200px" },
+  );
 
   const fallback = (
     <p role="status" className="text-sm text-muted-foreground">
