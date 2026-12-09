@@ -6,6 +6,10 @@ const nextConfig = {
   // The instructions of this repository live in the root CLAUDE.md and .claude/rules,
   // and a second set generated next to them is a copy nobody updates.
   agentRules: false,
+  // Memoizes components and hooks at build time, so a state change high in a screen (the
+  // catalogue's hover highlight) re-renders what reads it rather than everything beneath.
+  // The React Compiler rules of the ESLint preset keep the code within what it compiles.
+  reactCompiler: true,
   // `next start` keeps the Data Cache in `.next/cache` across restarts, so a server started
   // on another database would serve the reads an earlier one cached — the browser suite's
   // stack reseeds on every run. With this set the fetches' cache lives in the process alone:
