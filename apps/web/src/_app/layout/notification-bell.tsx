@@ -8,6 +8,7 @@ import { Button } from "@repo/ui/components/button";
 import {
   Popover,
   PopoverContent,
+  PopoverTitle,
   PopoverTrigger,
 } from "@repo/ui/components/popover";
 import { toast } from "@repo/ui/components/sonner";
@@ -85,7 +86,7 @@ export const NotificationBell = () => {
 
       <PopoverContent align="end" className="w-80 gap-1 p-1.5">
         <div className="flex items-center justify-between gap-2 px-2 py-1">
-          <span className="font-medium">Notifications</span>
+          <PopoverTitle>Notifications</PopoverTitle>
           {count > 0 && (
             <Button variant="ghost" size="sm" onClick={markAllRead}>
               Mark all as read

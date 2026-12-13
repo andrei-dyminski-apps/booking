@@ -25,7 +25,7 @@ export const Pager = ({
   if (nextHref === null && firstHref === null) return null;
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center justify-center gap-2">
       {nextHref !== null && (
         <ButtonLink href={nextHref} variant="outline">
           Next page

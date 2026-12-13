@@ -69,7 +69,7 @@ export const GuestReviewsPage = async ({
           <ReviewSummary summary={page.summary} />
 
           {page.items.length > 0 && (
-            <ul role="list" className="flex flex-col gap-3">
+            <ul role="list" className="grid gap-3 *:grid lg:grid-cols-2">
               {page.items.map((review) => (
                 <li key={review.id}>
                   <ReviewCard

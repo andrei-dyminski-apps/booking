@@ -18,8 +18,8 @@ export const PaymentsSkeleton = () => (
       <Skeleton className="h-4 w-full max-w-xl" />
     </div>
 
-    <div className="flex flex-col gap-4">
-      {[0, 1, 2].map((index) => (
+    <div className="grid gap-4 lg:grid-cols-2">
+      {[0, 1, 2, 3].map((index) => (
         <Skeleton key={index} className="h-40 w-full rounded-xl" />
       ))}
     </div>

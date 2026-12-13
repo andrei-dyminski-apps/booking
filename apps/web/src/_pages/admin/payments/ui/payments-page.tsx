@@ -178,7 +178,7 @@ const SetAsideItems = ({
   switch (result.list) {
     case "events":
       return (
-        <ul role="list" className="flex flex-col gap-4">
+        <ul role="list" className="grid gap-4 *:grid lg:grid-cols-2">
           {result.page.items.map((event) => (
             <li key={event.id}>
               <FailedEventCard event={event} readerTimeZone={zone} />
@@ -188,7 +188,7 @@ const SetAsideItems = ({
       );
     case "bounced":
       return (
-        <ul role="list" className="flex flex-col gap-4">
+        <ul role="list" className="grid gap-4 *:grid lg:grid-cols-2">
           {result.page.items.map((failure) => (
             <li key={failure.refundId}>
               <RefundFailureCard failure={failure} readerTimeZone={zone} />
@@ -199,7 +199,7 @@ const SetAsideItems = ({
     case "stuck-refunds":
     case "stuck-payouts":
       return (
-        <ul role="list" className="flex flex-col gap-4">
+        <ul role="list" className="grid gap-4 *:grid lg:grid-cols-2">
           {result.page.items.map((stuck) => (
             <li key={stuck.booking.id}>
               <StuckStayCard stuck={stuck} readerTimeZone={zone} />
