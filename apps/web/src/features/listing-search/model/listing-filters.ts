@@ -76,8 +76,8 @@ const SORT_OPTIONS: Record<
   ListingSort,
   Pick<SortOption, "label" | "direction">
 > = {
-  newest: { label: "Created", direction: "desc" },
   oldest: { label: "Created", direction: "asc" },
+  newest: { label: "Created", direction: "desc" },
   priceAsc: { label: "Price", direction: "asc" },
   priceDesc: { label: "Price", direction: "desc" },
 };

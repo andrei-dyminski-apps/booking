@@ -161,8 +161,8 @@ describe("sortOptions", () => {
     ).toEqual([
       ["newest", `/admin?ownerId=${OWNER_ID}`, true],
       ["oldest", `/admin?ownerId=${OWNER_ID}&sort=oldest`, false],
-      ["priceAsc", `/admin?ownerId=${OWNER_ID}&sort=priceAsc`, false],
       ["priceDesc", `/admin?ownerId=${OWNER_ID}&sort=priceDesc`, false],
+      ["priceAsc", `/admin?ownerId=${OWNER_ID}&sort=priceAsc`, false],
     ]);
   });
 

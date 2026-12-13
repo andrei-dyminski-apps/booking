@@ -279,22 +279,22 @@ describe("sortOptions", () => {
     expect(options.map((option) => option.value)).toEqual([
       "newest",
       "oldest",
-      "priceAsc",
       "priceDesc",
+      "priceAsc",
     ]);
     expect(options.filter((option) => option.current)).toHaveLength(1);
     expect(options[0]?.current).toBe(true);
   });
 
   it("keeps the default out of the URL and spells the other three out", () => {
-    const [newest, , priceAsc] = sortOptions(NO_FILTERS);
+    const [newest, , , priceAsc] = sortOptions(NO_FILTERS);
 
     expect(newest?.href).toBe("/listings");
     expect(priceAsc?.href).toBe("/listings?sort=priceAsc");
   });
 
   it("keeps the filters and drops the cursor: a cursor names a place in one ordering", () => {
-    const [, , , priceDesc] = sortOptions({
+    const [, , priceDesc] = sortOptions({
       ...NO_FILTERS,
       guests: "3",
       sort: "priceAsc",
@@ -550,7 +550,7 @@ describe("the map's area", () => {
     expect(catalogueHref(values)).toBe(
       "/listings?bounds=38.7%2C-9.2%2C38.8%2C-9.1",
     );
-    expect(sortOptions(values)[2]?.href).toBe(
+    expect(sortOptions(values)[3]?.href).toBe(
       "/listings?bounds=38.7%2C-9.2%2C38.8%2C-9.1&sort=priceAsc",
     );
   });
