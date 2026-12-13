@@ -28,6 +28,8 @@ import {
 } from "../lib/use-catalogue-camera";
 import { PriceMarkerOverlay } from "./price-marker-overlay";
 
+const MIN_ZOOM = 3;
+
 // Changing the offset reopens vis.gl's InfoWindow and emits a close in between.
 const INFO_WINDOW_OFFSET: [number, number] = [0, -32];
 
@@ -104,6 +106,7 @@ function CatalogueMapContent({
       className="size-full"
       defaultCenter={WORLD_CENTER}
       defaultZoom={WORLD_ZOOM}
+      minZoom={MIN_ZOOM}
       {...(mapId === null
         ? {}
         : { mapId, renderingType: RenderingType.RASTER })}
