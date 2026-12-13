@@ -177,7 +177,12 @@ export const CatalogueLayout = ({
             aria-label="Map of the stays"
             inert={searchPending}
             className={cn(
-              "h-[70dvh] overflow-hidden rounded-xl border lg:sticky lg:top-[calc(var(--app-header-height)+var(--sticky-toolbar-height,0px)+1rem)] lg:h-[calc(100dvh-var(--app-header-height)-var(--sticky-toolbar-height,0px)-2rem)]",
+              "h-[70dvh] overflow-hidden rounded-xl border",
+              // Wide: sticks 1rem below the toolbar and ends 1rem above the viewport's
+              // bottom. The height is fixed rather than tied to the scroll, so at the end of
+              // the list the grid row carries the map up with it, bottoms level.
+              "lg:sticky lg:top-[calc(var(--app-header-height)+var(--sticky-toolbar-height,0px)+1rem)]",
+              "lg:h-[calc(100dvh-var(--app-header-height)-var(--sticky-toolbar-height,0px)-2rem)]",
               view === "list" && "max-lg:hidden",
             )}
           >

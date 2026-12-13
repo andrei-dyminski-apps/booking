@@ -43,7 +43,7 @@ export function ConfirmEmailForm({ change = false }: { change?: boolean }) {
   }
 
   return (
-    <section className="mx-auto grid max-w-md gap-4">
+    <section className="mx-auto grid w-full max-w-md gap-4">
       <h1 className="text-2xl font-semibold">
         {confirmed ? "Email confirmed" : "Confirm your email address"}
       </h1>

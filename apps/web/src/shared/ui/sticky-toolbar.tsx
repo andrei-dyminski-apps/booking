@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useCssVariable } from "@repo/ui/hooks/use-css-variable";
 import { useResizeObserver } from "@repo/ui/hooks/use-resize-observer";
-
-const HEIGHT_PROPERTY = "--sticky-toolbar-height";
+import { useStickyMarker } from "@repo/ui/hooks/use-sticky-marker";
 
 /**
- * A bar that sticks under the header and tells the document how tall it is, so the page's
- * `scroll-padding-top` keeps a focused or linked element from scrolling in under it. Its
- * height is not fixed: the chips wrap onto a line of their own and refusals add more.
+ * A bar that sticks under the header and publishes its height as
+ * `--sticky-toolbar-height`. That lets `scroll-padding-top` account for wrapping filter
+ * chips and error messages, and lets a column beside the list stick under the bar.
+ *
+ * `data-stuck` may restyle the bar but not resize it: if its size changed on sticking,
+ * the content below would move, scroll anchoring would scroll the page back, the bar
+ * would come unstuck and the two would flip each other on every frame.
  */
 export const StickyToolbar = ({
   className,
@@ -17,51 +21,11 @@ export const StickyToolbar = ({
   className: string;
   children: ReactNode;
 }) => {
-  const markerRef = useRef<HTMLSpanElement>(null);
+  const markerRef = useStickyMarker();
+  const setHeight = useCssVariable("--sticky-toolbar-height");
   const ref = useResizeObserver<HTMLDivElement>((element) => {
-    document.documentElement.style.setProperty(
-      HEIGHT_PROPERTY,
-      `${element.offsetHeight}px`,
-    );
+    setHeight(`${element.offsetHeight}px`);
   });
-
-  useEffect(() => {
-    return () => {
-      document.documentElement.style.removeProperty(HEIGHT_PROPERTY);
-    };
-  }, []);
-
-  useEffect(() => {
-    const marker = markerRef.current;
-    const toolbar = marker?.parentElement;
-    if (!marker || !toolbar) return;
-
-    let observer: IntersectionObserver | undefined;
-
-    const observe = () => {
-      observer?.disconnect();
-      const top = Number.parseFloat(getComputedStyle(toolbar).top);
-      // Observe a narrow strip at the sticky inset so leaving either edge clears the border.
-      const rootTop = Math.floor(top) - 1;
-      const rootBottom = Math.ceil(top) + 2;
-      observer = new IntersectionObserver(
-        ([entry]) =>
-          toolbar.toggleAttribute("data-stuck", entry?.intersectionRatio === 1),
-        {
-          rootMargin: `${-rootTop}px 0px ${rootBottom - document.documentElement.clientHeight}px`,
-          threshold: 1,
-        },
-      );
-      observer.observe(marker);
-    };
-
-    observe();
-    window.addEventListener("resize", observe);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("resize", observe);
-    };
-  }, []);
 
   return (
     <div ref={ref} className={className}>
