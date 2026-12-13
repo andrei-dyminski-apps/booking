@@ -3,7 +3,7 @@ import { expect, test } from "../support/fixtures";
 import { registerThroughForm, signInThroughForm } from "../support/session";
 import { sidebarLink } from "../support/shell";
 
-test("the admin finds a user through the filtered list, blocks them, and they can no longer sign in", async ({
+test("the admin finds a user through the filtered list, blocks their sign-in and restores it by unblocking them", async ({
   page,
   pages,
   another,
@@ -75,5 +75,17 @@ test("the admin finds a user through the filtered list, blocks them, and they ca
     refused.getByText("This account has been blocked"),
   ).toBeVisible();
   await expect(refused).toHaveURL("/login");
+  await pages.check(refused);
+
+  await page.getByRole("button", { name: "Unblock" }).click();
+  await expect(page.getByText("Blocked", { exact: true })).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Block", exact: true }),
+  ).toBeVisible();
+  await pages.check();
+
+  await signInThroughForm(refused, user);
+  await expect(refused).toHaveURL("/profile");
+  await expect(refused.getByText(user.email, { exact: true })).toBeVisible();
   await pages.check(refused);
 });

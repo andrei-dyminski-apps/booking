@@ -5,7 +5,7 @@ import { signInThroughForm, signInToListing } from "../support/session";
 import { dayIn, holdAndPay } from "../support/stay";
 
 test(
-  "a guest books a host's listing, the host's bell counts the notices, the page lists them and marking all read clears the count",
+  "a guest books a host's listing, the host's bell counts the notices, the host marks them read and follows a payment notice to the stay",
   { tag: EVERY_TARGET },
   async ({ page, pages, arrange, another }) => {
     const listing = await arrange.listing({ pricePerNightCents: 6_000 });
@@ -51,6 +51,7 @@ test(
       to: dayIn(listing.timeZone, 41),
       total: "$60.00",
     });
+    const paidStay = new URL(page.url()).pathname;
 
     // Without a reload, on the bell and in the list.
     await expect(bell).toHaveAccessibleName(
@@ -77,6 +78,44 @@ test(
     if (!live) await expect(bell).toHaveAccessibleName("Notifications");
     await expect(feed.filter({ hasText: "(unread)" })).toHaveCount(0);
     await expect(feed).toHaveCount(2);
+    await pages.check(hostPage);
+
+    await bell.click();
+    const payment = hostPage
+      .getByRole("dialog", { name: "Notifications" })
+      .getByRole("link", { name: /^A stay was paid for/ })
+      .filter({ hasText: listing.title });
+    await expect(payment).toBeVisible();
+    await pages.check(hostPage);
+    await payment.click();
+
+    await expect(
+      hostPage.getByRole("heading", { level: 1, name: "Hosting" }),
+    ).toBeVisible();
+    await expect(
+      hostPage.getByRole("link", {
+        name: `Listing: ${listing.title} — remove this filter`,
+        exact: true,
+      }),
+    ).toBeVisible();
+    const stay = hostPage
+      .getByRole("main")
+      .getByRole("listitem")
+      .filter({
+        has: hostPage.getByRole("link", { name: listing.title, exact: true }),
+      });
+    await expect(stay.getByText("Confirmed", { exact: true })).toBeVisible();
+    await expect(stay).toContainText("$60.00");
+    await pages.check(hostPage);
+    await stay.getByRole("link", { name: "Details" }).click();
+
+    await expect(hostPage).toHaveURL(paidStay);
+    await expect(
+      hostPage.getByRole("link", { name: listing.title }),
+    ).toBeVisible();
+    await expect(
+      hostPage.getByText("Confirmed", { exact: true }),
+    ).toBeVisible();
     await pages.check(hostPage);
   },
 );
