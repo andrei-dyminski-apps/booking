@@ -58,6 +58,11 @@ contract's Vitest suite and the frontend's own specs, so none of them belongs he
       straight from the header's "Find a stay", filters and orders the stays; the list
       changes, survives a reload and a shared link, "next page" continues it, and a stay on
       it opens its listing's page. _Every target. Cheap._
+- [x] **Searching by dates and guests.** A visitor asks the catalogue for their dates and
+      party size; a listing whose nights are taken and one too small for the party are not
+      on the list, and one that fits is. _Hermetic only: the taken nights are another
+      guest's hold, by a guest the scenario registers. Medium, and a new catalogue URL
+      each, against the cached reads' shared budget._
 - [x] **A map area in a link.** A visitor opens a catalogue link carrying a map area on a
       stack without a maps key: no map is drawn, the list holds only what lies inside the
       area, and its "Map area" chip takes it off. The map itself needs Google, which the
@@ -94,8 +99,12 @@ contract's Vitest suite and the frontend's own specs, so none of them belongs he
       another browser, finds it on their calendar and among their bookings. _Every target.
       Expensive._
 - [x] **Host: cancelling a guest's stay.** The host cancels a paid stay; the dialog states
-      the refund and the guest's stay then shows the same figure. _Hermetic only: the
+      the refund and the guest's stay then shows the same figure. The same scenario goes on
+      to the fee the host owes for it ("Admin: waiving a host's fee"). _Hermetic only: the
       API already proves the rules. Expensive._
+- [x] **Host: prices by date and weekday.** A host sets a weekday price and a price for
+      particular dates on their listing; the settings are kept after a reload, and a guest
+      picking those nights sees the quote follow them. _Every target. Medium._
 - [x] **Messages.** A guest writes to the host from the listing page; the host, in another
       browser, sees the message arrive without reloading and replies; the guest sees the
       reply. _Every target. Medium._
@@ -107,10 +116,16 @@ contract's Vitest suite and the frontend's own specs, so none of them belongs he
       clears the count. A message is not a notice — it has the unread count beside Messages,
       which the messages scenario covers. _Every target. Expensive: the notices come of a
       payment._
+- [x] **Following a notice.** A host opens a notice of a guest's payment from the bell,
+      finds the paid stay among the bookings for that listing, and opens its details.
+      _Every target. Expensive: the notice comes of a payment._
 - [x] **Waitlist.** A guest wanting dates that someone else holds joins the waitlist for
       them, sees it on their waitlist page, and leaves it. _Hermetic only: the second guest
       who holds the dates is registered by the scenario, and the deployment has none.
       Medium._
+- [x] **Dates becoming free.** The guest holding the dates cancels the hold before paying;
+      the waiting guest is told the dates are free, follows the notice to the listing and
+      books them. _Hermetic only, as the waitlist. Expensive: the waiting guest pays._
 - [x] **Ending a stay early.** The refund is stated before the guest confirms, and the stay
       then shows the end and the same figure. _Every target. Expensive: needs a stay that
       has begun._
@@ -139,6 +154,17 @@ contract's Vitest suite and the frontend's own specs, so none of them belongs he
 - [x] **Admin: blocking a user.** The admin finds a user the test registered itself through
       the users list and its filter, opens their page and blocks them, who can then no longer
       sign in. _Hermetic only. Medium._
+- [x] **Admin: unblocking a user.** The admin unblocks a user blocked before, who can then
+      sign in again; it is the end of the blocking scenario. _Hermetic only. Cheap: follows
+      the blocking._
+- [x] **Admin: waiving a host's fee.** A host who cancelled a paid stay finds the
+      cancellation fee owed among their payouts; the admin opens it from the host's page,
+      waives it with a reason, and the balance and its status follow on both sides; it is
+      the end of the host's cancelling scenario. _Hermetic only. Expensive: the fee comes
+      of a paid stay._
+- [x] **Admin: removing a review.** The admin deletes a guest's review of a listing; it is
+      gone from the listing, and the listing's rating follows. _Hermetic only. Expensive:
+      needs a stay that is over._
 - [x] **Admin: editing a listing.** The admin finds a listing in the admin's listings list,
       changes it, and the catalogue shows the change. _Hermetic only. Medium._
 - [x] **Admin: a partial refund.** The admin finds a paid stay through its listing — the

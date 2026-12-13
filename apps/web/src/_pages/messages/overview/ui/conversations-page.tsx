@@ -89,7 +89,7 @@ export const ConversationsPage = async ({
             </EmptyContent>
           </Empty>
         ) : (
-          <ul role="list" className="flex flex-col gap-3">
+          <ul role="list" className="grid gap-3 *:grid lg:grid-cols-2">
             {page.items.map((conversation) => (
               <li key={conversation.id}>
                 <ConversationCard

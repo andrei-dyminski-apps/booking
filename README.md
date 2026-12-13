@@ -60,11 +60,11 @@ The browser never talks to the API: it calls `/api` on the frontend's own origin
 
 The [live demo](https://staydesk.dev) and the local seed offer these demo accounts. All share the `DEMO_PASSWORD` configured for that environment (`password123` in `.env.example`).
 
-| Account             | What it is for                                            |
-| ------------------- | --------------------------------------------------------- |
-| `guest@example.com` | Books stays; has finished stays waiting for a review      |
-| `owner@example.com` | Hosts most of the catalogue; has a conversation to answer |
-| `admin@example.com` | Reads everything and works the money screens              |
+| Account             | What it is for                                          |
+| ------------------- | ------------------------------------------------------- |
+| `guest@example.com` | Books stays; has finished stays waiting for a review    |
+| `owner@example.com` | Hosts the harbour loft and has a conversation to answer |
+| `admin@example.com` | Reads everything and works the money screens            |
 
 Pay for a hold with the Stripe test card `4242 4242 4242 4242` (any future expiry, any CVC); the other test cards are in [Payments](#payments). To see the double-booking race yourself, sign in as two different users in two browsers, open the same listing and press **Hold these dates** for the same nights together.
 
@@ -92,7 +92,15 @@ pnpm dev
 - API — http://localhost:3001 (`/health` says whether it reaches Postgres and Redis)
 - OpenAPI — http://localhost:3001/docs (not published when `NODE_ENV=production`)
 
-The seed creates the three [demo logins](#try-it) and a few more accounts with the same password (`ines@example.com`, a second host who also books one of the owner's stays; `alex.morgan@example.com`, `amorgan@example.com`, `sam@example.com`, guests) that exist so the filter boxes have names to suggest. Hosting is owning a listing rather than a role, so `guest@example.com` and `owner@example.com` are both plain users.
+### Demo data
+
+`pnpm db:seed` replaces the demo data in one transaction. It creates the three [demo logins](#try-it) and additional accounts that share the same password. For example, `ines@example.com` hosts and has Trips of her own. Two accounts named Alex Morgan make it possible to try disambiguating name lookups.
+
+The 26 active listings span multiple price ranges, capacities, time zones and cancellation policies. Lisbon, Prague, Warsaw and Vancouver have several listings each for destination and map searches. Some listings have upcoming bookings. Others keep an open calendar. Several have weekday rates, date overrides or a discounted non-refundable rate.
+
+The guest and host accounts have upcoming and finished stays, reviews to read and write, conversations with read and unread messages, and waitlist entries. The catalogue has reviews with different ratings on the same listing. Cancelled and expired stays free their nights and include examples in the notification inbox. A retired Warsaw guesthouse is still visible in the guest's booking history.
+
+Stay dates are relative to each run. The seed stores the price breakdown for every booking. Notifications stay in the app, and the seed makes no payment or delivery requests.
 
 ## Layout
 
@@ -703,8 +711,6 @@ Implemented by hand rather than taken from Auth.js or Clerk — the parts an int
 - The `registerSchema` and `loginSchema` rules live in `@repo/contracts` like every other contract rule, so the browser and the server validate a sign-up form with the same code.
 
 The secrets have no fallback in the code: an unset `JWT_ACCESS_SECRET` stops the process at boot instead of shipping a key that is in a public repository. `.env.example` carries development values — replace them anywhere else, `openssl rand -hex 32` generates one.
-
-`pnpm --filter @repo/api db:seed` creates the three [demo logins](#try-it) — plus a second host who also books a stay at the owner's, so one account has both a Trips and a Hosting side, and three more guests, two of whom share the name "Alex Morgan" so a lookup has two rows of one name to tell apart; eight listings, six owned by the owner and two by the second host, and eleven bookings ahead spread over the guests — enough for the catalogue's filters to have something to keep as well as something to drop — plus three stays of the demo guest that are already over, reviewed by both sides, by the guest alone and by nobody, so the demo guest and the demo owner each have a review left to write — and two conversations between the guest and the owner, one of them unread by the owner — and five waitlist entries over nights already taken, three of them the demo guest's, so `/waitlist` has something to show on each of its sides, and one a guest's wait for a stay of the demo guest's, so cancelling it sends the notice — so every rule below has something to act on from the first request. The stays are dated from the day the seed runs, so the data never ages into a puzzle. The bookings ahead are ones the API itself would accept; the three that are over are the exception it cannot write — the contract refuses a check-in in the past — which is why only the seed can give a review something to be about.
 
 ### The same session on the frontend
 

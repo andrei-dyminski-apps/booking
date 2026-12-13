@@ -76,7 +76,7 @@ export const UsersPage = async ({
             </Empty>
           )
         ) : (
-          <ul role="list" className="flex flex-col gap-4">
+          <ul role="list" className="grid gap-4 *:grid lg:grid-cols-2">
             {page.items.map((user) => (
               <li key={user.id}>
                 <UserCard user={user} viewer={viewer} readerTimeZone={zone} />

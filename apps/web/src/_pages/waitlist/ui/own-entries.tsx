@@ -9,7 +9,7 @@ import { LeaveWaitlistButton } from "./leave-waitlist-button";
  * API answers the list whole, capped at `MAX_WAITLIST_ENTRIES`, so it has no pages.
  */
 export const OwnEntries = ({ entries }: { entries: WaitlistEntry[] }) => (
-  <ol role="list" className="flex flex-col gap-4">
+  <ol role="list" className="grid gap-4 *:grid lg:grid-cols-2">
     {entries.map((entry) => (
       <li key={entry.id}>
         <EntryCard

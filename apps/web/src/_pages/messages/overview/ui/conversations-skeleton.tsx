@@ -8,8 +8,8 @@ export const ConversationsSkeleton = () => (
       <Skeleton className="h-4 w-80" />
     </div>
 
-    <div className="flex flex-col gap-3">
-      {[0, 1, 2].map((index) => (
+    <div className="grid gap-3 lg:grid-cols-2">
+      {[0, 1, 2, 3].map((index) => (
         <Skeleton key={index} className="h-32 w-full rounded-xl" />
       ))}
     </div>

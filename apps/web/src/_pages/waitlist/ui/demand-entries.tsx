@@ -14,7 +14,7 @@ export const DemandEntries = ({
 }: {
   entries: WaitlistDemandEntry[];
 }) => (
-  <ul role="list" className="flex flex-col gap-4">
+  <ul role="list" className="grid gap-4 *:grid lg:grid-cols-2">
     {entries.map((entry) => (
       <li key={entry.id}>
         <EntryCard

@@ -12,7 +12,8 @@ export const GuestReviewsSkeleton = () => (
     </div>
 
     <Skeleton className="h-5 w-48" />
-    <div className="flex flex-col gap-3">
+    <div className="grid gap-3 lg:grid-cols-2">
+      <Skeleton className="h-24 w-full rounded-xl" />
       <Skeleton className="h-24 w-full rounded-xl" />
       <Skeleton className="h-24 w-full rounded-xl" />
       <Skeleton className="h-24 w-full rounded-xl" />

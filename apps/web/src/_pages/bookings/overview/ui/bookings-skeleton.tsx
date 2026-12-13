@@ -19,8 +19,8 @@ export const BookingsSkeleton = () => (
     </div>
 
     {/* A card is its header and the footer of its controls, which every stay has. */}
-    <div className="flex flex-col gap-4">
-      {[0, 1, 2].map((index) => (
+    <div className="grid gap-4 lg:grid-cols-2">
+      {[0, 1, 2, 3].map((index) => (
         <Skeleton key={index} className="h-44 w-full rounded-xl" />
       ))}
     </div>
