@@ -32,7 +32,9 @@ export const AppShell = async ({ children }: { children: React.ReactNode }) => {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header user={user} />
 
-        <main className={cn(CONTENT_FRAME, "flex-1 py-4 lg:py-6")}>
+        <main
+          className={cn(CONTENT_FRAME, "flex flex-1 flex-col py-4 lg:py-6")}
+        >
           {children}
         </main>
 
