@@ -224,6 +224,29 @@ describe("ApiErrorFilter", () => {
     });
   });
 
+  it("reports an unexpected error by its name and frames, without its message", () => {
+    const filter = new ApiErrorFilter();
+    const logged = jest
+      .spyOn(Logger.prototype, "error")
+      .mockImplementation(() => undefined);
+    const bug = new TypeError("Invalid value for guest@example.com");
+
+    filter.catch(bug, hostOf(responseOf()));
+
+    const [report] = jest.mocked(captureException).mock.calls[0] ?? [];
+    expect(report).toBeInstanceOf(Error);
+    expect(report).not.toBe(bug);
+    expect((report as Error).name).toBe("TypeError");
+    expect((report as Error).message).not.toContain("guest@example.com");
+    expect((report as Error).stack).not.toContain("guest@example.com");
+    expect((report as Error).stack).toContain(
+      bug.stack?.split("\n")[1]?.trim() ?? "",
+    );
+    expect(logged).toHaveBeenCalledWith(bug);
+
+    logged.mockRestore();
+  });
+
   it("does not report a 503 the API refused with on purpose", () => {
     const filter = new ApiErrorFilter();
     const response = responseOf();

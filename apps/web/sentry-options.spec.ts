@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiResponseError } from "#shared/api";
 import { sentryOptions } from "./sentry-options";
 
@@ -27,5 +27,22 @@ describe("Sentry API error filtering", () => {
     expect(
       sentryOptions.beforeSend(event, { originalException: error }),
     ).toBeNull();
+  });
+});
+
+describe("Sentry environment", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("falls back to NODE_ENV when the variable is set but empty, as .env.example leaves it", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "");
+    vi.stubEnv("NODE_ENV", "development");
+    const { sentryOptions: options } = await import("./sentry-options");
+
+    expect(options.environment).toBe("development");
+    expect(options.tracesSampleRate).toBe(1);
   });
 });

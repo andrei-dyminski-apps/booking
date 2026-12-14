@@ -168,6 +168,29 @@ function isReportable(exception: unknown, statusCode: number): boolean {
 }
 
 /**
+ * What Sentry receives for an error the API did not throw on purpose. A driver's or a
+ * library's message can quote the data it was given (Prisma prints the arguments of a
+ * failed query), so the report keeps the name and the frames of the error as thrown, and
+ * the message stays in the log, found by the request id. An `HttpException` is reported
+ * as it is: its message is one of ours.
+ */
+function sentryReportOf(exception: unknown): unknown {
+  if (exception instanceof HttpException) return exception;
+
+  const name = exception instanceof Error ? exception.name : typeof exception;
+  const report = new Error(`${name} (message withheld, see the log)`);
+  report.name = name;
+  const frames =
+    exception instanceof Error
+      ? (exception.stack ?? "")
+          .split("\n")
+          .filter((line) => line.trimStart().startsWith("at "))
+      : [];
+  report.stack = [`${report.name}: ${report.message}`, ...frames].join("\n");
+  return report;
+}
+
+/**
  * Writes every thrown error as an `ApiError`, which Nest's default filter does not: it
  * passes an `HttpException`'s response through as it was built, so an exception nobody
  * gave a code would answer without one, and it answers a body parser's refusal or a bug
@@ -189,7 +212,7 @@ export class ApiErrorFilter implements ExceptionFilter {
 
     if (isReportable(exception, body.statusCode)) {
       const requestId = response.getHeader(REQUEST_ID_HEADER);
-      captureException(exception, {
+      captureException(sentryReportOf(exception), {
         tags: { http_status: body.statusCode, error_code: body.code },
         contexts: {
           correlation: {
