@@ -1,3 +1,5 @@
+export class ConnectionEnvironmentError extends Error {}
+
 /**
  * The connection URLs repeat what docker-compose.yml is given: POSTGRES_* and REDIS_PORT
  * describe the containers, DATABASE_URL and REDIS_URL describe how the application reaches
@@ -54,7 +56,7 @@ export function assertConnectionUrlsMatchCompose(): void {
   ];
 
   if (problems.length > 0) {
-    throw new Error(
+    throw new ConnectionEnvironmentError(
       [
         "The connection URLs disagree with the docker-compose variables in .env:",
         ...problems.map((problem) => `  - ${problem}`),

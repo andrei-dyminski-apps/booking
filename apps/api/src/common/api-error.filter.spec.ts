@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   ConflictException,
   ForbiddenException,
   GatewayTimeoutException,
@@ -9,10 +10,13 @@ import {
   ServiceUnavailableException,
   type ArgumentsHost,
 } from "@nestjs/common";
-import { completeRegistrationSchema } from "@repo/contracts";
+import { completeRegistrationSchema, REQUEST_ID_HEADER } from "@repo/contracts";
+import { captureException } from "@sentry/nestjs";
 import { ZodValidationException } from "nestjs-zod";
 import { apiException } from "./api-exception";
 import { ApiErrorFilter, toApiError, toApiErrorOf } from "./api-error.filter";
+
+jest.mock("@sentry/nestjs", () => ({ captureException: jest.fn() }));
 
 describe("toApiError", () => {
   it("keeps the code an exception was given, with the body Nest would have built", () => {
@@ -140,6 +144,8 @@ describe("toApiErrorOf", () => {
 });
 
 describe("ApiErrorFilter", () => {
+  beforeEach(() => jest.mocked(captureException).mockClear());
+
   function hostOf(response: {
     headersSent: boolean;
     status: jest.Mock;
@@ -154,6 +160,7 @@ describe("ApiErrorFilter", () => {
   function responseOf() {
     const response = {
       headersSent: false,
+      getHeader: jest.fn(),
       status: jest.fn(),
       json: jest.fn(),
       end: jest.fn(),
@@ -196,8 +203,38 @@ describe("ApiErrorFilter", () => {
     );
 
     expect(logged).not.toHaveBeenCalled();
+    expect(captureException).not.toHaveBeenCalled();
 
     logged.mockRestore();
+  });
+
+  it("reports explicit server errors with the response request id", () => {
+    const filter = new ApiErrorFilter();
+    const response = responseOf();
+    response.getHeader.mockReturnValue("request-123");
+    const error = new BadGatewayException("unreachable");
+
+    filter.catch(error, hostOf(response));
+
+    expect(response.getHeader).toHaveBeenCalledWith(REQUEST_ID_HEADER);
+    expect(response.status).toHaveBeenCalledWith(502);
+    expect(captureException).toHaveBeenCalledWith(error, {
+      tags: { http_status: 502, error_code: "BAD_GATEWAY" },
+      contexts: { correlation: { request_id: "request-123" } },
+    });
+  });
+
+  it("does not report a 503 the API refused with on purpose", () => {
+    const filter = new ApiErrorFilter();
+    const response = responseOf();
+
+    filter.catch(
+      new ServiceUnavailableException("Push notifications are not configured"),
+      hostOf(response),
+    );
+
+    expect(response.status).toHaveBeenCalledWith(503);
+    expect(captureException).not.toHaveBeenCalled();
   });
 
   it("ends a response whose status was already sent instead of writing a second one", () => {

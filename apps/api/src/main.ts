@@ -1,9 +1,14 @@
+import "./instrument";
+import * as Sentry from "@sentry/nestjs";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
 import { useBodyParsers } from "./common/body-parsers";
-import { assertConnectionUrlsMatchCompose } from "./common/env-consistency";
+import {
+  assertConnectionUrlsMatchCompose,
+  ConnectionEnvironmentError,
+} from "./common/env-consistency";
 import { nestLogger, theLogger, useRequestLog } from "./common/logging";
 import { createOpenApiDocument } from "./common/openapi";
 import { useSecurityHeaders } from "./common/security-headers";
@@ -19,6 +24,7 @@ async function bootstrap() {
   // the module once it exists, so a module that fails to start is reported in the same
   // JSON as everything after it — see `nestLogger`.
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    abortOnError: false,
     bodyParser: false,
     logger: nestLogger(),
   });
@@ -73,7 +79,15 @@ async function bootstrap() {
 // What fails outside Nest's own guard — the check of .env above, a port already taken —
 // is logged as the rest is, and ends the process: a half-started API keeps its database
 // and Redis connections open and would otherwise hang instead of exiting.
-bootstrap().catch((error: unknown) => {
+bootstrap().catch(async (error: unknown) => {
   theLogger().fatal({ err: error }, "The API did not start");
-  process.exit(1);
+  // The local environment check can quote connection credentials in its error.
+  if (!(error instanceof ConnectionEnvironmentError)) {
+    Sentry.captureException(error);
+  }
+  try {
+    await Sentry.flush(2_000);
+  } finally {
+    process.exit(1);
+  }
 });

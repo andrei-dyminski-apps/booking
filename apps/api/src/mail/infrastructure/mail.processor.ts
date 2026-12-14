@@ -2,7 +2,11 @@ import { Processor, WorkerHost, OnWorkerEvent } from "@nestjs/bullmq";
 import { Logger, type OnModuleDestroy } from "@nestjs/common";
 import { UnrecoverableError, type Job } from "bullmq";
 import { addHours } from "date-fns";
-import { logJobFailure } from "../../common/job-failure";
+import {
+  describeJobFailure,
+  logJobFailure,
+  reportJobFailure,
+} from "../../common/job-failure";
 import { RedisOutage } from "../../common/redis-outage";
 import { RetryLaterError } from "../../common/retry-later.error";
 import { MailDeliveryService } from "../application/mail-delivery.service";
@@ -24,6 +28,35 @@ import {
   MailOutboxRepository,
   readMailAttempt,
 } from "./mail-outbox.repository";
+
+/**
+ * A task the outbox has set aside. `expected` marks the outcomes the mail rules choose on
+ * purpose (the retry window closed, account mail stopped), which the outbox records for the
+ * admin and Sentry does not need to hear about.
+ */
+class MailSetAside extends UnrecoverableError {
+  constructor(
+    reason: string,
+    readonly expected: boolean,
+  ) {
+    super("Mail delivery set aside: " + reason);
+  }
+}
+
+/**
+ * The error a failed send reports to Sentry. A provider's error quotes the recipient, so the
+ * report keeps only what `mailFailureText` lets through, with the frames of the error as
+ * thrown, so its stack and grouping are still the code that failed.
+ */
+function mailFailureReport(error: Error): Error {
+  const report = new Error(mailFailureText(error));
+  report.name = error.name;
+  const frames = (error.stack ?? "")
+    .split("\n")
+    .filter((line) => line.trimStart().startsWith("at "));
+  report.stack = [`${report.name}: ${report.message}`, ...frames].join("\n");
+  return report;
+}
 
 @Processor("mail", { limiter: { max: 10, duration: 1000 } })
 export class MailProcessor extends WorkerHost implements OnModuleDestroy {
@@ -53,7 +86,7 @@ export class MailProcessor extends WorkerHost implements OnModuleDestroy {
     const attempt = await this.outbox.begin(job.data);
     if (!attempt) return;
     if (attempt.sendAttempts >= MAIL_SEND_ATTEMPTS) {
-      return this.setAside(job.data, "Mail delivery attempts exhausted");
+      return this.setAside(job.data, "Mail delivery attempts exhausted", false);
     }
     // Resend can forget an accepted request once its idempotency window has elapsed.
     if (
@@ -61,7 +94,7 @@ export class MailProcessor extends WorkerHost implements OnModuleDestroy {
       attempt.startedAt &&
       addHours(attempt.startedAt, 24).getTime() <= Date.now()
     ) {
-      return this.setAside(job.data, MailRetryExpired.reason);
+      return this.setAside(job.data, MailRetryExpired.reason, true);
     }
 
     let delivery: MailAttempt;
@@ -69,7 +102,11 @@ export class MailProcessor extends WorkerHost implements OnModuleDestroy {
       delivery = readMailAttempt(job.data.id, attempt, job.data.deliveryRound);
     } catch {
       // A fresh payload could differ from one the provider has already accepted.
-      return this.setAside(job.data, "Stored mail delivery could not be read");
+      return this.setAside(
+        job.data,
+        "Stored mail delivery could not be read",
+        false,
+      );
     }
 
     let emailId: string | void;
@@ -92,7 +129,7 @@ export class MailProcessor extends WorkerHost implements OnModuleDestroy {
         error instanceof MailRetryExpired ||
         error instanceof MailAccountDeliveryStopped
       )
-        return this.setAside(job.data, error.message);
+        return this.setAside(job.data, error.message, true);
 
       const exhausted = error instanceof MailAttemptsExhausted;
       const cause = exhausted ? error.cause : error;
@@ -109,16 +146,16 @@ export class MailProcessor extends WorkerHost implements OnModuleDestroy {
           permanent || exhausted,
         )
       ) {
-        throw new UnrecoverableError("Mail delivery set aside: " + reason);
+        throw new MailSetAside(reason, false);
       }
       throw error;
     }
     await this.outbox.complete(job.data, emailId);
   }
 
-  private async setAside(task: QueuedMail, reason: string) {
+  private async setAside(task: QueuedMail, reason: string, expected: boolean) {
     if (await this.outbox.recordFailure(task, reason, true))
-      throw new UnrecoverableError("Mail delivery set aside: " + reason);
+      throw new MailSetAside(reason, expected);
   }
 
   @OnWorkerEvent("failed") failed(
@@ -126,7 +163,10 @@ export class MailProcessor extends WorkerHost implements OnModuleDestroy {
     error: Error,
   ) {
     const requestId = job?.data.requestId ?? "background";
+    const context = { requestId: job?.data.requestId ?? undefined };
     if (error instanceof UnrecoverableError) {
+      if (!(error instanceof MailSetAside && error.expected))
+        reportJobFailure(job, error, context);
       this.logger.error(
         `Mail delivery failed (job ${job?.id ?? "unknown"}, request ${requestId}): ${error.message}`,
       );
@@ -136,13 +176,11 @@ export class MailProcessor extends WorkerHost implements OnModuleDestroy {
       logJobFailure(this.logger, job, error);
       return;
     }
-    logJobFailure(
-      this.logger,
-      job,
-      new Error(
-        `Mail delivery failed (request ${requestId}): ${mailFailureText(error)}`,
-      ),
+    reportJobFailure(job, mailFailureReport(error), context);
+    const logged = new Error(
+      `Mail delivery failed (request ${requestId}): ${mailFailureText(error)}`,
     );
+    this.logger.error(describeJobFailure(job, logged), logged.stack);
   }
 
   @OnWorkerEvent("error") error(error: Error) {

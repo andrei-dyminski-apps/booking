@@ -105,6 +105,8 @@ The root scripts start turbo through `node --env-file-if-exists=.env`, so the va
 
 The seed requires `DEMO_PASSWORD`. The web server reads the same value to prefill the public demo login and hides the shortcuts when it is empty. The browser suite supplies its own value to both.
 
+Set Sentry DSNs only for deployments or explicit local verification. See "Sentry" in the root README for deployment variables and source maps.
+
 ## Rules
 
 The two that hold everywhere are imported here and are always in context:

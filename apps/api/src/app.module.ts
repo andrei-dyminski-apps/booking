@@ -3,6 +3,7 @@ import { BullModule } from "@nestjs/bullmq";
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule, minutes } from "@nestjs/throttler";
+import { SentryModule } from "@sentry/nestjs/setup";
 import { LoggerModule } from "nestjs-pino";
 import { ZodValidationPipe } from "nestjs-zod";
 import { AccountModule } from "./account/account.module";
@@ -30,6 +31,7 @@ import { WaitlistModule } from "./waitlist/waitlist.module";
 
 @Module({
   imports: [
+    SentryModule.forRoot(),
     // The structured logger and the request log — see `loggerParams`.
     LoggerModule.forRoot(loggerParams()),
     // A ceiling per address for the whole API: this one only keeps a single client from

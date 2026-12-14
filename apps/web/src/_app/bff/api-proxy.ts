@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { captureException, logger as sentryLogger } from "@sentry/nextjs";
 import {
   ACCESS_TOKEN_COOKIE,
   CLIENT_CLOSED_REQUEST,
@@ -122,6 +123,9 @@ async function handle(request: NextRequest): Promise<Response> {
       target = upstreamUrl(request);
     } catch (cause) {
       error = cause;
+      captureException(cause, {
+        contexts: { correlation: { request_id: id } },
+      });
     }
 
     const response =
@@ -225,7 +229,8 @@ async function forward(
         redirect: "manual",
         signal: upstreamSignal.signal,
       });
-    } catch {
+    } catch (error) {
+      reportUpstreamFailure(request, id, error);
       return unreachable();
     }
 
@@ -237,23 +242,28 @@ async function forward(
     // The one answer that is never finished: the deadline covered its headers and stops
     // there, and the body is handed on as it arrives rather than buffered — see
     // `isEventStream`.
-    if (isEventStream(upstream)) {
-      clearTimeout(deadline);
-
-      return new NextResponse(upstream.body, {
-        status: upstream.status,
-        statusText: upstream.statusText,
-        headers: downstreamHeaders(upstream),
-      });
-    }
-
-    let body: ArrayBuffer | null;
+    let body: ReadableStream<Uint8Array> | ArrayBuffer | null;
 
     try {
-      body = await downstreamBody(upstream);
-    } catch {
+      body = isEventStream(upstream)
+        ? upstream.body
+        : await downstreamBody(upstream);
+    } catch (error) {
       // The deadline covers the body as well as the headers, as the timeout did before it.
+      reportUpstreamFailure(request, id, error);
       return unreachable();
+    }
+
+    // Nest echoes our request ID. A gateway error can arrive before Nest sees the request.
+    if (
+      upstream.status >= HTTP_STATUS.INTERNAL_SERVER_ERROR &&
+      upstream.headers.get(REQUEST_ID_HEADER) !== id
+    ) {
+      reportUpstreamFailure(
+        request,
+        id,
+        new Error(`The API gateway responded with HTTP ${upstream.status}`),
+      );
     }
 
     return new NextResponse(body, {
@@ -264,6 +274,19 @@ async function forward(
   } finally {
     clearTimeout(deadline);
   }
+}
+
+function reportUpstreamFailure(
+  request: NextRequest,
+  id: string,
+  error: unknown,
+) {
+  if (request.signal.aborted) return;
+
+  captureException(error, { contexts: { correlation: { request_id: id } } });
+  sentryLogger.error("The frontend could not reach the API", {
+    request_id: id,
+  });
 }
 
 function vercelIdOf(request: NextRequest): string | null {

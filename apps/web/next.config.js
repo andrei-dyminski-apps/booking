@@ -1,4 +1,5 @@
 import process from "node:process";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -47,4 +48,12 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+export default process.env.NEXT_PUBLIC_SENTRY_DSN
+  ? withSentryConfig(nextConfig, {
+      org: "andrei-dyminski-apps",
+      project: "booking-web",
+      telemetry: false,
+      release: { create: Boolean(process.env.SENTRY_AUTH_TOKEN) },
+      sourcemaps: { upload: Boolean(process.env.SENTRY_AUTH_TOKEN) },
+    })
+  : nextConfig;

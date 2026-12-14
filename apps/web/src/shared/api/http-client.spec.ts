@@ -1,3 +1,4 @@
+import { REQUEST_ID_HEADER } from "@repo/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { apiRequest } from "./http-client";
@@ -79,18 +80,22 @@ describe("apiRequest", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
-        jsonResponse(422, {
-          statusCode: 422,
-          message: "Validation failed",
-          code: "VALIDATION_FAILED",
-          errors: [
-            {
-              path: ["email"],
-              message: "Already registered",
-              code: "EMAIL_ALREADY_REGISTERED",
-            },
-          ],
-        }),
+        jsonResponse(
+          422,
+          {
+            statusCode: 422,
+            message: "Validation failed",
+            code: "VALIDATION_FAILED",
+            errors: [
+              {
+                path: ["email"],
+                message: "Already registered",
+                code: "EMAIL_ALREADY_REGISTERED",
+              },
+            ],
+          },
+          { [REQUEST_ID_HEADER]: "request-123" },
+        ),
       ),
     );
 
@@ -105,6 +110,7 @@ describe("apiRequest", () => {
       status: 422,
       message: "Validation failed",
       code: "VALIDATION_FAILED",
+      requestId: "request-123",
       issues: [
         {
           path: ["email"],
