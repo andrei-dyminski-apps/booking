@@ -30,6 +30,8 @@ export const TECH_STACK = [
   "PostgreSQL",
   "Redis",
   "Stripe",
+  "Google Maps",
+  "Sentry",
   "Turborepo",
 ] as const;
 
