@@ -1,13 +1,16 @@
 import {
+  ActivityIcon,
   ArrowRightIcon,
   BanknoteIcon,
   BellRingIcon,
   BracesIcon,
   CreditCardIcon,
   ExternalLinkIcon,
+  FlaskConicalIcon,
   GaugeIcon,
   KeyRoundIcon,
   LayersIcon,
+  MapIcon,
   RadioIcon,
   RocketIcon,
   SearchIcon,
@@ -99,7 +102,7 @@ export const HomePage = async ({ searchParams }: PageProps<"/">) => {
           </ButtonLink>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
           {HIGHLIGHTS.map(({ title, description, section, icon: Icon }) => (
             <ExternalLink
               key={title}
@@ -206,6 +209,13 @@ const HIGHLIGHTS: {
     icon: SearchIcon,
   },
   {
+    title: "Search by the map",
+    description:
+      "Prices as markers on a Google map that searches as it pans, the area written into the URL on a coarse grid so nearby visitors share a cached answer; a listing shows a circle rather than its address, and the form finds one through Places.",
+    section: "setting-up-the-maps-key",
+    icon: MapIcon,
+  },
+  {
     title: "100 across Lighthouse",
     description:
       "This page and the catalogue score 100 for performance, accessibility, best practices and SEO on mobile and desktop: rendered on the server, system fonts, no images, no layout shift.",
@@ -213,10 +223,24 @@ const HIGHLIGHTS: {
     icon: GaugeIcon,
   },
   {
-    title: "Tested and shipped",
+    title: "Tested on three targets",
     description:
-      "Unit, API e2e and Playwright suites on a hermetic stack run in CI on every push; the web deploys to Vercel, the API to Railway as code, migrations first.",
+      "Unit specs, API e2e on real Postgres and Redis, and a Playwright suite on a hermetic Docker stack run in CI on every push; the same scenarios also run against the Stripe sandbox and, on a schedule, the live demo.",
     section: "continuous-integration",
+    icon: FlaskConicalIcon,
+  },
+  {
+    title: "Shipped as code",
+    description:
+      "The web deploys to Vercel and the API to Railway from a TypeScript config, in neighbouring regions; migrations run before a new instance starts, and a health check keeps the old one serving until Postgres and Redis answer.",
+    section: "deployment",
     icon: RocketIcon,
+  },
+  {
+    title: "Errors seen, data kept",
+    description:
+      "Sentry on both sides: browser events tunnelled through the site's own origin under its CSP, one request id joining the Vercel and Railway logs, request and user data dropped before sending, source maps uploaded on deploy.",
+    section: "sentry",
+    icon: ActivityIcon,
   },
 ];
