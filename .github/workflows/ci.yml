@@ -60,6 +60,24 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+      - name: Check the web build with Sentry enabled
+        env:
+          NEXT_PUBLIC_SENTRY_DSN: http://sentryci@127.0.0.1:9/1
+          SENTRY_AUTH_TOKEN: ""
+        run: |
+          pnpm turbo run build --filter=@repo/web
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { globSync, readFileSync } from 'node:fs';
+
+          const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
+          const chunks = globSync('apps/web/.next/static/chunks/**/*.js')
+            .map((file) => readFileSync(file, 'utf8'));
+
+          assert(dsn && chunks.some((chunk) => chunk.includes(dsn)), 'Sentry DSN missing from client bundles');
+          assert(!chunks.some((chunk) => chunk.includes('BrowserTracing')), 'Sentry BrowserTracing found in client bundles');
+          JS
+
   e2e:
     name: e2e
     runs-on: ubuntu-latest

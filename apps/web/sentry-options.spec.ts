@@ -40,9 +40,10 @@ describe("Sentry environment", () => {
     vi.resetModules();
     vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "");
     vi.stubEnv("NODE_ENV", "development");
-    const { sentryOptions: options } = await import("./sentry-options");
+    const { sentryOptions: options, sentryServerOptions } =
+      await import("./sentry-options");
 
     expect(options.environment).toBe("development");
-    expect(options.tracesSampleRate).toBe(1);
+    expect(sentryServerOptions.tracesSampleRate).toBe(1);
   });
 });

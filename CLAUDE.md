@@ -86,6 +86,7 @@ Every test task declares `dependsOn: ["^build"]`: the specs import `@repo/contra
 Before considering a task done: `pnpm lint` and `pnpm check-types` have to pass.
 
 CI (`.github/workflows/ci.yml`) runs the same commands — lint, check-types, test, build, the e2e specs against Postgres and Redis service containers, and the browser suite in a job of its own — on every pull request and push to `main`. A new variable the e2e specs need without a usable value in `.env.example` goes onto the `e2e` job's `env` there too.
+The checks job also builds `@repo/web` with a loopback Sentry DSN and verifies that the client bundles include the DSN and omit `BrowserTracing`.
 
 Every package, `apps/api` included, inherits the shared presets from `packages/typescript-config` and `packages/eslint-config`; Prettier is configured by a single `.prettierrc` in the root and wired into ESLint through `eslint-plugin-prettier` — a mismatch with it fails `pnpm lint`. Details are in `.claude/rules/monorepo-config.md`, which loads when a config file or a shared package is touched.
 
@@ -105,7 +106,7 @@ The root scripts start turbo through `node --env-file-if-exists=.env`, so the va
 
 The seed requires `DEMO_PASSWORD`. The web server reads the same value to prefill the public demo login and hides the shortcuts when it is empty. The browser suite supplies its own value to both.
 
-Set Sentry DSNs only for deployments or explicit local verification. See "Sentry" in the root README for deployment variables and source maps.
+Set real Sentry DSNs only for deployments or explicit local verification. See "Sentry" in the root README for deployment variables and source maps.
 
 ## Rules
 
