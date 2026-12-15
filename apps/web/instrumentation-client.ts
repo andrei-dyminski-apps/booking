@@ -18,7 +18,7 @@ if (sentryOptions.dsn) {
   Sentry.init({
     ...sentryOptions,
     tunnel: SENTRY_TUNNEL,
-    tracePropagationTargets: [/^\/api\/(?!monitoring(?:\/|$))/],
+    tracePropagationTargets: [],
   });
 }
 
@@ -26,7 +26,6 @@ export function onRouterTransitionStart(
   href: string,
   type: RouterTransitionType,
 ) {
-  Sentry.captureRouterTransitionStart(href, type);
   window.dispatchEvent(
     new CustomEvent(ROUTER_TRANSITION_START, { detail: { href, type } }),
   );

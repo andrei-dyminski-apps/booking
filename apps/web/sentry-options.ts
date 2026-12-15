@@ -6,7 +6,6 @@ const environment =
 export const sentryOptions = {
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   environment,
-  tracesSampleRate: environment === "development" ? 1 : 0.1,
   dataCollection: {
     userInfo: false,
     cookies: false,
@@ -37,6 +36,11 @@ export const sentryOptions = {
     delete event.user;
     return event;
   },
+};
+
+export const sentryServerOptions = {
+  ...sentryOptions,
+  tracesSampleRate: environment === "development" ? 1 : 0.1,
 };
 
 export const SENTRY_TUNNEL = "/api/monitoring";

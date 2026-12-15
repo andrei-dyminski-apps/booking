@@ -75,7 +75,7 @@ pnpm test:browser:live     # the scenarios tagged @every-target, against the liv
 
 The runners differ because the packages do: `apps/api` is CommonJS with Nest's testing module, `apps/web` is ESM and needed nothing beyond a runner. `packages/contracts` runs Vitest too, for the rules it holds that both sides apply (`nightlyPrice`, `refundQuote`, `hostShare`) and imports from its own sources. `pnpm test` covers all three through turbo.
 
-`pnpm test:browser` is the browser suite: the scenarios of `docs/e2e-scenarios.md` against a stack it starts itself (`apps/web/e2e/stack.ts`) — both production builds, a Postgres and a Redis of its own in the Compose project `booking-e2e`, recreated and seeded on every run, Stripe played by a stand-in of the suite's own. It never touches the development database and runs beside `pnpm dev`. What belongs in it is in "Browser suite" of `apps/web/CLAUDE.md`.
+`pnpm test:browser` is the browser suite: the scenarios of `docs/e2e-scenarios.md` against a stack it starts itself (`apps/web/e2e/stack.ts`) — both production builds, a Postgres and a Redis of its own in the Compose project `booking-e2e`, recreated and seeded on every run, Stripe played by a stand-in of the suite's own. It never touches the development database and runs beside `pnpm dev`. What belongs in it is in `apps/web/e2e/CLAUDE.md`.
 
 `pnpm test:browser:stripe` is that suite on its second target: the same stack with Stripe's side real — the sandbox the root `.env` names (a live key is refused), its events brought back by `stripe listen` the suite starts itself — running the scenarios tagged `@every-target` and `@real-stripe-only`. The API runs in production mode there, so that sandbox has to be in `PAYOUT_PLATFORM_COUNTRY` or the API refuses to start (`PlatformCountryCheck`). It writes to that Stripe account (payments, refunds, a connected account per run), so like the probes it is run only when the user asks, and never in CI.
 
@@ -86,6 +86,7 @@ Every test task declares `dependsOn: ["^build"]`: the specs import `@repo/contra
 Before considering a task done: `pnpm lint` and `pnpm check-types` have to pass.
 
 CI (`.github/workflows/ci.yml`) runs the same commands — lint, check-types, test, build, the e2e specs against Postgres and Redis service containers, and the browser suite in a job of its own — on every pull request and push to `main`. A new variable the e2e specs need without a usable value in `.env.example` goes onto the `e2e` job's `env` there too.
+The checks job also builds `@repo/web` with a loopback Sentry DSN and verifies that the client bundles include the DSN and omit `BrowserTracing`.
 
 Every package, `apps/api` included, inherits the shared presets from `packages/typescript-config` and `packages/eslint-config`; Prettier is configured by a single `.prettierrc` in the root and wired into ESLint through `eslint-plugin-prettier` — a mismatch with it fails `pnpm lint`. Details are in `.claude/rules/monorepo-config.md`, which loads when a config file or a shared package is touched.
 
@@ -105,7 +106,7 @@ The root scripts start turbo through `node --env-file-if-exists=.env`, so the va
 
 The seed requires `DEMO_PASSWORD`. The web server reads the same value to prefill the public demo login and hides the shortcuts when it is empty. The browser suite supplies its own value to both.
 
-Set Sentry DSNs only for deployments or explicit local verification. See "Sentry" in the root README for deployment variables and source maps.
+Set real Sentry DSNs only for deployments or explicit local verification. See "Sentry" in the root README for deployment variables and source maps.
 
 ## Rules
 

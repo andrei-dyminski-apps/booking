@@ -1,4 +1,5 @@
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 import { withSentryConfig } from "@sentry/nextjs/config";
 
 /** @type {import('next').NextConfig} */
@@ -49,11 +50,34 @@ const nextConfig = {
 };
 
 export default process.env.NEXT_PUBLIC_SENTRY_DSN
-  ? withSentryConfig(nextConfig, {
-      org: "andrei-dyminski-apps",
-      project: "booking-web",
-      telemetry: false,
-      release: { create: Boolean(process.env.SENTRY_AUTH_TOKEN) },
-      sourcemaps: { upload: Boolean(process.env.SENTRY_AUTH_TOKEN) },
-    })
+  ? withSentryConfig(
+      {
+        ...nextConfig,
+        // Sentry's global excludeTracing flag also strips server tracing. Apply its
+        // client tracing switch and tree-shaking loader only to the browser SDK.
+        env: { _sentryTracing: "false" },
+        turbopack: {
+          rules: {
+            "**/node_modules/**/@sentry/*/build/**/esm/**/*.js": {
+              condition: "browser",
+              loaders: [
+                fileURLToPath(
+                  new URL(
+                    "./loaders/defineIntegrationLoader.js",
+                    import.meta.resolve("@sentry/nextjs/config"),
+                  ),
+                ),
+              ],
+            },
+          },
+        },
+      },
+      {
+        org: "andrei-dyminski-apps",
+        project: "booking-web",
+        telemetry: false,
+        release: { create: Boolean(process.env.SENTRY_AUTH_TOKEN) },
+        sourcemaps: { upload: Boolean(process.env.SENTRY_AUTH_TOKEN) },
+      },
+    )
   : nextConfig;
