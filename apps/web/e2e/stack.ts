@@ -160,6 +160,15 @@ const STACK_ENV: Record<string, string> = {
   GOOGLE_MAPS_API_KEY: "",
   GOOGLE_MAPS_MAP_ID: "",
 
+  // No Sentry: the errors a run provokes on purpose would reach a real project. The public
+  // DSN is inlined when the frontend is built, so the root `test:browser` scripts blank it
+  // for the build too; these keep it out of the servers.
+  SENTRY_DSN: "",
+  SENTRY_ENVIRONMENT: "",
+  SENTRY_RELEASE: "",
+  NEXT_PUBLIC_SENTRY_DSN: "",
+  NEXT_PUBLIC_SENTRY_ENVIRONMENT: "",
+
   // The reads a run caches go with its server, never into the next run.
   DATA_CACHE_IN_MEMORY: "true",
 

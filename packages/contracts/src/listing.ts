@@ -746,8 +746,8 @@ export const listingListSchema = z.array(listingSchema);
 export const listingSortSchema = z.enum([
   "newest",
   "oldest",
-  "priceAsc",
   "priceDesc",
+  "priceAsc",
 ]);
 
 /** A day in a query string, worded after the parameter it is read from. */

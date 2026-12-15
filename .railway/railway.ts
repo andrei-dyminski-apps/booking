@@ -10,7 +10,8 @@ export default defineRailway(() => {
       checkSuites: false,
     }),
     build: {
-      buildCommand: "pnpm turbo run build --filter=@repo/api",
+      buildCommand:
+        "pnpm turbo run build --filter=@repo/api && pnpm --filter @repo/api sentry:sourcemaps",
       buildEnvironment: "V3",
       builder: "RAILPACK",
       watchPatterns: [

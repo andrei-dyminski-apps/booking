@@ -2,6 +2,8 @@ import { z } from "zod";
 import {
   ACCESS_TOKEN_COOKIE,
   apiErrorSchema,
+  REQUEST_ID_HEADER,
+  REQUEST_ID_PATTERN,
   toErrorCode,
   type ApiErrorIssue,
   type ErrorCode,
@@ -49,6 +51,7 @@ export class ApiResponseError extends Error {
     readonly issues: readonly ApiErrorIssue[] = [],
     readonly code: ErrorCode = "UNKNOWN_ERROR",
     readonly params: ErrorParams = {},
+    readonly requestId?: string,
   ) {
     super(message);
     this.name = "ApiResponseError";
@@ -321,22 +324,19 @@ function hasNoBody(response: Response): boolean {
 async function toResponseError(response: Response): Promise<ApiResponseError> {
   const payload: unknown = await response.json().catch(() => null);
   const parsed = apiErrorSchema.safeParse(payload);
+  const id = response.headers.get(REQUEST_ID_HEADER);
+  const requestId = id !== null && REQUEST_ID_PATTERN.test(id) ? id : undefined;
 
   // A body outside the error contract carries nothing worth showing, but the status is
   // still an answer — so this stays a plain response error rather than a parse failure.
-  if (!parsed.success) {
-    return new ApiResponseError(
-      response.status,
-      `API responded with ${response.status}`,
-    );
-  }
-
+  const error = parsed.data;
   return new ApiResponseError(
     response.status,
-    parsed.data.message,
-    parsed.data.errors ?? [],
-    toErrorCode(parsed.data.code),
-    parsed.data.params ?? {},
+    error?.message ?? `API responded with ${response.status}`,
+    error?.errors,
+    error && toErrorCode(error.code),
+    error?.params,
+    requestId,
   );
 }
 

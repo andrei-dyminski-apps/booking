@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { captureException } from "@sentry/nextjs";
 import {
   ACCESS_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE,
   REQUEST_ID_HEADER,
 } from "@repo/contracts";
 import { GET, POST } from "./api-proxy";
+
+vi.mock("@sentry/nextjs", () => ({
+  captureException: vi.fn(),
+  logger: { error: vi.fn() },
+}));
 
 /**
  * The request id is the one thing this handler adds to a request rather than copies. What
@@ -94,6 +100,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.clearAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -174,6 +181,42 @@ describe("the BFF's request id", () => {
       res: { statusCode: 502 },
     });
     expect(line.res).not.toHaveProperty("aborted");
+  });
+
+  it("reports a gateway 502 with the same request ID the browser receives", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("Gateway error", { status: 502 })),
+    );
+
+    const response = await GET(requestFor());
+    const requestId = response.headers.get(REQUEST_ID_HEADER);
+
+    expect(response.status).toBe(502);
+    expect(await response.text()).toBe("Gateway error");
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(
+      new Error("The API gateway responded with HTTP 502"),
+      { contexts: { correlation: { request_id: requestId } } },
+    );
+  });
+
+  it("leaves a 503 with the echoed request ID to Nest to report", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: RequestInit) =>
+        Promise.resolve(
+          new Response(null, {
+            status: 503,
+            headers: new Headers(init.headers),
+          }),
+        ),
+      ),
+    );
+
+    const response = await GET(requestFor());
+
+    expect(response.status).toBe(503);
+    expect(captureException).not.toHaveBeenCalled();
   });
 
   it("names the 500 it writes itself when it cannot address the API", async () => {

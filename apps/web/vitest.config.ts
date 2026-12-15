@@ -19,7 +19,11 @@ export default defineConfig({
   oxc: { jsx: { runtime: "automatic" } },
   test: {
     environment: "node",
-    // The one root module with a spec: Next.js requires `instrumentation-client.ts` there.
-    include: ["src/**/*.spec.ts", "instrumentation-client.spec.ts"],
+    // Next.js instrumentation and its shared Sentry configuration live at the root.
+    include: [
+      "src/**/*.spec.ts",
+      "instrumentation-client.spec.ts",
+      "sentry-options.spec.ts",
+    ],
   },
 });

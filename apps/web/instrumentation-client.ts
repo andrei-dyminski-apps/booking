@@ -1,4 +1,6 @@
+import * as Sentry from "@sentry/nextjs";
 import type { $ZodConfig } from "zod/v4/core";
+import { SENTRY_TUNNEL, sentryOptions } from "./sentry-options";
 import {
   ROUTER_TRANSITION_START,
   type RouterTransitionType,
@@ -12,10 +14,19 @@ const browser = globalThis as typeof globalThis & {
 
 (browser.__zod_globalConfig ??= {}).jitless = true;
 
+if (sentryOptions.dsn) {
+  Sentry.init({
+    ...sentryOptions,
+    tunnel: SENTRY_TUNNEL,
+    tracePropagationTargets: [/^\/api\/(?!monitoring(?:\/|$))/],
+  });
+}
+
 export function onRouterTransitionStart(
   href: string,
   type: RouterTransitionType,
 ) {
+  Sentry.captureRouterTransitionStart(href, type);
   window.dispatchEvent(
     new CustomEvent(ROUTER_TRANSITION_START, { detail: { href, type } }),
   );

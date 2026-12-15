@@ -1,4 +1,5 @@
 import type { Logger } from "@nestjs/common";
+import { captureException } from "@sentry/nestjs";
 
 /** What says a connection is back: an ioredis client, or a BullMQ queue's or worker's backend. */
 export type ReadySignal = {
@@ -22,6 +23,14 @@ const CONNECTION_ERROR_CODES = new Set([
 
 const CLOSED_CONNECTION_MESSAGE = "Connection is closed.";
 
+/**
+ * How long one error message of a client waits before it reaches Sentry again: a client
+ * that keeps failing a command (OOM, READONLY after a failover) emits it on every call,
+ * and one event per emit would spend the quota the other errors need.
+ */
+const CAPTURE_INTERVAL_MS = 10 * 60_000;
+const CAPTURED_MESSAGES_LIMIT = 100;
+
 export function isConnectionError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
 
@@ -43,6 +52,8 @@ export function isConnectionError(error: unknown): boolean {
  *
  * While the connection is down every error is part of the outage and stays quiet; one
  * that is not about the connection, while it is up, is logged as an error each time.
+ * Sentry hears of an outage once, as it begins, and of any other error once per message
+ * in `CAPTURE_INTERVAL_MS`.
  *
  * A worker's backend owns two connections, the main one and the blocking one, and fires
  * `ready` for either: its "reached Redis again" comes as the first of them is back, and
@@ -50,6 +61,7 @@ export function isConnectionError(error: unknown): boolean {
  */
 export class RedisOutage {
   private down = false;
+  private readonly capturedAt = new Map<string, number>();
 
   constructor(
     private readonly logger: Pick<Logger, "warn" | "log" | "error">,
@@ -60,6 +72,7 @@ export class RedisOutage {
     if (this.down) return;
 
     if (!isConnectionError(error)) {
+      this.capture(error);
       this.logger.error(
         `${this.client}: ${String(error)}`,
         error instanceof Error ? error.stack : undefined,
@@ -69,6 +82,7 @@ export class RedisOutage {
     }
 
     this.down = true;
+    captureException(error, { tags: { redis_client: this.client } });
     this.logger.warn(
       `${this.client} lost Redis, retrying until it is back: ${String(error)}`,
     );
@@ -76,5 +90,18 @@ export class RedisOutage {
       this.down = false;
       this.logger.log(`${this.client} reached Redis again`);
     });
+  }
+
+  private capture(error: unknown): void {
+    const message = String(error);
+    const now = Date.now();
+    const last = this.capturedAt.get(message);
+
+    if (last !== undefined && now - last < CAPTURE_INTERVAL_MS) return;
+
+    if (this.capturedAt.size >= CAPTURED_MESSAGES_LIMIT)
+      this.capturedAt.clear();
+    this.capturedAt.set(message, now);
+    captureException(error, { tags: { redis_client: this.client } });
   }
 }

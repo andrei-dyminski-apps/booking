@@ -2,6 +2,7 @@
 
 import { useEffect, useTransition } from "react";
 import { TriangleAlertIcon } from "lucide-react";
+import { captureException } from "@sentry/nextjs";
 import { Button } from "@repo/ui/components/button";
 import {
   Empty,
@@ -34,8 +35,11 @@ export const ErrorPage = ({
   const [retrying, startTransition] = useTransition();
 
   useEffect(() => {
-    // The server logs its own; this is the half that happened after hydration.
     console.error(error);
+    // Next attaches a digest to errors the server already reported.
+    if (!error.digest && error.name !== "ApiUnreachableError") {
+      captureException(error);
+    }
   }, [error]);
 
   return (

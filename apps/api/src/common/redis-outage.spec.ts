@@ -1,5 +1,8 @@
 import { EventEmitter } from "node:events";
+import { captureException } from "@sentry/nestjs";
 import { RedisOutage, isConnectionError } from "./redis-outage";
+
+jest.mock("@sentry/nestjs", () => ({ captureException: jest.fn() }));
 
 function refused(): Error {
   return Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:6379"), {
@@ -25,6 +28,7 @@ describe("RedisOutage", () => {
   let redisOutage: RedisOutage;
 
   beforeEach(() => {
+    jest.mocked(captureException).mockClear();
     logged.length = 0;
     connection = new EventEmitter();
     redisOutage = new RedisOutage(logger, "The test queue");
@@ -70,6 +74,44 @@ describe("RedisOutage", () => {
     redisOutage.report(new Error("ERR unknown command"), connection);
 
     expect(logged.map(({ level }) => level)).toEqual(["warn"]);
+  });
+});
+
+describe("RedisOutage reporting to Sentry", () => {
+  const logger = { warn: jest.fn(), log: jest.fn(), error: jest.fn() };
+
+  let connection: EventEmitter;
+  let redisOutage: RedisOutage;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.mocked(captureException).mockClear();
+    connection = new EventEmitter();
+    redisOutage = new RedisOutage(logger, "The test queue");
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  it("captures an outage once, as it begins", () => {
+    redisOutage.report(refused(), connection);
+    redisOutage.report(refused(), connection);
+    connection.emit("ready");
+    redisOutage.report(refused(), connection);
+
+    expect(captureException).toHaveBeenCalledTimes(2);
+  });
+
+  it("captures a repeating error once per interval", () => {
+    redisOutage.report(new Error("OOM command not allowed"), connection);
+    redisOutage.report(new Error("OOM command not allowed"), connection);
+    redisOutage.report(new Error("READONLY replica"), connection);
+
+    expect(captureException).toHaveBeenCalledTimes(2);
+
+    jest.advanceTimersByTime(10 * 60_000);
+    redisOutage.report(new Error("OOM command not allowed"), connection);
+
+    expect(captureException).toHaveBeenCalledTimes(3);
   });
 });
 

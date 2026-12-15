@@ -788,6 +788,12 @@ All settings live in a single `.env` in the repository root — there are no per
 | `API_PORT`                                    | Nest port (`apps/api`)                                                       | `3001`                                                          |
 | `API_HOST`                                    | the interface Nest listens on                                                | `0.0.0.0`                                                       |
 | `API_ORIGIN`                                  | API address the Next.js server forwards to (server-side only)                | required, no fallback                                           |
+| `NEXT_PUBLIC_SENTRY_DSN`                      | Browser and Next.js server DSN for `booking-web`, set at build time          | unset, monitoring off                                           |
+| `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | Sentry environment for web, set at build time                                | `NODE_ENV`                                                      |
+| `SENTRY_DSN`                                  | Runtime DSN for `booking-api`                                                | unset, monitoring off                                           |
+| `SENTRY_ENVIRONMENT`                          | Sentry environment for the API                                               | `NODE_ENV`                                                      |
+| `SENTRY_RELEASE`                              | Optional release override for builds and the API runtime                     | deployment Git SHA when available                               |
+| `SENTRY_AUTH_TOKEN`                           | Build secret with access to upload source maps                               | unset, upload disabled                                          |
 | `MAIL_SMTP_URL`                               | Local Mailpit SMTP URL. Unset on Railway.                                    | `smtp://localhost:1025`                                         |
 | `MAIL_FROM`                                   | Sender address on the domain verified by Resend                              | `staydesk@mail.staydesk.dev`                                    |
 | `MAIL_REPLY_DOMAIN`                           | Domain configured to receive thread replies                                  | `mail.staydesk.dev`                                             |
@@ -1045,6 +1051,14 @@ Service names narrow any of the three to those services:
 ```sh
 pnpm railway:start api
 ```
+
+### Sentry
+
+Set `NEXT_PUBLIC_SENTRY_DSN` for `booking-web` on Vercel. Set `NEXT_PUBLIC_SENTRY_ENVIRONMENT` to `production` for Production and `preview` for Preview if monitoring is enabled there. Next.js uses `/api/monitoring` to forward browser events to the configured project under the site's CSP. The SDK uploads Next.js source maps during the Vercel build when `SENTRY_AUTH_TOKEN` is available.
+
+Set `SENTRY_DSN` for `booking-api` and `SENTRY_ENVIRONMENT=production` on Railway. The Railway build runs `pnpm --filter @repo/api sentry:sourcemaps` after Turbo so Debug IDs are injected into the deployed JavaScript. Set `SENTRY_AUTH_TOKEN` on both build platforms through their secret settings. The upload step uses the matching project on each platform.
+
+The SDKs sample 10% of production traces and all traces in development when a DSN is present. Use the `correlation.request_id` field on a captured HTTP error to find its Vercel or Railway log. Keep DSNs empty in regular local runs and CI.
 
 ### Seeding the deployed database
 

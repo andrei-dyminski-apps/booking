@@ -13,7 +13,9 @@ import {
   toApiIssue,
   type ApiError,
   type ErrorCode,
+  REQUEST_ID_HEADER,
 } from "@repo/contracts";
+import { captureException } from "@sentry/nestjs";
 import type { Response } from "express";
 import { ZodValidationException } from "nestjs-zod";
 import { z } from "zod";
@@ -152,6 +154,43 @@ export function toApiErrorOf(exception: unknown): ApiError {
 }
 
 /**
+ * Which errors reach Sentry: every 5xx but a `503` the API throws itself. That one is a
+ * refusal on purpose — push or the mail webhook not configured, a dependency the health
+ * check or a route found down, "try again" — and an outage behind it is reported where it
+ * is noticed (`RedisOutage`), not once per request that met it.
+ */
+function isReportable(exception: unknown, statusCode: number): boolean {
+  if (statusCode < FIRST_SERVER_ERROR) return false;
+  return !(
+    exception instanceof HttpException &&
+    statusCode === Number(HttpStatus.SERVICE_UNAVAILABLE)
+  );
+}
+
+/**
+ * What Sentry receives for an error the API did not throw on purpose. A driver's or a
+ * library's message can quote the data it was given (Prisma prints the arguments of a
+ * failed query), so the report keeps the name and the frames of the error as thrown, and
+ * the message stays in the log, found by the request id. An `HttpException` is reported
+ * as it is: its message is one of ours.
+ */
+function sentryReportOf(exception: unknown): unknown {
+  if (exception instanceof HttpException) return exception;
+
+  const name = exception instanceof Error ? exception.name : typeof exception;
+  const report = new Error(`${name} (message withheld, see the log)`);
+  report.name = name;
+  const frames =
+    exception instanceof Error
+      ? (exception.stack ?? "")
+          .split("\n")
+          .filter((line) => line.trimStart().startsWith("at "))
+      : [];
+  report.stack = [`${report.name}: ${report.message}`, ...frames].join("\n");
+  return report;
+}
+
+/**
  * Writes every thrown error as an `ApiError`, which Nest's default filter does not: it
  * passes an `HttpException`'s response through as it was built, so an exception nobody
  * gave a code would answer without one, and it answers a body parser's refusal or a bug
@@ -170,6 +209,18 @@ export class ApiErrorFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<Response>();
     const body = toApiErrorOf(exception);
+
+    if (isReportable(exception, body.statusCode)) {
+      const requestId = response.getHeader(REQUEST_ID_HEADER);
+      captureException(sentryReportOf(exception), {
+        tags: { http_status: body.statusCode, error_code: body.code },
+        contexts: {
+          correlation: {
+            request_id: typeof requestId === "string" ? requestId : undefined,
+          },
+        },
+      });
+    }
 
     if (
       !(exception instanceof HttpException) &&

@@ -116,7 +116,7 @@ export const SortSelect = ({
               >
                 <DirectionIcon
                   aria-hidden
-                  className="size-3.5 text-muted-foreground"
+                  className="size-3.5 self-center text-muted-foreground"
                 />
                 {label}
               </SelectItem>

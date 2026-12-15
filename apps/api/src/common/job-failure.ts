@@ -1,4 +1,5 @@
 import type { Logger } from "@nestjs/common";
+import { captureException, logger as sentryLogger } from "@sentry/nestjs";
 import { UnrecoverableError, type Job } from "bullmq";
 import { RetryLaterError } from "./retry-later.error";
 
@@ -36,6 +37,8 @@ export function logJobFailure(
   job: FailedJob,
   error: Error,
 ): void {
+  reportJobFailure(job, error);
+
   if (error instanceof RetryLaterError) {
     logger.warn(describeJobFailure(job, error));
 
@@ -43,6 +46,37 @@ export function logJobFailure(
   }
 
   logger.error(describeJobFailure(job, error), error.stack);
+}
+
+/** What a report adds to the error: the request that queued the job, never part of the message. */
+type JobFailureContext = { requestId?: string };
+
+export function reportJobFailure(
+  job: FailedJob,
+  error: Error,
+  { requestId }: JobFailureContext = {},
+): void {
+  if (
+    job === undefined ||
+    error instanceof UnrecoverableError ||
+    job.attemptsMade >= (job.opts.attempts ?? 1)
+  ) {
+    // The automatic capture marks the error and registers its fingerprint before beforeSend drops it.
+    const failure = new Error(error.message, { cause: error.cause });
+    failure.name = error.name;
+    failure.stack = error.stack;
+    captureException(failure, {
+      fingerprint: ["{{ default }}", "bullmq"],
+      tags: { background_job: job?.name },
+      ...(requestId === undefined
+        ? {}
+        : { contexts: { correlation: { request_id: requestId } } }),
+    });
+    sentryLogger.error("A background job failed permanently", {
+      job: job?.name,
+      attempts: job?.attemptsMade,
+    });
+  }
 }
 
 /**
