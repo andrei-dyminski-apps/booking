@@ -1,6 +1,5 @@
 import { LookupKind, Role, StayParty } from "@repo/contracts";
-import { ReviewCard, ReviewSummary } from "#entities/review";
-import { DeleteReviewButton } from "#features/delete-review";
+import { ReviewSummary } from "#entities/review";
 import { lookupsApi, requireUser } from "#shared/api";
 import { ROUTES } from "#shared/config";
 import {
@@ -9,8 +8,10 @@ import {
   requireId,
   singleParam,
 } from "#shared/lib";
-import { BackLink, PageHeading, Pager, StalePageNotice } from "#shared/ui";
+import { BackLink, ButtonLink, PageHeading, StalePageNotice } from "#shared/ui";
 import { readGuestReviews } from "../api/read-guest-reviews";
+
+import { GuestReviewFeed } from "./guest-review-feed";
 
 const PAGE_SIZE = 20;
 
@@ -68,34 +69,18 @@ export const GuestReviewsPage = async ({
         <>
           <ReviewSummary summary={page.summary} />
 
-          {page.items.length > 0 && (
-            <ul role="list" className="grid gap-3 *:grid lg:grid-cols-2">
-              {page.items.map((review) => (
-                <li key={review.id}>
-                  <ReviewCard
-                    review={review}
-                    action={
-                      viewer.role === Role.ADMIN ? (
-                        <DeleteReviewButton
-                          reviewId={review.id}
-                          listingId={null}
-                        />
-                      ) : undefined
-                    }
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <Pager
-            nextHref={
-              page.nextCursor === null
-                ? null
-                : `${first}?cursor=${encodeURIComponent(page.nextCursor)}`
-            }
-            firstHref={cursor === undefined ? null : first}
+          <GuestReviewFeed
+            guestId={id}
+            viewerId={viewer.id}
+            cursor={cursor}
+            page={page}
+            moderating={viewer.role === Role.ADMIN}
           />
+          {cursor !== undefined && (
+            <ButtonLink href={first} variant="ghost" className="self-center">
+              Back to the first page
+            </ButtonLink>
+          )}
         </>
       )}
     </div>

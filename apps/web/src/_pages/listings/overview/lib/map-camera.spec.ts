@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { Listing } from "@repo/contracts";
 import { boundsOfParam } from "./catalogue-search";
-import { areaOfView, boundsAround, cameraTarget } from "./map-camera";
+import {
+  areaOfView,
+  ASSUMED_MAP_SIZE,
+  boundsAround,
+  cameraTarget,
+  fitsAtZoom,
+  initialCamera,
+  MIN_ZOOM,
+  offsetFromCenter,
+  pointAtOffset,
+  WORLD_CENTER,
+  WORLD_ZOOM,
+  zoomToFit,
+} from "./map-camera";
 
 const at = (latitude: number, longitude: number) =>
   ({ location: { latitude, longitude } }) as Listing;
@@ -148,5 +161,176 @@ describe("areaOfView", () => {
     expect(area.north).toBeCloseTo(85.0511, 3);
     expect(area.south).toBeCloseTo(-85.0511, 3);
     expect(area).toMatchObject({ west: -180, east: 180 });
+  });
+});
+
+// 360 / 2^5 degrees: one tile of 256 px wide at zoom 5.
+const TILE_AT_5 = 11.25;
+
+describe("zoomToFit", () => {
+  const strip = (west: number, east: number) => ({
+    south: -1,
+    north: 1,
+    west,
+    east,
+  });
+
+  it("takes the deepest whole zoom at which the box fits", () => {
+    expect(zoomToFit(strip(0, TILE_AT_5), { width: 256, height: 512 })).toBe(5);
+    expect(zoomToFit(strip(0, TILE_AT_5), { width: 255, height: 512 })).toBe(4);
+  });
+
+  it("keeps the padding clear on both sides", () => {
+    const box = strip(0, TILE_AT_5);
+
+    expect(zoomToFit(box, { width: 256 + 96, height: 512 }, 48)).toBe(5);
+    expect(zoomToFit(box, { width: 256 + 95, height: 512 }, 48)).toBe(4);
+  });
+
+  it("is limited by the taller side in Mercator, not in degrees", () => {
+    // Ten degrees near the pole are far taller on the map than at the equator.
+    const equator = { south: -5, north: 5, west: 0, east: 1 };
+    const north = { south: 70, north: 80, west: 0, east: 1 };
+    const size = { width: 4096, height: 256 };
+
+    expect(zoomToFit(north, size)).toBeLessThan(zoomToFit(equator, size));
+  });
+
+  it("measures a box across the antimeridian by its short way round", () => {
+    const across = strip(180 - TILE_AT_5 / 2, -180 + TILE_AT_5 / 2);
+
+    expect(zoomToFit(across, { width: 256, height: 512 })).toBe(5);
+  });
+
+  it("stays between the map's zoom limits", () => {
+    expect(
+      zoomToFit(
+        { south: -80, north: 80, west: -180, east: 180 },
+        ASSUMED_MAP_SIZE,
+      ),
+    ).toBe(MIN_ZOOM);
+    expect(
+      zoomToFit({ south: 1, north: 1, west: 1, east: 1 }, ASSUMED_MAP_SIZE),
+    ).toBe(21);
+  });
+});
+
+describe("initialCamera", () => {
+  it("opens an empty page on the world", () => {
+    expect(initialCamera(null, [])).toEqual({
+      center: WORLD_CENTER,
+      zoom: WORLD_ZOOM,
+      key: "",
+    });
+  });
+
+  it("carries the key of the target it was fitted to", () => {
+    const area = { south: 38, west: -10, north: 39, east: -9 };
+
+    expect(initialCamera(area, []).key).toBe(cameraTarget(area, []).key);
+    expect(initialCamera(null, [at(38.7, -9.1)]).key).toBe(
+      cameraTarget(null, [at(38.7, -9.1)]).key,
+    );
+  });
+
+  it("centres a box across the antimeridian on it, not on the far side", () => {
+    const { center } = initialCamera(
+      { south: -20, west: 170, north: -10, east: -170 },
+      [],
+    );
+
+    expect(Math.abs(center.lng)).toBe(180);
+    expect(center.lat).toBeGreaterThan(-20);
+    expect(center.lat).toBeLessThan(-10);
+  });
+
+  it("keeps every listing of the page inside the assumed map and clear of its padding", () => {
+    const listings = [at(38.7, -9.1), at(41.2, -8.6), at(37.0, -7.9)];
+    const camera = initialCamera(null, listings);
+    const { padding } = cameraTarget(null, listings);
+
+    for (const { location } of listings) {
+      const { x, y } = offsetFromCenter(
+        { lat: location.latitude, lng: location.longitude },
+        camera,
+      );
+      expect(Math.abs(x)).toBeLessThanOrEqual(
+        ASSUMED_MAP_SIZE.width / 2 - padding,
+      );
+      expect(Math.abs(y)).toBeLessThanOrEqual(
+        ASSUMED_MAP_SIZE.height / 2 - padding,
+      );
+    }
+  });
+});
+
+describe("fitsAtZoom", () => {
+  // Spread west to east, so the width of the map is what limits the zoom.
+  const listings = [at(40, -9), at(41, -3), at(40, 3)];
+  const { bounds, padding } = cameraTarget(null, listings);
+  const { zoom } = initialCamera(null, listings);
+
+  it("holds the server's camera on a map at least the assumed size", () => {
+    if (bounds === null) throw new Error("expected a box around the listings");
+
+    expect(fitsAtZoom(bounds, ASSUMED_MAP_SIZE, padding, zoom)).toBe(true);
+    expect(
+      fitsAtZoom(bounds, { width: 1200, height: 900 }, padding, zoom),
+    ).toBe(true);
+  });
+
+  it("refuses it on a phone's map, which is narrower than the assumed one", () => {
+    if (bounds === null) throw new Error("expected a box around the listings");
+
+    expect(fitsAtZoom(bounds, { width: 360, height: 540 }, padding, zoom)).toBe(
+      false,
+    );
+  });
+});
+
+describe("offsetFromCenter", () => {
+  it("puts the centre at the origin", () => {
+    expect(
+      offsetFromCenter(
+        { lat: 38.7, lng: -9.1 },
+        { center: { lat: 38.7, lng: -9.1 }, zoom: 12 },
+      ),
+    ).toEqual({ x: 0, y: 0 });
+  });
+
+  it("measures in pixels of the camera's zoom, north upwards", () => {
+    const camera = { center: { lat: 0, lng: 0 }, zoom: 1 };
+
+    // A quarter of the world eastwards, on a world 512 px wide.
+    expect(offsetFromCenter({ lat: 0, lng: 90 }, camera).x).toBeCloseTo(128);
+    expect(offsetFromCenter({ lat: 10, lng: 0 }, camera).y).toBeLessThan(0);
+    expect(offsetFromCenter({ lat: -10, lng: 0 }, camera).y).toBeGreaterThan(0);
+  });
+
+  it("places a point across the antimeridian at its nearest copy", () => {
+    const camera = { center: { lat: 0, lng: 179 }, zoom: 3 };
+    const { x } = offsetFromCenter({ lat: 0, lng: -179 }, camera);
+
+    expect(x).toBeCloseTo((2 / 360) * 256 * 8);
+  });
+});
+
+describe("pointAtOffset", () => {
+  it("lands where offsetFromCenter measured from", () => {
+    const camera = { center: { lat: 41.0369, lng: 28.985 }, zoom: 12 };
+    const point = pointAtOffset(camera, { x: 320, y: -320 });
+    const { x, y } = offsetFromCenter(point, camera);
+
+    // A centre is rounded to a millionth of a degree, a few centimetres on the ground.
+    expect(x).toBeCloseTo(320, 0);
+    expect(y).toBeCloseTo(-320, 0);
+  });
+
+  it("wraps a point past the antimeridian into the world", () => {
+    const camera = { center: { lat: 0, lng: 179 }, zoom: 3 };
+    const point = pointAtOffset(camera, { x: (4 / 360) * 256 * 8, y: 0 });
+
+    expect(point.lng).toBeCloseTo(-177);
+    expect(point.lat).toBeCloseTo(0);
   });
 });

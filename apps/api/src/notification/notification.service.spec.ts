@@ -107,27 +107,30 @@ class FakeNotificationRepository implements PublicOf<NotificationRepository> {
   markRead(
     userId: string,
     id: string,
-  ): Promise<{ changed: boolean; count: UnreadCounts } | null> {
+  ): Promise<{ changed: boolean; count: UnreadCounts; readAt: Date } | null> {
     const row = this.ownedBy(userId).find((row) => row.id === id);
 
     if (row === undefined) return Promise.resolve(null);
 
     const changed = row.readAt === null;
 
-    row.readAt ??= new Date().toISOString();
+    const readAt = new Date();
+    row.readAt ??= readAt.toISOString();
 
-    return Promise.resolve({ changed, count: this.countOf(userId) });
+    return Promise.resolve({ changed, count: this.countOf(userId), readAt });
   }
 
   markAllRead(
     userId: string,
-  ): Promise<{ changed: number; count: UnreadCounts }> {
+  ): Promise<{ changed: number; count: UnreadCounts; readAt: Date }> {
     const unread = this.ownedBy(userId).filter((row) => row.readAt === null);
 
-    for (const row of unread) row.readAt = new Date().toISOString();
+    const readAt = new Date();
+    for (const row of unread) row.readAt = readAt.toISOString();
 
     return Promise.resolve({
       changed: unread.length,
+      readAt,
       count: this.countOf(userId),
     });
   }
@@ -298,10 +301,11 @@ describe("NotificationService", () => {
     const left = await service.markRead(ALICE, String(first?.id));
 
     expect(left.unread).toBe(1);
-    expect(realtimeService.published.at(-1)).toEqual({
+    expect(realtimeService.published.at(-1)).toMatchObject({
       userId: ALICE,
       event: {
         type: "notifications.read",
+        notificationId: first?.id,
         unreadNotifications: 1,
         unreadConversations: 0,
         unreadRevision: left.revision,

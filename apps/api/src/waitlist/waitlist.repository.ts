@@ -15,7 +15,14 @@ import {
   holdsTheSlot,
   overlapping,
 } from "../booking/infrastructure/booking-where";
-import { afterCreatedAt, CREATED_AT_ORDER, type Page } from "../common/paging";
+import {
+  afterCreatedAt,
+  CREATED_AT_ORDER,
+  pageItems,
+  seekBounds,
+  seekDirection,
+  type Page,
+} from "../common/paging";
 import type {
   Listing as ListingRow,
   Prisma,
@@ -265,9 +272,10 @@ export class WaitlistRepository {
     });
 
     return {
-      items: rows
-        .slice(0, query.limit)
-        .map((row) => ({ ...toWaitlistEntry(row), waiter: row.user })),
+      items: pageItems(rows, query.limit, cursor).map((row) => ({
+        ...toWaitlistEntry(row),
+        waiter: row.user,
+      })),
       hasMore: rows.length > query.limit,
     };
   }
@@ -288,9 +296,10 @@ export class WaitlistRepository {
     });
 
     return {
-      items: rows
-        .slice(0, query.limit)
-        .map((row) => ({ ...toWaitlistEntry(row), waiter: null })),
+      items: pageItems(rows, query.limit, cursor).map((row) => ({
+        ...toWaitlistEntry(row),
+        waiter: null,
+      })),
       hasMore: rows.length > query.limit,
     };
   }
@@ -423,7 +432,7 @@ function demandPage(
         ...(cursor === null ? [] : [afterCursor(cursor)]),
       ],
     },
-    orderBy: DEMAND_ORDER_BY[query.sort],
+    orderBy: seekOrder(query.sort, cursor?.backwards),
     take: query.limit + 1,
   };
 }
@@ -437,19 +446,36 @@ const DEMAND_ORDER_BY: Record<
   checkInAsc: [{ from: "asc" }, { id: "asc" }],
 };
 
+function seekOrder(
+  sort: WaitlistSort,
+  backwards?: true,
+): Prisma.WaitlistEntryOrderByWithRelationInput[] {
+  if (!backwards) return DEMAND_ORDER_BY[sort];
+  switch (sort) {
+    case "newest":
+      return CREATED_AT_ORDER.oldest;
+    case "checkInAsc":
+      return [{ from: "desc" }, { id: "desc" }];
+  }
+}
+
 /** Past the cursor row, the key said twice for the reason `afterCursor` in `booking.repository.ts` gives. */
 function afterCursor(cursor: WaitlistCursor): Prisma.WaitlistEntryWhereInput {
   switch (cursor.sort) {
     case "newest":
       return afterCreatedAt(cursor);
-    case "checkInAsc":
+    case "checkInAsc": {
+      const { from, id } = cursor;
+      const { bound, strict, tie } = seekBounds(
+        from,
+        id,
+        seekDirection(cursor.sort !== "checkInAsc", cursor.backwards),
+      );
       return {
-        from: { gte: cursor.from },
-        OR: [
-          { from: { gt: cursor.from } },
-          { from: cursor.from, id: { gt: cursor.id } },
-        ],
+        from: bound,
+        OR: [{ from: strict }, { from, id: tie }],
       };
+    }
   }
 }
 

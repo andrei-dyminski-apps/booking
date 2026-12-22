@@ -24,6 +24,9 @@ import {
 import {
   afterCreatedAt,
   CREATED_AT_ORDER,
+  pageItems,
+  seekBounds,
+  seekDirection,
   type Page,
 } from "../../common/paging";
 import { readPricedListing } from "../../listing/listing-pricing";
@@ -549,12 +552,12 @@ export class BookingRepository {
         ],
       },
       include: BOOKING_INCLUDE,
-      orderBy: ORDER_BY[query.sort],
+      orderBy: seekOrder(query.sort, cursor?.backwards),
       take: query.limit + 1,
     });
 
     return {
-      items: rows.slice(0, query.limit).map(toBooking),
+      items: pageItems(rows, query.limit, cursor).map(toBooking),
       hasMore: rows.length > query.limit,
     };
   }
@@ -604,6 +607,23 @@ const ORDER_BY: Record<BookingSort, Prisma.BookingOrderByWithRelationInput[]> =
     checkInDesc: [{ from: "desc" }, { id: "desc" }],
   };
 
+function seekOrder(
+  sort: BookingSort,
+  backwards?: true,
+): Prisma.BookingOrderByWithRelationInput[] {
+  if (!backwards) return ORDER_BY[sort];
+  switch (sort) {
+    case "newest":
+      return ORDER_BY.oldest;
+    case "oldest":
+      return ORDER_BY.newest;
+    case "checkInAsc":
+      return ORDER_BY.checkInDesc;
+    case "checkInDesc":
+      return ORDER_BY.checkInAsc;
+  }
+}
+
 /**
  * Everything that sorts after the cursor row under the ordering it was issued in: past the
  * key, or level with it and past the id. It is written as a comparison against the values
@@ -625,21 +645,18 @@ function afterCursor(cursor: BookingCursor): Prisma.BookingWhereInput {
     case "oldest":
       return afterCreatedAt(cursor);
     case "checkInAsc":
+    case "checkInDesc": {
+      const { from, id } = cursor;
+      const { bound, strict, tie } = seekBounds(
+        from,
+        id,
+        seekDirection(cursor.sort !== "checkInAsc", cursor.backwards),
+      );
       return {
-        from: { gte: cursor.from },
-        OR: [
-          { from: { gt: cursor.from } },
-          { from: cursor.from, id: { gt: cursor.id } },
-        ],
+        from: bound,
+        OR: [{ from: strict }, { from, id: tie }],
       };
-    case "checkInDesc":
-      return {
-        from: { lte: cursor.from },
-        OR: [
-          { from: { lt: cursor.from } },
-          { from: cursor.from, id: { lt: cursor.id } },
-        ],
-      };
+    }
   }
 }
 

@@ -47,12 +47,14 @@ export const conversationsApi = {
     id: string,
     query: MessageQuery,
     read: ReadOptions,
+    signal?: AbortSignal,
   ): Promise<MessagePage> =>
     apiRequest({
       method: "GET",
       path: `/conversations/${encodeURIComponent(id)}/messages${queryString(query)}`,
       schema: messagePageSchema,
       read,
+      signal,
     }),
 
   /** Opens the guest's thread about a listing, or continues the one they have. */

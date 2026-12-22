@@ -25,7 +25,14 @@ import {
   overlapping,
 } from "../booking/infrastructure/booking-where";
 import { Prisma, type Listing as ListingRow } from "../generated/prisma/client";
-import { afterCreatedAt, CREATED_AT_ORDER, type Page } from "../common/paging";
+import {
+  afterCreatedAt,
+  CREATED_AT_ORDER,
+  pageItems,
+  seekBounds,
+  seekDirection,
+  type Page,
+} from "../common/paging";
 import { toIsoDate } from "../common/iso-date";
 import {
   lockNotificationRecipient,
@@ -115,12 +122,12 @@ export class ListingRepository {
   ): Promise<Page<Listing>> {
     const rows = await this.prismaService.listing.findMany({
       where: catalogueWhere(query, cursor),
-      orderBy: ORDER_BY[query.sort],
+      orderBy: seekOrder(query.sort, cursor?.backwards),
       take: query.limit + 1,
     });
 
     return {
-      items: rows.slice(0, query.limit).map(toListing),
+      items: pageItems(rows, query.limit, cursor).map(toListing),
       hasMore: rows.length > query.limit,
     };
   }
@@ -548,6 +555,23 @@ const ORDER_BY: Record<ListingSort, Prisma.ListingOrderByWithRelationInput[]> =
     priceDesc: [{ pricePerNightCents: "desc" }, { id: "desc" }],
   };
 
+function seekOrder(
+  sort: ListingSort,
+  backwards?: true,
+): Prisma.ListingOrderByWithRelationInput[] {
+  if (!backwards) return ORDER_BY[sort];
+  switch (sort) {
+    case "newest":
+      return ORDER_BY.oldest;
+    case "oldest":
+      return ORDER_BY.newest;
+    case "priceAsc":
+      return ORDER_BY.priceDesc;
+    case "priceDesc":
+      return ORDER_BY.priceAsc;
+  }
+}
+
 /**
  * Everything that sorts after the cursor row under the ordering it was issued in: past the
  * key, or level with it and past the id. It is written as a comparison against the values
@@ -579,27 +603,18 @@ function afterCursor(cursor: CatalogueCursor): Prisma.ListingWhereInput {
     case "oldest":
       return afterCreatedAt(cursor);
     case "priceAsc":
+    case "priceDesc": {
+      const { pricePerNightCents, id } = cursor;
+      const { bound, strict, tie } = seekBounds(
+        pricePerNightCents,
+        id,
+        seekDirection(cursor.sort !== "priceAsc", cursor.backwards),
+      );
       return {
-        pricePerNightCents: { gte: cursor.pricePerNightCents },
-        OR: [
-          { pricePerNightCents: { gt: cursor.pricePerNightCents } },
-          {
-            pricePerNightCents: cursor.pricePerNightCents,
-            id: { gt: cursor.id },
-          },
-        ],
+        pricePerNightCents: bound,
+        OR: [{ pricePerNightCents: strict }, { pricePerNightCents, id: tie }],
       };
-    case "priceDesc":
-      return {
-        pricePerNightCents: { lte: cursor.pricePerNightCents },
-        OR: [
-          { pricePerNightCents: { lt: cursor.pricePerNightCents } },
-          {
-            pricePerNightCents: cursor.pricePerNightCents,
-            id: { lt: cursor.id },
-          },
-        ],
-      };
+    }
   }
 }
 

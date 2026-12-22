@@ -7,7 +7,7 @@ import {
   type RefundFailureQuery,
   type StuckStayQuery,
 } from "@repo/contracts";
-import { filtersHref } from "../lib/search-params";
+import { filtersHref } from "../lib/pagination/search-params";
 
 /**
  * What the home page is told by the address an erased account lands on: the one notice a

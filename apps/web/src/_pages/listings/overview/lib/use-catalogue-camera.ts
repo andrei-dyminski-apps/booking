@@ -10,12 +10,15 @@ import {
 import { mapBoundsParam, type MapBounds } from "@repo/contracts";
 import { ROUTER_TRANSITION_START } from "#shared/config";
 import { catalogueHref, type FilterValues } from "./catalogue-search";
-import { areaOfView, cameraTarget } from "./map-camera";
+import {
+  areaOfView,
+  cameraTarget,
+  fitsAtZoom,
+  WORLD_CENTER,
+  WORLD_ZOOM,
+  type MapCamera,
+} from "./map-camera";
 import type { MapListing } from "./map-listing";
-
-/** An empty page and no area in the address: the whole world, to pan from. */
-export const WORLD_CENTER = { lat: 20, lng: 0 };
-export const WORLD_ZOOM = 3;
 
 const WRITE_DELAY_MS = 500;
 const CAMERA_KEYS = new Set([
@@ -55,6 +58,18 @@ function viewport(map: google.maps.Map): string | null {
     : mapBoundsParam(areaOfView(bounds, zoom), "outward");
 }
 
+/** Whether the map stands where the server's camera put it — it was created there. */
+function showsCamera(map: google.maps.Map, camera: MapCamera): boolean {
+  const center = map.getCenter();
+
+  return (
+    center !== undefined &&
+    map.getZoom() === camera.zoom &&
+    Math.abs(center.lat() - camera.center.lat) < 1e-6 &&
+    Math.abs(center.lng() - camera.center.lng) < 1e-6
+  );
+}
+
 function hasSize(container: HTMLElement): boolean {
   return container.clientWidth > 0 && container.clientHeight > 0;
 }
@@ -73,6 +88,7 @@ export function useCatalogueCamera({
   area,
   searchHref,
   listings,
+  camera,
   navigation,
 }: {
   map: google.maps.Map | null;
@@ -81,6 +97,8 @@ export function useCatalogueCamera({
   area: MapBounds | null;
   searchHref: string;
   listings: MapListing[];
+  /** The camera the server worked out for this search, which the map was created at. */
+  camera: MapCamera;
   navigation: RefObject<CatalogueNavigation>;
 }): () => void {
   const router = useRouter();
@@ -159,6 +177,23 @@ export function useCatalogueCamera({
       if (alreadyFitted) return true;
 
       fitted.current = { map, key: target.key };
+      // The map was created at the server's camera for this target, the one the static
+      // picture under it was drawn at: fitting again to the measured size could move it a
+      // zoom step away from the picture it replaces. Only while the measured map still
+      // holds the whole target at that zoom — the server assumed a size, and a phone's map
+      // is narrower than that.
+      if (
+        camera.key === target.key &&
+        showsCamera(map, camera) &&
+        (target.bounds === null ||
+          fitsAtZoom(
+            target.bounds,
+            { width: container.clientWidth, height: container.clientHeight },
+            target.padding,
+            camera.zoom,
+          ))
+      )
+        return true;
       // The view already writes the area the address names — a filter, an ordering or a
       // page changed beside it. Fitting that area again would zoom out a step, since it
       // was widened to the grid and no longer fits the view it came from.
@@ -180,7 +215,7 @@ export function useCatalogueCamera({
     });
     observer.observe(container);
     return () => observer.disconnect();
-  }, [map, visible, searchHref, target, cancel]);
+  }, [map, visible, searchHref, target, camera, cancel]);
 
   // Every committed navigation renders the page anew, and its list is a new array even at
   // the same address — a link to the catalogue from the catalogue — so that is the commit.

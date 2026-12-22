@@ -1,10 +1,11 @@
+import { redirect } from "next/navigation";
 import { HTTP_STATUS } from "../config";
 import { ApiResponseError } from "./http-client";
 
 /**
  * The result of `read`, or `null` when the API refused the cursor it carried.
  *
- * Every cursor is issued by the previous page's `nextCursor` and decoded only by the API,
+ * Each cursor is issued and decoded by the API,
  * so a `400` on a request that carried one means the value in the URL was typed rather
  * than followed — or written under an ordering that has since changed. Answering the first
  * page instead would answer a different question than the link asked, so the caller shows
@@ -32,5 +33,27 @@ export async function pageOrNullOnStaleCursor<T>(
     }
 
     throw error;
+  }
+}
+
+/**
+ * Sends an address whose cursor led back to the start of a list to the list's own
+ * address. The API answers a previous page that reaches the start as the first page,
+ * which carries no `previousCursor`; a forward page with rows always carries one. The
+ * screens tell the first page by its missing cursor (the live refresh, the link back to
+ * it), so they have to be on that address.
+ */
+export function leaveCursorOfFirstPage(
+  cursor: string | undefined,
+  page: { items: readonly unknown[]; previousCursor?: string } | null,
+  firstPageHref: string,
+): void {
+  if (
+    cursor !== undefined &&
+    page !== null &&
+    page.items.length > 0 &&
+    page.previousCursor === undefined
+  ) {
+    redirect(firstPageHref);
   }
 }

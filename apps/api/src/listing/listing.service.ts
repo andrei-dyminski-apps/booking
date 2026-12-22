@@ -22,7 +22,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { ownsOrIsAdmin } from "../auth/ownership";
 import { BookingRepository } from "../booking/infrastructure/booking.repository";
 import { apiException } from "../common/api-exception";
-import { readCursor } from "../common/paging";
+import { pageCursors, readPageCursor, seekPage } from "../common/paging";
 import { NotificationService } from "../notification/notification.service";
 import { decodeCursor, encodeCursor } from "./catalogue-cursor";
 import { listingNotFound } from "./listing-not-found";
@@ -76,18 +76,14 @@ export class ListingService {
    * same list.
    */
   async findPage(query: ListingQuery): Promise<ListingPage> {
-    const cursor = readCursor(query.cursor, query.sort, decodeCursor);
-
-    const { items, hasMore } = await this.listingRepository.findPage(
-      query,
-      cursor,
+    const { page, cursor } = await seekPage(
+      readPageCursor(query.cursor, query.sort, decodeCursor),
+      (at) => this.listingRepository.findPage(query, at),
     );
-    const last = items.at(-1);
 
     return {
-      items,
-      nextCursor:
-        hasMore && last !== undefined ? encodeCursor(last, query.sort) : null,
+      items: page.items,
+      ...pageCursors(page, cursor, (row) => encodeCursor(row, query.sort)),
     };
   }
 

@@ -142,14 +142,20 @@ export class NotificationService {
       );
     }
 
-    return this.announceRead(userId, marked.changed, marked.count);
+    return this.announceRead(
+      userId,
+      marked.changed,
+      marked.count,
+      id,
+      marked.readAt,
+    );
   }
 
   async markAllRead(userId: string): Promise<UnreadCount> {
-    const { changed, count } =
+    const { changed, count, readAt } =
       await this.notificationRepository.markAllRead(userId);
 
-    return this.announceRead(userId, changed > 0, count);
+    return this.announceRead(userId, changed > 0, count, null, readAt);
   }
 
   /**
@@ -163,10 +169,14 @@ export class NotificationService {
     userId: string,
     changed: boolean,
     count: UnreadCounts,
+    notificationId: string | null,
+    readAt: Date,
   ): Promise<UnreadCount> {
     if (changed) {
       await this.realtimeService.publish(userId, {
         type: "notifications.read",
+        notificationId,
+        readAt: readAt.toISOString(),
         ...unreadFieldsOf(count),
       });
     }

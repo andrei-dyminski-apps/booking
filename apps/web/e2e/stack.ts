@@ -159,6 +159,7 @@ const STACK_ENV: Record<string, string> = {
   // key, whatever the root .env holds.
   GOOGLE_MAPS_API_KEY: "",
   GOOGLE_MAPS_MAP_ID: "",
+  GOOGLE_MAPS_SIGNING_SECRET: "",
 
   // No Sentry: the errors a run provokes on purpose would reach a real project. The public
   // DSN is inlined when the frontend is built, so the root `test:browser` scripts blank it

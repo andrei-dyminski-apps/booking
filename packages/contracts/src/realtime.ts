@@ -49,6 +49,8 @@ export const serverEventSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("notifications.read"),
+    notificationId: z.uuid().nullable().optional(),
+    readAt: z.iso.datetime().optional(),
     ...UNREAD,
   }),
   z.object({

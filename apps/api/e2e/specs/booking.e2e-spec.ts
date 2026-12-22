@@ -611,6 +611,14 @@ describe("BookingController (e2e)", () => {
     // booked in between would shift.
     expect(second.items.map((stay) => stay.from)).toEqual([inDays(30)]);
     expect(second.nextCursor).toBeNull();
+    expect(second.previousCursor).toBeDefined();
+    const previous = await page(guest, {
+      sort: "checkInAsc",
+      limit: "2",
+      cursor: second.previousCursor ?? "",
+    });
+    expect(previous.items).toEqual(first.items);
+    expect(previous.previousCursor).toBeUndefined();
   });
 
   /**

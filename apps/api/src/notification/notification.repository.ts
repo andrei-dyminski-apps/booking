@@ -147,11 +147,12 @@ export class NotificationRepository {
   async markRead(
     userId: string,
     id: string,
-  ): Promise<{ changed: boolean; count: UnreadCounts } | null> {
+  ): Promise<{ changed: boolean; count: UnreadCounts; readAt: Date } | null> {
+    const readAt = new Date();
     const { result, count } = await this.counted(userId, async (tx) => {
       const { count: updated } = await tx.notification.updateMany({
         where: { id, userId, readAt: null },
-        data: { readAt: new Date() },
+        data: { readAt },
       });
 
       if (updated > 0) return "changed";
@@ -163,23 +164,24 @@ export class NotificationRepository {
 
     return result === "missing"
       ? null
-      : { changed: result === "changed", count };
+      : { changed: result === "changed", count, readAt };
   }
 
   /** `changed` is how many were unread a moment ago. */
   async markAllRead(
     userId: string,
-  ): Promise<{ changed: number; count: UnreadCounts }> {
+  ): Promise<{ changed: number; count: UnreadCounts; readAt: Date }> {
+    const readAt = new Date();
     const { result, count } = await this.counted(userId, async (tx) => {
       const { count: updated } = await tx.notification.updateMany({
         where: { userId, readAt: null },
-        data: { readAt: new Date() },
+        data: { readAt },
       });
 
       return updated;
     });
 
-    return { changed: result, count };
+    return { changed: result, count, readAt };
   }
 
   /** `work`, then the counts it leaves, in one transaction. */

@@ -968,6 +968,7 @@ export const listingQuerySchema = z
 export const listingPageSchema = z.object({
   items: listingListSchema,
   nextCursor: z.string().nullable(),
+  previousCursor: z.string().optional(),
 });
 
 /**

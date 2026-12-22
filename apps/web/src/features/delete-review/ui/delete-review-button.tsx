@@ -27,13 +27,20 @@ import { deleteReviewAction } from "../api/delete-review-action";
 export const DeleteReviewButton = ({
   reviewId,
   listingId,
+  onRemoved,
 }: {
   reviewId: string;
   /** The listing whose cached reviews forget this one — `null` on a guest's page. */
   listingId: string | null;
+  onRemoved?: () => void;
 }) => {
   const [errors, submit, pending] = useActionState<FormErrors, FormData>(
-    deleteReviewAction.bind(null, reviewId, listingId),
+    async () => {
+      const result = await deleteReviewAction(reviewId, listingId);
+      if (result.message === null && Object.keys(result.fields).length === 0)
+        onRemoved?.();
+      return result;
+    },
     NO_FORM_ERRORS,
   );
 

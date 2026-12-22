@@ -22,6 +22,16 @@ export function googleMapsMapId(): string | null {
 }
 
 /**
+ * The URL signing secret of the Maps Static API, or `null` when none is set — and then the
+ * catalogue draws no static picture under its map and loads the live one at once, as it
+ * did before. A secret, unlike the key: read on the server only and never handed down,
+ * since whoever holds it signs requests billed to this account.
+ */
+export function googleMapsSigningSecret(): string | null {
+  return process.env.GOOGLE_MAPS_SIGNING_SECRET || null;
+}
+
+/**
  * The language every map loads in. Google loads its script once per document and ignores
  * a second `APIProvider` asking for another, so each one names the same: the city names a
  * picked place fills the listing form with are English, like the interface.

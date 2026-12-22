@@ -32,7 +32,7 @@ export const upcomingStays: Stay[] = [
   { guest: "freya", listing: "harbourLoft", from: 30, to: 34 },
   { guest: "julian", listing: "harbourLoft", from: 34, to: 38 },
   { guest: "noa", listing: "canalAttic", from: 7, to: 12 },
-  { guest: "ellis", listing: "beachHouse", from: 44, to: 49 },
+  { guest: "ellis", listing: "riversideHouse", from: 44, to: 49 },
   { guest: "leo", listing: "alfamaCourtyard", from: 10, to: 14 },
   {
     guest: "devon",
@@ -56,7 +56,7 @@ export const upcomingStays: Stay[] = [
   { guest: "ellis", listing: "pragaWorkshop", from: 27, to: 31 },
   { guest: "hana", listing: "powisleApartment", from: 15, to: 20 },
   { guest: "otherAlex", listing: "oldTownWarsaw", from: 14, to: 18 },
-  { guest: "kasia", listing: "westEndFlat", from: 23, to: 28 },
+  { guest: "kasia", listing: "cihangirFlat", from: 23, to: 28 },
   {
     guest: "julian",
     listing: "waterfrontFlat",
@@ -64,11 +64,11 @@ export const upcomingStays: Stay[] = [
     to: 42,
     nonRefundable: true,
   },
-  { guest: "sam", listing: "northVanSuite", from: 8, to: 12 },
-  { guest: "noa", listing: "kyotoTownhouse", from: 34, to: 40 },
-  { guest: "leila", listing: "taipeiFlat", from: 41, to: 45 },
-  { guest: "leo", listing: "wellingtonFlat", from: 14, to: 18 },
-  { guest: "fatima", listing: "marrakeshRiad", from: 28, to: 35 },
+  { guest: "sam", listing: "sariyerSuite", from: 8, to: 12 },
+  { guest: "noa", listing: "balatTownhouse", from: 34, to: 40 },
+  { guest: "leila", listing: "sisliFlat", from: 41, to: 45 },
+  { guest: "leo", listing: "besiktasFlat", from: 14, to: 18 },
+  { guest: "fatima", listing: "courtyardHouse", from: 28, to: 35 },
 ];
 
 type Review = { rating: number; comment: string };
@@ -239,7 +239,7 @@ export const pastStays: Array<Stay & { byGuest?: Review; byOwner?: Review }> = [
   },
   {
     guest: "sam",
-    listing: "westEndFlat",
+    listing: "cihangirFlat",
     from: -21,
     to: -17,
     byGuest: {
@@ -276,7 +276,7 @@ export const pastStays: Array<Stay & { byGuest?: Review; byOwner?: Review }> = [
   },
   {
     guest: "kasia",
-    listing: "wellingtonFlat",
+    listing: "besiktasFlat",
     from: -40,
     to: -35,
     byGuest: {
@@ -351,7 +351,7 @@ export const cancelledStays: Array<
 export const expiredStays: Array<Stay & { daysAgo: number }> = [
   { guest: "guest", listing: "pragaWorkshop", from: 19, to: 21, daysAgo: 2 },
   { guest: "leila", listing: "harbourLoft", from: 34, to: 36, daysAgo: 1 },
-  { guest: "noa", listing: "wellingtonFlat", from: 16, to: 18, daysAgo: 3 },
+  { guest: "noa", listing: "besiktasFlat", from: 16, to: 18, daysAgo: 3 },
 ];
 
 // Some ranges are only partially occupied. Every waiter is blocked by somebody else's stay.
@@ -366,11 +366,11 @@ export const waitlist: Array<
   { user: "leila", listing: "harbourLoft", from: 33, to: 36 },
   { user: "hana", listing: "alfamaCourtyard", from: 9, to: 12 },
   { user: "freya", listing: "belemHouse", from: 26, to: 30 },
-  { user: "guest", listing: "westEndFlat", from: 23, to: 26 },
+  { user: "guest", listing: "cihangirFlat", from: 23, to: 26 },
   { user: "devon", listing: "pragaWorkshop", from: 16, to: 18 },
   { user: "julian", listing: "pragaWorkshop", from: 28, to: 31 },
   { user: "leo", listing: "oldTownWarsaw", from: 17, to: 20 },
-  { user: "kasia", listing: "kyotoTownhouse", from: 38, to: 41 },
+  { user: "kasia", listing: "balatTownhouse", from: 38, to: 41 },
 ];
 
 const { GUEST, HOST } = ConversationSide;
@@ -462,7 +462,7 @@ export const conversations: Array<{
   },
   {
     guest: "kasia",
-    listing: "westEndFlat",
+    listing: "cihangirFlat",
     unreadFor: GUEST,
     messages: [
       {
@@ -488,7 +488,7 @@ export const conversations: Array<{
   },
   {
     guest: "noa",
-    listing: "kyotoTownhouse",
+    listing: "balatTownhouse",
     messages: [
       {
         sender: GUEST,
@@ -502,7 +502,7 @@ export const conversations: Array<{
   },
   {
     guest: "leo",
-    listing: "wellingtonFlat",
+    listing: "besiktasFlat",
     unreadFor: GUEST,
     messages: [
       {

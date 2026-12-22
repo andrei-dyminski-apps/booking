@@ -9,7 +9,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
-import { lookupsApi, requireUser } from "#shared/api";
+import { leaveCursorOfFirstPage, lookupsApi, requireUser } from "#shared/api";
 import { ROUTES } from "#shared/config";
 import { lookupOptionText, readerTimeZone, today } from "#shared/lib";
 import {
@@ -109,6 +109,7 @@ export const BookingsPage = async ({
     readerTimeZone(),
   ]);
   const staleCursor = query !== null && page === null;
+  leaveCursorOfFirstPage(query?.cursor, page, bookingsHref(values));
   const scope = side === null ? ADMIN_SCOPE : SCOPE[side];
   // One read of what is on: the toolbar draws the same list as chips and counts it on the
   // button that opens the dialog, and the empty state asks whether there was a filter to
@@ -183,6 +184,11 @@ export const BookingsPage = async ({
 
       {page !== null && (
         <Pager
+          previousHref={
+            page.previousCursor === undefined
+              ? null
+              : bookingsHref(values, page.previousCursor)
+          }
           nextHref={
             page.nextCursor !== null
               ? bookingsHref(values, page.nextCursor)

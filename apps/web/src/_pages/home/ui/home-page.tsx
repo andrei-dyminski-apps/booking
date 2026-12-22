@@ -218,7 +218,7 @@ const HIGHLIGHTS: {
   {
     title: "100 across Lighthouse",
     description:
-      "This page and the catalogue score 100 for performance, accessibility, best practices and SEO on mobile and desktop: rendered on the server, system fonts, no images, no layout shift.",
+      "This page scores 100 for performance, accessibility, best practices and SEO on mobile and desktop, and the catalogue does on mobile: rendered on the server, system fonts, no layout shift, the map loaded only once it is on the screen.",
     section: "performance",
     icon: GaugeIcon,
   },

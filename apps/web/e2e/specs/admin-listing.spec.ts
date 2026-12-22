@@ -68,3 +68,57 @@ test("the admin finds a listing in the admin's list, changes it, and the catalog
 
   await expectInCatalogue(page, pages, search, renamed);
 });
+
+test("the admin opens a page by its link, pages back and resumes the list after opening an edit form", async ({
+  page,
+  pages,
+  arrange,
+}) => {
+  const dollars = randomInt(10_000, 15_000);
+  for (let index = 1; index <= 21; index += 1) {
+    await arrange.listing({
+      title: `Admin paging stay ${String(index)} at ${String(dollars)}`,
+      pricePerNightCents: dollars * 100,
+    });
+  }
+  const search = `/admin?minPrice=${String(dollars)}&maxPrice=${String(dollars)}`;
+  await page.goto(`/login?next=${encodeURIComponent(search)}`);
+  await pages.check();
+  await signInThroughForm(page, DEMO.admin);
+  await expect(page).toHaveURL(search);
+
+  const rows = page.getByRole("main").getByRole("listitem");
+  await expect(rows).toHaveCount(20);
+  await pages.check();
+  const next = await page
+    .getByRole("link", { name: "Next page" })
+    .getAttribute("href");
+  if (next === null) throw new Error("The second page is missing");
+  await page.goto(next);
+  await expect(rows).toHaveCount(1);
+  await pages.check();
+
+  const previous = page.getByRole("link", { name: "Previous page" });
+  await previous.click();
+  await expect(rows).toHaveCount(20);
+  await expect(previous).toHaveCount(0);
+  await pages.check();
+  const listingPage = page.url();
+
+  const edit = rows.nth(17).getByRole("link", { name: "Edit", exact: true });
+  await edit.scrollIntoViewIfNeeded();
+
+  const scroll = () => page.evaluate(() => window.scrollY);
+
+  const before = await scroll();
+  expect(before).toBeGreaterThan(0);
+  await edit.click();
+  await expect(page.getByLabel("Title", { exact: true })).toBeVisible();
+  await pages.check();
+
+  await page.goBack();
+  await expect(page).toHaveURL(listingPage);
+  await expect(rows).toHaveCount(20);
+  await expect.poll(scroll).toBeCloseTo(before, 0);
+  await pages.check();
+});

@@ -641,6 +641,34 @@ describe("ListingController (e2e)", () => {
 
     expect(titles(second)).toEqual([input.title]);
     expect(second.nextCursor).toBeNull();
+    expect(second.previousCursor).toBeDefined();
+    const previous = await catalogue(
+      `?limit=2&cursor=${encodeURIComponent(second.previousCursor ?? "")}`,
+    );
+    expect(titles(previous)).toEqual(titles(first));
+    expect(previous.previousCursor).toBeUndefined();
+    expect(previous.nextCursor).toBe(first.nextCursor);
+  });
+
+  it("answers the first page when a previous page finds the rows before it gone", async () => {
+    const second = await publish({ title: "Second" });
+    const third = await publish({ title: "Third" });
+
+    const first = await catalogue("?limit=2");
+    const next = await catalogue(
+      `?limit=2&cursor=${encodeURIComponent(String(first.nextCursor))}`,
+    );
+
+    await owner.delete(`/listings/${second}`).expect(204);
+    await owner.delete(`/listings/${third}`).expect(204);
+
+    const previous = await catalogue(
+      `?limit=2&cursor=${encodeURIComponent(next.previousCursor ?? "")}`,
+    );
+
+    expect(titles(previous)).toEqual([input.title]);
+    expect(previous.previousCursor).toBeUndefined();
+    expect(previous.nextCursor).toBeNull();
   });
 
   it("orders the catalogue the way it was asked to", async () => {

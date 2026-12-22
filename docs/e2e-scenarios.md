@@ -56,8 +56,9 @@ contract's Vitest suite and the frontend's own specs, so none of them belongs he
       _Every target. Cheap._
 - [x] **Catalogue and search.** Starting from the home page, a visitor opens the filters
       straight from the header's "Find a stay", filters and orders the stays; the list
-      changes, survives a reload and a shared link, "next page" continues it, and a stay on
-      it opens its listing's page. _Every target. Cheap._
+      changes and survives a reload and a shared link. "Show more stays" appends to the
+      list. After opening a listing, Back restores the list and scroll position. Changing
+      the sort starts the new list from its first page. _Every target. Cheap._
 - [x] **Searching by dates and guests.** A visitor asks the catalogue for their dates and
       party size; a listing whose nights are taken and one too small for the party are not
       on the list, and one that fits is. _Hermetic only: the taken nights are another
@@ -108,6 +109,11 @@ contract's Vitest suite and the frontend's own specs, so none of them belongs he
 - [x] **Messages.** A guest writes to the host from the listing page; the host, in another
       browser, sees the message arrive without reloading and replies; the guest sees the
       reply. _Every target. Medium._
+- [x] **Earlier messages.** A guest loads older messages in the same thread and stays
+      at the message they were reading. _Hermetic only. Cheap._
+- [x] **Admin pagination.** An admin opens a page by its link, goes to the previous
+      page with the same filters, and returns to their place after opening a listing.
+      _Hermetic only. Cheap._
 
 ## Priority 3 — secondary functions
 

@@ -143,6 +143,7 @@ export const failedPaymentEventQuerySchema = z
 export const failedPaymentEventPageSchema = z.object({
   items: z.array(failedPaymentEventSchema),
   nextCursor: z.string().nullable(),
+  previousCursor: z.string().optional(),
 });
 
 export const refundFailureStatusSchema = z.enum(RefundFailureStatus);
@@ -179,6 +180,7 @@ export const refundFailureQuerySchema = z
 export const refundFailurePageSchema = z.object({
   items: z.array(refundFailureSchema),
   nextCursor: z.string().nullable(),
+  previousCursor: z.string().optional(),
 });
 
 export const MAX_RESOLUTION_LENGTH = 500;
@@ -240,6 +242,7 @@ export const stuckStayQuerySchema = z
 export const stuckStayPageSchema = z.object({
   items: z.array(stuckStaySchema),
   nextCursor: z.string().nullable(),
+  previousCursor: z.string().optional(),
 });
 
 export type SetAsideSort = z.infer<typeof setAsideSortSchema>;

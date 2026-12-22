@@ -1,3 +1,4 @@
+import type { PageBoundary } from "../common/paging";
 import { conversationSchema, messageSchema } from "@repo/contracts";
 import type { Conversation, Message } from "@repo/contracts";
 import { z } from "zod";
@@ -20,7 +21,7 @@ import {
  */
 export const RECENT = "recent";
 
-export type ConversationCursor = {
+export type ConversationCursor = PageBoundary & {
   sort: typeof RECENT;
   lastMessageAt: Date;
   id: string;

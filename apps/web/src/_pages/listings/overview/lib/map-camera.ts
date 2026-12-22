@@ -161,6 +161,162 @@ export function areaOfView(bounds: MapBounds, zoom: number): MapBounds {
   return { south, north, west: longitudeOf(west), east: longitudeOf(east) };
 }
 
+/** An empty page and no area in the address: the whole world, to pan from. */
+export const WORLD_CENTER = { lat: 20, lng: 0 };
+export const WORLD_ZOOM = 3;
+
+/** The live map zooms out no further, and a camera fitted on the server neither. */
+export const MIN_ZOOM = 3;
+const MAX_ZOOM = 21;
+
+const TILE_SIZE = 256;
+
+/**
+ * The map the server fits its camera to before anything is measured: the smallest the
+ * wide layout draws it, a 1024 px window beside the list. A larger map shows more around
+ * the same centre and never less, so every listing the camera was fitted to stays in view.
+ */
+export const ASSUMED_MAP_SIZE = { width: 600, height: 540 };
+
+/**
+ * The side of the static picture in CSS pixels. The Static Maps API draws at most 640 px
+ * a side, so the picture is asked one zoom out at `scale=2`: 1280 of its pixels cover what
+ * 1280 CSS pixels show at the camera's own zoom, which is the live map's geography exactly.
+ */
+export const STATIC_MAP_PIXELS = 1280;
+
+/**
+ * How far the two rows of the retina mosaic overlap, in CSS pixels. Google prints its
+ * logo and the map data notice into the bottom-left corner of every picture, so the
+ * lower row is drawn over that strip of the upper one: without it the notices of the
+ * upper tiles would stand in the middle of the map.
+ */
+export const STATIC_TILE_OVERLAP = 32;
+
+/** Where the map stands: a centre and a whole zoom, and the target `cameraTarget` keys. */
+export type MapCamera = {
+  center: { lat: number; lng: number };
+  zoom: number;
+  key: string;
+};
+
+/**
+ * The camera `cameraTarget` asks for, worked out without a map: the deepest whole zoom
+ * at which the box and its padding fit `size`, about the box's middle in the map's own
+ * projection — what `fitBounds` settles on for a raster map of that size. The server
+ * draws the static picture with it, and the live map starts there rather than at the
+ * world and a jump.
+ */
+export function initialCamera(
+  named: MapBounds | null,
+  listings: Pick<Listing, "location">[],
+  size: { width: number; height: number } = ASSUMED_MAP_SIZE,
+): MapCamera {
+  const { bounds, padding, key } = cameraTarget(named, listings);
+  if (bounds === null) return { center: WORLD_CENTER, zoom: WORLD_ZOOM, key };
+
+  return {
+    center: centerOf(bounds),
+    zoom: zoomToFit(bounds, size, padding),
+    key,
+  };
+}
+
+/** The deepest whole zoom at which `bounds` fits `size` less `padding` on every side. */
+export function zoomToFit(
+  bounds: MapBounds,
+  size: { width: number; height: number },
+  padding = 0,
+): number {
+  const fit = (pixels: number, span: number) =>
+    span > 0 ? Math.log2(Math.max(1, pixels) / (TILE_SIZE * span)) : MAX_ZOOM;
+
+  const zoom = Math.floor(
+    Math.min(
+      fit(size.width - 2 * padding, longitudeSpan(bounds)),
+      fit(
+        size.height - 2 * padding,
+        worldY(bounds.south) - worldY(bounds.north),
+      ),
+    ),
+  );
+
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+}
+
+/**
+ * Whether a map of `size` at `zoom`, centred on the box as `initialCamera` centres it,
+ * holds the whole box clear of `padding`. A map at least `ASSUMED_MAP_SIZE` always does
+ * at the server's zoom; a smaller one — a phone's above all — may not, and has to be
+ * fitted to its own size rather than kept at the server's camera.
+ */
+export function fitsAtZoom(
+  bounds: MapBounds,
+  size: { width: number; height: number },
+  padding: number,
+  zoom: number,
+): boolean {
+  return zoomToFit(bounds, size, padding) >= zoom;
+}
+
+/** The box's middle in Mercator, rounded so one box writes one picture's address. */
+function centerOf(bounds: MapBounds) {
+  let x = worldX(bounds.west) + longitudeSpan(bounds) / 2;
+  if (x > 1) x -= 1;
+  const y = (worldY(bounds.north) + worldY(bounds.south)) / 2;
+
+  return { lat: round(latitudeOf(y)), lng: round(longitudeOf(x)) };
+}
+
+/**
+ * Where a point stands from the camera's centre, in CSS pixels at the camera's zoom: the
+ * offset the server places a price at over the static picture. Across the antimeridian
+ * the copy of the point nearest the centre is the one in view, as on the live map.
+ */
+export function offsetFromCenter(
+  point: { lat: number; lng: number },
+  camera: Pick<MapCamera, "center" | "zoom">,
+): { x: number; y: number } {
+  const scale = TILE_SIZE * 2 ** camera.zoom;
+  let x = worldX(point.lng) - worldX(camera.center.lng);
+  x -= Math.round(x);
+
+  return {
+    x: x * scale,
+    y: (worldY(point.lat) - worldY(camera.center.lat)) * scale,
+  };
+}
+
+/**
+ * The point that stands `offset` CSS pixels from the camera's centre at its zoom — the
+ * inverse of `offsetFromCenter`, rounded like a centre: where each tile of the static
+ * mosaic is centred.
+ */
+export function pointAtOffset(
+  camera: Pick<MapCamera, "center" | "zoom">,
+  offset: { x: number; y: number },
+): { lat: number; lng: number } {
+  const scale = TILE_SIZE * 2 ** camera.zoom;
+  let x = worldX(camera.center.lng) + offset.x / scale;
+  x -= Math.floor(x);
+
+  return {
+    lat: round(latitudeOf(worldY(camera.center.lat) + offset.y / scale)),
+    lng: round(longitudeOf(x)),
+  };
+}
+
+/** The width of a box as a share of the world, the antimeridian crossed eastwards. */
+function longitudeSpan({ west, east }: MapBounds): number {
+  const span = worldX(east) - worldX(west);
+
+  return span < 0 ? span + 1 : span;
+}
+
+function round(degrees: number): number {
+  return Math.round(degrees * 1e6) / 1e6;
+}
+
 /** A range of degrees widened about its middle to `MIN_HALF_SPAN` either way, if narrower. */
 function atLeastMinimum(low: number, high: number): [number, number] {
   if (high - low >= 2 * MIN_HALF_SPAN) return [low, high];

@@ -44,11 +44,16 @@ export {
 export { toLocalPath } from "./next-path/next-path";
 export { orNotFound, requireId } from "./not-found";
 export { countOf } from "./plural";
-export { filtersHref, searchParamsHref, singleParam } from "./search-params";
+export {
+  filtersHref,
+  searchParamsHref,
+  singleParam,
+} from "./pagination/search-params";
 export { useActionForm } from "./use-action-form";
 export { useLatestCount } from "./server-events/use-latest-count";
 export { useRefreshOnEvents } from "./server-events/use-refresh-on-events";
 export { useServerEvents } from "./server-events/use-server-events";
+export { useCursorFeed } from "./pagination/use-cursor-feed";
 export {
   base64UrlToBytes,
   canPromptInstall,

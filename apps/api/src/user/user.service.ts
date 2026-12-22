@@ -13,7 +13,7 @@ import {
 } from "@repo/contracts";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { apiException } from "../common/api-exception";
-import { readCursor } from "../common/paging";
+import { pageCursors, readPageCursor, seekPage } from "../common/paging";
 import { decodeCursor, encodeCursor } from "./user-cursor";
 import {
   AdminAccountError,
@@ -37,17 +37,14 @@ export class UserService {
    * rather than a silent first page — the reason `readCursor` states for every list.
    */
   async findPage(query: UserQuery): Promise<UserPage> {
-    const cursor = readCursor(query.cursor, query.sort, decodeCursor);
-    const { items, hasMore } = await this.userRepository.findPage(
-      query,
-      cursor,
+    const { page, cursor } = await seekPage(
+      readPageCursor(query.cursor, query.sort, decodeCursor),
+      (at) => this.userRepository.findPage(query, at),
     );
-    const last = items.at(-1);
 
     return {
-      items,
-      nextCursor:
-        hasMore && last !== undefined ? encodeCursor(last, query.sort) : null,
+      items: page.items,
+      ...pageCursors(page, cursor, (row) => encodeCursor(row, query.sort)),
     };
   }
 

@@ -1,3 +1,4 @@
+import type { PageBoundary } from "../common/paging";
 import { waitlistDemandEntrySchema, waitlistSortSchema } from "@repo/contracts";
 import type { WaitlistDemandEntry, WaitlistSort } from "@repo/contracts";
 import { decodeParts, encodeParts } from "../common/paging";
@@ -7,9 +8,11 @@ import { decodeParts, encodeParts } from "../common/paging";
  * `booking-cursor.ts` gives, and carrying the ordering it was issued under so a cursor of
  * one cannot be read as a place in the other.
  */
-export type WaitlistCursor =
-  | { sort: "newest"; createdAt: Date; id: string }
-  | { sort: "checkInAsc"; from: Date; id: string };
+export type WaitlistCursor = PageBoundary &
+  (
+    | { sort: "newest"; createdAt: Date; id: string }
+    | { sort: "checkInAsc"; from: Date; id: string }
+  );
 
 /** The tag that keeps this list's cursors apart from the stays', which are spelled alike. */
 const RESOURCE = "waitlist";

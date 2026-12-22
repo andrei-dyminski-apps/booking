@@ -1,6 +1,12 @@
 import { setAsideSortSchema, type SetAsideSort } from "@repo/contracts";
 import { z } from "zod";
-import { decodeParts, encodeParts, type Page } from "./paging";
+import {
+  decodeParts,
+  encodeParts,
+  pageCursors,
+  type Page,
+  type PageBoundary,
+} from "./paging";
 
 /**
  * The place a page of something set aside ends — a failed event, a bounced refund, a stuck
@@ -8,7 +14,11 @@ import { decodeParts, encodeParts, type Page } from "./paging";
  * they share this shape; the resource tag is what tells their cursors apart, the way the
  * tag of `src/common/paging.ts` always does.
  */
-export type SetAsideCursor = { sort: SetAsideSort; at: Date; id: string };
+export type SetAsideCursor = PageBoundary & {
+  sort: SetAsideSort;
+  at: Date;
+  id: string;
+};
 
 export function encodeSetAsideCursor(
   resource: string,
@@ -18,21 +28,16 @@ export function encodeSetAsideCursor(
   return encodeParts(resource, sort, row.at, row.id);
 }
 
-/**
- * The `nextCursor` of a page of the three lists: written from the last row, and only when
- * there is another page. `keyOf` names the moment and the id of a row, the one thing the
- * three spell differently.
- */
-export function nextSetAsideCursor<Row>(
+/** The three lists spell the timestamp and id of a row differently. */
+export function setAsideCursors<Row>(
   resource: string,
-  { items, hasMore }: Page<Row>,
+  page: Page<Row>,
+  cursor: SetAsideCursor | null,
   keyOf: (row: Row) => { at: string; id: string },
-): string | null {
-  const last = items.at(-1);
-
-  return hasMore && last !== undefined
-    ? encodeSetAsideCursor(resource, keyOf(last), "newest")
-    : null;
+) {
+  return pageCursors(page, cursor, (row) =>
+    encodeSetAsideCursor(resource, keyOf(row), "newest"),
+  );
 }
 
 /**

@@ -96,7 +96,7 @@ pnpm dev
 
 `pnpm db:seed` replaces the demo data in one transaction. It creates the three [demo logins](#try-it) and additional accounts that share the same password. For example, `ines@example.com` hosts and has Trips of her own. Two accounts named Alex Morgan make it possible to try disambiguating name lookups.
 
-The 26 active listings span multiple price ranges, capacities, time zones and cancellation policies. Lisbon, Prague, Warsaw and Vancouver have several listings each for destination and map searches. Some listings have upcoming bookings. Others keep an open calendar. Several have weekday rates, date overrides or a discounted non-refundable rate.
+The 60 active listings cover 41 cities across mainland Europe, from Porto and Madrid to Oulu, Athens and Kyiv. Istanbul listings are in European districts. The listings span multiple price ranges, capacities, time zones and cancellation policies. Some have upcoming bookings. Others keep an open calendar. Several have weekday rates, date overrides or a discounted non-refundable rate.
 
 The guest and host accounts have upcoming and finished stays, reviews to read and write, conversations with read and unread messages, and waitlist entries. The catalogue has reviews with different ratings on the same listing. Cancelled and expired stays free their nights and include examples in the notification inbox. A retired Warsaw guesthouse is still visible in the guest's booking history.
 
@@ -217,19 +217,19 @@ The three catalogue routes are the first cached reads in the application: `GET /
 
 ### Performance
 
-The home page and the catalogue of the live demo score 100 in all four Lighthouse categories — performance, accessibility, best practices and SEO — on both of PageSpeed Insights' profiles (reports for [the home page](https://pagespeed.web.dev/analysis/https-staydesk-dev/2qxogk0drgktrn8kzi1lxr?form_factor=mobile) and [the catalogue](https://pagespeed.web.dev/analysis/https-staydesk-dev-listings/tburvpioyway7dax6fyrni?form_factor=mobile), Lighthouse 13.6.0, 2026-11-29):
+The home page of the live demo scores 100 in all four Lighthouse categories — performance, accessibility, best practices and SEO — on both of PageSpeed Insights' profiles. The catalogue scores 100 in all four on mobile; on desktop it scores 100 in three and 95 for performance, where a tile of the map beside the list is its largest paint (reports for [the home page](https://pagespeed.web.dev/analysis/https-staydesk-dev/1kbt5owjno7r00hnh3gwas?form_factor=mobile) and [the catalogue](https://pagespeed.web.dev/analysis/https-staydesk-dev-listings/95lpnrqp6v5w6hdkemv65p?form_factor=mobile), Lighthouse 13.8.0, 2026-12-15):
 
-| Page        | Profile                        | FCP   | LCP   | TBT   | CLS | Speed Index |
-| ----------- | ------------------------------ | ----- | ----- | ----- | --- | ----------- |
-| `/`         | Mobile (Moto G Power, Slow 4G) | 0.8 s | 0.8 s | 10 ms | 0   | 0.8 s       |
-| `/`         | Desktop                        | 0.2 s | 0.2 s | 10 ms | 0   | 0.8 s       |
-| `/listings` | Mobile (Moto G Power, Slow 4G) | 0.8 s | 0.8 s | 40 ms | 0   | 1.0 s       |
-| `/listings` | Desktop                        | 0.2 s | 0.2 s | 0 ms  | 0   | 0.3 s       |
+| Page        | Profile                        | Performance | FCP   | LCP   | TBT   | CLS | Speed Index |
+| ----------- | ------------------------------ | ----------- | ----- | ----- | ----- | --- | ----------- |
+| `/`         | Mobile (Moto G Power, Slow 4G) | 100         | 0.9 s | 0.9 s | 50 ms | 0   | 2.6 s       |
+| `/`         | Desktop                        | 100         | 0.2 s | 0.2 s | 50 ms | 0   | 0.7 s       |
+| `/listings` | Mobile (Moto G Power, Slow 4G) | 100         | 0.9 s | 0.9 s | 90 ms | 0   | 1.2 s       |
+| `/listings` | Desktop                        | 95          | 0.2 s | 1.4 s | 10 ms | 0   | 1.2 s       |
 
 Nothing on either was tuned for the score; it falls out of how the frontend is built:
 
-- **The pages are HTML from the server.** Server Components render the home tiles and listing cards as markup. Client JavaScript handles the shell's theme switch, menu and session check, plus the catalogue's filter dialog and sort control. The catalogue's browser bundle also includes Zod for parsing API errors. A fresh cache entry lets the frontend serve catalogue data without a new request to the catalogue API.
-- **Nothing is waiting to load.** The faces are the system ones (`packages/ui/src/styles/globals.css`), so no font file holds the first paint, and neither page has images — the largest paint is text, drawn with the first byte of CSS.
+- **The pages are HTML from the server.** Server Components render the home tiles and listing cards as markup. Client JavaScript handles the shell's theme switch, menu and session check, plus the catalogue's filter dialog, sort control and map. The catalogue's browser bundle also includes Zod for parsing API errors. A fresh cache entry lets the frontend serve catalogue data without a new request to the catalogue API.
+- **Nothing is waiting to load.** The faces are the system ones (`packages/ui/src/styles/globals.css`), so no font file holds the first paint, and the home page has no images — the largest paint is text, drawn with the first byte of CSS. The catalogue's map is the exception: on a desktop it stands beside the list from the first render. With `GOOGLE_MAPS_SIGNING_SECRET` set it is a static picture in the server's HTML, asked for with `fetchpriority="high"` and drawn with no script of Google's, and the live map loads only when the visitor reaches for it; without one the first of Google's raster tiles is the largest paint, waiting on the map's script rather than on the page. On a phone the map waits behind the "Map" button, so the largest paint is text again.
 - **Nothing moves.** The shell's size does not depend on the session, and whatever reads the API later has a skeleton of the same size, so the layout shift is 0.
 - **Accessibility and SEO are the same work as the rest.** Labelled landmarks and sections, icons hidden from assistive technology, touch targets padded to size, metadata and JSON-LD on every public page, a sitemap.
 
@@ -826,6 +826,7 @@ All settings live in a single `.env` in the repository root — there are no per
 | `STRIPE_PUBLISHABLE_KEY`                      | Stripe.js key, read by the frontend server and handed to the form            | required, no fallback                                           |
 | `GOOGLE_MAPS_API_KEY`                         | browser key for the maps, read by the frontend server and handed to them     | empty: no maps, text in their place                             |
 | `GOOGLE_MAPS_MAP_ID`                          | Map ID (JavaScript, vector): catalogue price markers, the form's pin         | empty: price buttons in map overlays, a classic pin in the form |
+| `GOOGLE_MAPS_SIGNING_SECRET`                  | Maps Static API signing secret: the catalogue's static map, server only      | empty: no static map, the live map loads at once                |
 | `STRIPE_STAND_IN_URL`                         | the API sends every Stripe call to this local stand-in instead of Stripe     | empty; refused in production                                    |
 | `DATA_CACHE_IN_MEMORY`                        | `true`: the frontend's Data Cache lives in the process, not `.next/cache`    | empty                                                           |
 | `E2E_TARGET`                                  | the browser suite's target: `hermetic`, `stripe` (Stripe real) or `live`     | `hermetic`; set by `pnpm test:browser:stripe` / `:live`         |
@@ -1089,16 +1090,17 @@ Between steps 1 and 3 the demo has no accounts and no listings. Like the seed, t
 
 ### Setting up the maps key
 
-The maps are optional: with `GOOGLE_MAPS_API_KEY` empty no Google script is loaded and every page falls back to text. A listing's exact point lives inside its private address; public reads carry `location`, a point the API draws at random within 400 m of it (`APPROXIMATE_LOCATION_RADIUS_M`) when the listing is created, and again only when the exact point moves out of that circle. The listing page draws that circle, and the stay page draws the exact point through the Maps Embed API wherever the address itself is shown. In the listing form the address is looked up with Places Autocomplete and its point set with a draggable pin; without a key the host types the coordinates. The catalogue stands beside a map of the page's listings, each a marker with its nightly price at its public point; moving the map writes the area in view into the address as `bounds` (`south,west,north,east`), widened to a grid of 64 px at its zoom so a small pan asks the API nothing new, and the list follows it — without a key the parameter still filters, so a link carrying one answers the same.
+The maps are optional: with `GOOGLE_MAPS_API_KEY` empty no Google script is loaded and every page falls back to text. A listing's exact point lives inside its private address; public reads carry `location`, a point the API draws at random within 400 m of it (`APPROXIMATE_LOCATION_RADIUS_M`) when the listing is created, and again only when the exact point moves out of that circle. The listing page draws that circle, and the stay page draws the exact point through the Maps Embed API wherever the address itself is shown. In the listing form the address is looked up with Places Autocomplete and its point set with a draggable pin; without a key the host types the coordinates. The catalogue stands beside a map of the page's listings, each a marker with its nightly price at its public point; on a desktop with `GOOGLE_MAPS_SIGNING_SECRET` set, up to a window of about 2245 × 1337 CSS pixels (a larger one would show the picture with grey bands around it, so it loads the live map at once), the map first stands as a signed Maps Static API picture at the camera the server works out, with the prices as the page's own buttons over it, and the live map replaces it when the pointer or the focus enters the map or a price is pressed, starting at the same camera — a visitor who only reads the list costs one static map load — four on a retina screen, which asks for the picture as tiles at its own density — and no dynamic one; one who reaches for the map costs both. Moving the map writes the area in view into the address as `bounds` (`south,west,north,east`), widened to a grid of 64 px at its zoom so a small pan asks the API nothing new, and the list follows it — without a key the parameter still filters, so a link carrying one answers the same.
 
 Done once in Google Cloud by the owner of the deployment:
 
-1. A billing account with a card — the key does not work without one. The demo stays inside the free monthly caps of each SKU (10,000 calls for Dynamic Maps and for Places Autocomplete; the Maps Embed API is free without a cap).
-2. Enable the Maps JavaScript API, Places API (New) and Maps Embed API.
-3. Create a key restricted to those three APIs and to the HTTP referrers `https://staydesk.dev/*`, `http://localhost:3000/*` and the Vercel preview hostnames. Use the actual `WEB_PORT` in the localhost referrer if it differs from `3000`.
-4. Set daily quotas well under the free caps (for instance 300 map loads and 300 autocomplete sessions a day) and a budget alert at $1.
-5. Create a Map ID (JavaScript, vector) for `GOOGLE_MAPS_MAP_ID`. Without one the catalogue uses price buttons in map overlays, and the form uses the classic `google.maps.Marker`. Google has deprecated that pin and logs a warning where it is drawn. Every map is drawn raster whatever the Map ID says (`renderingType`), the kind the CSP was checked against.
-6. Put both variables on Vercel as runtime variables, like `STRIPE_PUBLISHABLE_KEY`; the API needs neither.
+1. A billing account with a card — the key does not work without one. The demo stays inside the free monthly caps of each SKU (10,000 calls for Dynamic Maps, Static Maps and Places Autocomplete; the Maps Embed API is free without a cap).
+2. Enable the Maps JavaScript API, Places API (New), Maps Embed API and Maps Static API.
+3. Create a key restricted to those four APIs and to the HTTP referrers `https://staydesk.dev/*`, `http://localhost:3000/*` and the Vercel preview hostnames. Use the actual `WEB_PORT` in the localhost referrer if it differs from `3000`.
+4. Set daily quotas well under the free caps (for instance 300 map loads, 300 static maps and 300 autocomplete sessions a day) and a budget alert at $1. In the Maps Static API's quotas, set "Unsigned requests" to 0, so a static map asked for without the signature is refused.
+5. Copy the URL signing secret from the Maps Static API's credentials page ("URL signing secret") into `GOOGLE_MAPS_SIGNING_SECRET`. It stays on the server: the frontend signs each static map's address (`static-map-url.ts`) and hands the browser the signed address only. A signature never expires and the catalogue is public, so anyone can collect signed addresses — for any area, since the camera follows `bounds` — and ask for them again; it pins what a picture is (its size, scale, format, no markers), not how often it is drawn, and the daily quota of step 4 is what caps that. Without it the catalogue loads the live map at once, as it would without a static map at all.
+6. Create a Map ID (JavaScript, vector) for `GOOGLE_MAPS_MAP_ID`. Without one the catalogue uses price buttons in map overlays, and the form uses the classic `google.maps.Marker`. Google has deprecated that pin and logs a warning where it is drawn. Every map is drawn raster whatever the Map ID says (`renderingType`), the kind the CSP was checked against.
+7. Put the three variables on Vercel as runtime variables, like `STRIPE_PUBLISHABLE_KEY`, the signing secret as a sensitive one; the API needs none of them.
 
 ## Build cache
 

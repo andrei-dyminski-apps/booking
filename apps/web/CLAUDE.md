@@ -859,14 +859,30 @@ mutate; those are the next section.
 
 ## Search, filters and the URL
 
-The catalogue's filters live in the address bar and nowhere else. There is no filter state
-in a component, because there is nothing for it to hold: the server renders from
-`searchParams`, and every control on the screen either submits a form or is a link.
+The catalogue's filters live in the address bar. The server reads `searchParams` for the
+first batch, and filter controls navigate by submitting a form or following a link.
+
+**"Show more stays"** uses the API's next cursor through the BFF and appends the batch
+to the list and the map. The map uses the initial batch to fit its camera, so adding
+markers leaves the camera in place. The catalogue keeps the extra results and scroll
+position in its browser history entry when the visitor opens a listing. Back restores
+that entry with the area and filters in its URL. Changing the search starts a new list.
+Existing URLs that carry a cursor still open at that position.
+
+Bookings, waitlist demand, the inbox and admin lists use the API's `previousCursor`
+and `nextCursor` for their page links. The search stays in the URL. A cursor whose page
+comes back as the first one (no `previousCursor`) redirects to the list's own address
+(`leaveCursorOfFirstPage`), since the screens tell the first page by its missing cursor.
+The pager stores
+the scroll position with the browser's history entry when a visitor opens a detail.
+Reviews and notifications append batches in place. Threads prepend older messages
+and keep the same visible message in place as the list grows. The extra rows on these
+screens stay in the current document's memory, scoped to the visitor for private reads.
 
 **The stays screen is the same shape over a different list** (`_pages/bookings/overview`), and what
 the two share sits in `shared`. In `shared/ui`: the box of a search form (`FilterField`),
 the `GET` form of the dialog (`FilterForm`), the chips that take a filter off
-(`FilterChips`), the ordering box (`SortSelect`), the forwards-only pager (`Pager`) and
+(`FilterChips`), the ordering box (`SortSelect`), the pager (`Pager`) and
 the three notices a list shows in place of itself — a cursor the API will not read
 (`StalePageNotice`), a search the contract refuses (`RefusedSearchNotice`) and an answer
 the filters emptied (`NoMatchesNotice`). The two admin lists are the same shape again:
@@ -1487,7 +1503,41 @@ latest area. Fits wait for a visible map and use the address's area, the shortes
 longitude arc around the current page's listings, or the world for an empty page.
 A map search that comes back preserves the camera and any newer gesture, and a search
 changed beside an area the view already writes leaves the camera where it is — fitting the
-widened area again would zoom out a step. Every same-tab link of the screen, a listing's
+widened area again would zoom out a step.
+The camera the map opens at is the server's (`initialCamera` in `lib/map-camera.ts`): the
+same target, fitted to the smallest map the wide layout draws (`ASSUMED_MAP_SIZE`) at a
+whole zoom in Web Mercator, so a larger map shows more around it and never less. With
+`GOOGLE_MAPS_SIGNING_SECRET` the page also signs a Maps Static API picture at that camera,
+in JPEG — lighter than the default PNG
+(`lib/static-map-url.ts`, server only — the secret never reaches a prop), and a wide
+screen shows it first (`static-catalogue-map.tsx`): a `<picture>` whose only `<source>`
+is for `lg`, so a phone asks for nothing, at `fetchpriority="high"`, one zoom out at
+`scale=2` because the API draws at most 640 px a side, and shown at 1280 CSS pixels — the
+live map's geography at the camera's zoom, its labels twice as large until the swap. A
+retina screen (`min-resolution: 2dppx`) gets four tiles of 640 CSS pixels at the
+camera's own zoom instead (`pointAtOffset` centres them), so it is drawn at its density;
+any other screen, Lighthouse's desktop and mobile included, never asks for them. The rows
+overlap by `STATIC_TILE_OVERLAP` and the lower one paints over the upper, because Google
+prints its logo and notice into every picture's bottom-left corner. Google places labels
+in the world rather than in the picture, so one across a seam is drawn whole. No
+markers in its URL: the prices over it are the page's own buttons, placed from the centre
+by `offsetFromCenter`, in the server's HTML, lit with the rows and pressable with none of
+Google's script. The server culls them by the picture; the browser, once it has measured
+the frame, drops those outside it, so no price is focusable where nobody can see it. The live map loads when the pointer or the focus enters the map, or a
+price is pressed (its card then opens on the live map); it is created under the picture
+at the same camera, which the camera hook takes as already fitted (`showsCamera`) while the
+measured map still holds the whole target at that zoom (`fitsAtZoom`) — a phone's map is
+narrower than the assumed one and is fitted to its own size — and
+replaces the picture on `tilesloaded`, handing on the focus a price held. A picture that
+fails — before hydration too, read off the element — gives way to the live map at once,
+as does a phone pressing "Map", and so does a live map that fails to load, so its notice is
+seen rather than a picture whose prices open nothing. A window larger than the picture —
+its map wider than 1280 CSS pixels or taller than the mosaic's 1248 — has none at all
+(`STATIC_MAP_MEDIA` in `static-catalogue-map.tsx`, bounds worked out from the shell's
+sizes beside it): it would stand in grey bands, and covering more would take more
+requests or a picture drawn at half its density. Such a window loads the live map at
+once. Without the secret the live map loads as the page
+hydrates, as before. Every same-tab link of the screen, a listing's
 included, goes through the transition a pending map write yields to. Every map here
 is raster, whatever the Map ID's own type (`renderingType`), so the CSP below holds for
 the markers too. Every `APIProvider` loads in `GOOGLE_MAPS_LANGUAGE`: Google loads its
@@ -1868,7 +1918,10 @@ component:
   `_pages/listings/overview/lib/map-camera.ts` (the map's view widened outwards to its
   zoom's grid, a box across the antimeridian and the one the widening closes, the shortest
   arc of longitudes around a page's listings — a box rounded inwards would drop a listing
-  at the edge of the view from the list) and
+  at the edge of the view from the list; the server's camera and the projection the static
+  map's prices are placed by — a zoom a step too deep crops a listing off the picture, a
+  price off by a few pixels points at the wrong street), `lib/static-map-url.ts` (Google's
+  URL signature, checked against Google's own example) and
   `_pages/listings/listing/lib/months.ts` (the half-open range the calendar shades, the month
   rollover, the Monday-first offset — a stay's check-out day drawn as taken would be a
   free night the screen refuses to sell). What a stay costs is not here: the booking form

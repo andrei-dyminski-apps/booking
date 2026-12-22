@@ -42,8 +42,9 @@ so in its \`403\`.
 a body or a query that failed validation \`errors\`, one entry per field with its \`path\`,
 \`code\` and, where the rule has numbers to state, \`params\`.
 
-**Lists.** Paged by an opaque \`cursor\` taken from the previous page's \`nextCursor\`, up
-to \`limit\` rows. A cursor belongs to the list and the ordering that issued it.
+**Lists.** Paged by an opaque \`cursor\`, up to \`limit\` rows. Use the current page's
+\`nextCursor\` to advance or \`previousCursor\` to go back when offered. A cursor belongs to
+the list and the ordering that issued it.
 
 **Money** is a whole number of cents (\`*Cents\`) in the booking's \`currency\`; **days**
 are \`YYYY-MM-DD\` and **moments** ISO 8601 in UTC.

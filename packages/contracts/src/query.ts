@@ -33,12 +33,11 @@ const DEFAULT_LIMIT = 20;
  * `cursor` is opaque on purpose — it is issued by the `nextCursor` of the previous page
  * and decoded only by the API, so how the pages are cut stays the server's to change. It
  * names a place in one ordering, which is why every resource that issues one carries the
- * `sort` inside it and refuses the cursor against another ordering: a page is only the
- * next one of the same list.
+ * `sort` inside it and refuses the cursor against another ordering.
  */
 export const PAGING = {
   cursor: blank(z.string().min(1).optional()).describe(
-    "The previous page's `nextCursor`; left out for the first page",
+    "A `nextCursor` or `previousCursor` returned by this list; omit for the first page",
   ),
   limit: blank(
     z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).default(DEFAULT_LIMIT),
