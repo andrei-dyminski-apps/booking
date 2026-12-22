@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import { useCssVariable } from "@repo/ui/hooks/use-css-variable";
 import { useResizeObserver } from "@repo/ui/hooks/use-resize-observer";
 import { useStickyMarker } from "@repo/ui/hooks/use-sticky-marker";
@@ -23,12 +23,22 @@ export const StickyToolbar = ({
 }) => {
   const markerRef = useStickyMarker();
   const setHeight = useCssVariable("--sticky-toolbar-height");
+  // What the server's script measured stands in only until this toolbar writes its own
+  // height, and must not outlive it on a page with no toolbar (`ToolbarHeightScript`).
+  useLayoutEffect(
+    () => () => {
+      document.documentElement.style.removeProperty(
+        "--sticky-toolbar-first-height",
+      );
+    },
+    [],
+  );
   const ref = useResizeObserver<HTMLDivElement>((element) => {
     setHeight(`${element.offsetHeight}px`);
   });
 
   return (
-    <div ref={ref} className={className}>
+    <div ref={ref} data-sticky-toolbar className={className}>
       <span
         ref={markerRef}
         aria-hidden

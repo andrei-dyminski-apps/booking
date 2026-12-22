@@ -1461,8 +1461,8 @@ enabled — bookings are taken either way.
 set by the proxy on every page): everything from this origin, plus Stripe's hosts for
 scripts, frames, API calls and images, and a script nonce minted per request instead of
 `'unsafe-inline'`. Next.js puts the nonce on its own scripts by reading the policy off the
-request; the root layout reads `x-nonce` and hands it to `next-themes`, the one inline
-script of this site's own. Every page renders per request already — the shell reads the
+request; the root layout reads `x-nonce` and hands it to `next-themes`, and
+`ToolbarHeightScript` reads it for the other inline script of this site's own (below). Every page renders per request already — the shell reads the
 session — so the nonce costs no static page. A new third-party origin is a line in the
 policy, and a new inline script needs the nonce, or the browser refuses it.
 
@@ -1735,9 +1735,20 @@ that a pending map write yields to — instead of their `router.push`. `DateRang
 the waitlist's card and the admin's stuck stays and bounced refunds.
 `JsonLd` writes a page's structured data (see "Metadata and structured data").
 `CountryPicker` is the searchable country box of the listing form, the listing filters and
-the payout form, over the names `countryOptions` (`shared/lib`) builds on the server. One more
-is internal to the boxes and not exported: `CharacterCount`, the room left in a bounded
-`FormField`. A component only one screen uses stays in that screen's slice, exactly as
+the payout form, over the names `countryOptions` (`shared/lib`) builds on the server. Two more
+are internal and not exported: `CharacterCount`, the room left in a bounded `FormField`, and
+`ToolbarHeightScript` beside `FilterToolbar`. `StickyToolbar` publishes its height as
+`--sticky-toolbar-height` from an effect, so until the page hydrates that variable is 0, and
+the catalogue's map, sized by it, would be drawn a toolbar taller and then shrink — moving
+the static picture centred in it, a layout shift. The script, inline with the request's
+nonce, measures the toolbar (`data-sticky-toolbar`) before its first frame is painted and
+writes `--sticky-toolbar-first-height`, which `globals.css` gives the variable until the
+toolbar writes its own. It is a segment of its own in the stream, since it awaits the
+nonce, so it finds the toolbar by its attribute and waits with a mutation observer for a
+toolbar still hidden behind the skeleton: React reveals that from inside a frame, and the
+observer's microtask runs before the frame is painted. For the same shift's other half the
+catalogue's skeleton is at least a window tall from `lg` with a map, as the page is, so the
+footer and the scrollbar do not change when the answer arrives. A component only one screen uses stays in that screen's slice, exactly as
 "pages first" says.
 
 - The design tokens live in `packages/ui/src/styles/globals.css`;
