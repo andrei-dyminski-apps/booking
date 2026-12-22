@@ -1,3 +1,4 @@
+import type { PageBoundary } from "../../common/paging";
 import type {
   Booking,
   BookingAddress,
@@ -131,9 +132,11 @@ export type CreatedBooking = BookingWithListingOwner & {
  * another. It is also what lets the API refuse a cursor handed back under a different
  * ordering; see `readCursor` in `src/common/paging.ts`.
  */
-export type BookingCursor =
-  | { sort: "newest" | "oldest"; createdAt: Date; id: string }
-  | { sort: "checkInAsc" | "checkInDesc"; from: Date; id: string };
+export type BookingCursor = PageBoundary &
+  (
+    | { sort: "newest" | "oldest"; createdAt: Date; id: string }
+    | { sort: "checkInAsc" | "checkInDesc"; from: Date; id: string }
+  );
 
 /**
  * What a payout's job sends besides the host's share: a reservation never handed back goes as

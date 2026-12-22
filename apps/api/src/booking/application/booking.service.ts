@@ -25,7 +25,12 @@ import {
   type CreateBookingInput,
 } from "@repo/contracts";
 import type { AuthenticatedUser } from "../../auth/auth.types";
-import { readCursor, type Page } from "../../common/paging";
+import {
+  pageCursors,
+  readPageCursor,
+  type Page,
+  seekPage,
+} from "../../common/paging";
 import { listingNotFound } from "../../listing/listing-not-found";
 import { NotificationService } from "../../notification/notification.service";
 import { WaitlistService } from "../../waitlist/waitlist.service";
@@ -107,14 +112,14 @@ export class BookingService {
     user: AuthenticatedUser,
     query: BookingQuery,
   ): Promise<BookingPage> {
-    const cursor = readCursor(query.cursor, query.sort, decodeCursor);
-    const { items, hasMore } = await this.pageFor(user, query, cursor);
-    const last = items.at(-1);
+    const { page, cursor } = await seekPage(
+      readPageCursor(query.cursor, query.sort, decodeCursor),
+      (at) => this.pageFor(user, query, at),
+    );
 
     return {
-      items,
-      nextCursor:
-        hasMore && last !== undefined ? encodeCursor(last, query.sort) : null,
+      items: page.items,
+      ...pageCursors(page, cursor, (row) => encodeCursor(row, query.sort)),
     };
   }
 

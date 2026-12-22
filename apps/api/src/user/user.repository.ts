@@ -9,7 +9,7 @@ import {
   type UserQuery,
 } from "@repo/contracts";
 import { Prisma, type User as UserRow } from "../generated/prisma/client";
-import type { Page } from "../common/paging";
+import { pageItems, seekDirection, type Page } from "../common/paging";
 import { STILL_OFFERED } from "../listing/listing.repository";
 import { escapeLike } from "../prisma/escape-like";
 import { PrismaService } from "../prisma/prisma.service";
@@ -164,9 +164,11 @@ export class UserRepository {
     cursor: UserCursor | null,
   ): Promise<Page<ManagedUser>> {
     const filters = userFilters(query);
+    const descending =
+      seekDirection(query.sort === "newest", cursor?.backwards) === "desc";
     if (cursor) {
       filters.push(
-        Prisma.sql`(created_at, id) ${cursor.sort === "newest" ? Prisma.sql`<` : Prisma.sql`>`}
+        Prisma.sql`(created_at, id) ${descending ? Prisma.sql`<` : Prisma.sql`>`}
           (${cursor.createdAt}::timestamp, ${cursor.id}::uuid)`,
       );
     }
@@ -174,7 +176,7 @@ export class UserRepository {
       filters.length > 0
         ? Prisma.sql`WHERE ${Prisma.join(filters, " AND ")}`
         : Prisma.empty;
-    const order = query.sort === "newest" ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+    const order = descending ? Prisma.sql`DESC` : Prisma.sql`ASC`;
     const rows = await this.prismaService.$queryRaw<ManagedUserRow[]>`
       SELECT id, name, email::text AS email, role, created_at AS "createdAt",
         blocked_at AS "blockedAt", deleted_at AS "deletedAt"
@@ -185,7 +187,7 @@ export class UserRepository {
     `;
 
     return {
-      items: rows.slice(0, query.limit).map(toManagedUser),
+      items: pageItems(rows, query.limit, cursor).map(toManagedUser),
       hasMore: rows.length > query.limit,
     };
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type RefObject } from "react";
+import { useEffect, useEffectEvent, useState, type RefObject } from "react";
 import { useEventListener } from "@repo/ui/hooks/use-event-listener";
 import {
   AdvancedMarker,
@@ -19,16 +19,14 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { GOOGLE_MAPS_LANGUAGE, ROUTES, type GoogleMaps } from "#shared/config";
 import { countryName, formatMoney } from "#shared/lib";
 import type { FilterValues } from "../lib/catalogue-search";
+import { MIN_ZOOM, type MapCamera } from "../lib/map-camera";
 import type { MapListing } from "../lib/map-listing";
 import {
   useCatalogueCamera,
-  WORLD_CENTER,
-  WORLD_ZOOM,
   type CatalogueNavigation,
 } from "../lib/use-catalogue-camera";
+import { PriceLabel } from "./price-label";
 import { PriceMarkerOverlay } from "./price-marker-overlay";
-
-const MIN_ZOOM = 3;
 
 // Changing the offset reopens vis.gl's InfoWindow and emits a close in between.
 const INFO_WINDOW_OFFSET: [number, number] = [0, -32];
@@ -39,6 +37,20 @@ type Props = {
   area: MapBounds | null;
   searchHref: string;
   listings: MapListing[];
+  cameraListings: MapListing[];
+  /** Where the map is created: the server's camera, the static picture's. */
+  camera: MapCamera;
+  /**
+   * The price last pressed on the static picture, whose card opens on this map. The map
+   * is usually mounted already by then — the pointer or the focus entering the map loads
+   * it — so a change opens the card, not only the value at mount.
+   */
+  picked: string | null;
+  /**
+   * The static picture over the map can go: the first tiles are drawn, or the API failed
+   * and the map's own notice has to be seen in its place.
+   */
+  onReady: () => void;
   visible: boolean;
   navigation: RefObject<CatalogueNavigation>;
   highlighted: (string | null)[];
@@ -59,6 +71,10 @@ function CatalogueMapContent({
   area,
   searchHref,
   listings,
+  cameraListings,
+  camera,
+  picked,
+  onReady,
   visible,
   navigation,
   highlighted,
@@ -67,21 +83,33 @@ function CatalogueMapContent({
 }: Omit<Props, "maps"> & { mapId: string | null }) {
   const status = useApiLoadingStatus();
   const map = useMap();
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState(picked);
+  const [followedPick, setFollowedPick] = useState(picked);
+  if (picked !== followedPick) {
+    setFollowedPick(picked);
+    if (picked !== null) setSelected(picked);
+  }
   const endCameraGesture = useCatalogueCamera({
     map,
     visible,
     values,
     area,
     searchHref,
-    listings,
+    // Loading more markers must leave the camera where the guest was looking.
+    listings: cameraListings,
+    camera,
     navigation,
   });
 
-  if (
+  const failed =
     status === APILoadingStatus.FAILED ||
-    status === APILoadingStatus.AUTH_FAILURE
-  ) {
+    status === APILoadingStatus.AUTH_FAILURE;
+  const ready = useEffectEvent(onReady);
+  useEffect(() => {
+    if (failed) ready();
+  }, [failed]);
+
+  if (failed) {
     return (
       <p
         role="status"
@@ -104,8 +132,8 @@ function CatalogueMapContent({
   return (
     <Map
       className="size-full"
-      defaultCenter={WORLD_CENTER}
-      defaultZoom={WORLD_ZOOM}
+      defaultCenter={camera.center}
+      defaultZoom={camera.zoom}
       minZoom={MIN_ZOOM}
       {...(mapId === null
         ? {}
@@ -115,6 +143,7 @@ function CatalogueMapContent({
       zoomControl
       clickableIcons={false}
       onClick={() => setSelected(null)}
+      onTilesLoaded={onReady}
     >
       {listings.map((listing) => (
         <PriceMarker
@@ -182,12 +211,7 @@ const PriceMarker = ({
   useEventListener("focusout", () => onFocus(null), marker);
 
   const label = (
-    <span
-      data-highlighted={highlighted ? "" : undefined}
-      className="block rounded-full border bg-background px-2 py-1 text-xs font-semibold text-foreground shadow-sm transition-transform data-highlighted:scale-110 data-highlighted:bg-primary data-highlighted:text-primary-foreground"
-    >
-      {price}
-    </span>
+    <PriceLabel price={price} highlighted={highlighted} id={listing.id} />
   );
 
   if (!advanced) {

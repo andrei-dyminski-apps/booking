@@ -1,41 +1,44 @@
+"use client";
+
+import { usePathname, useSearchParams } from "next/navigation";
+import { useListHistory } from "../lib/pagination/use-list-history";
 import { ButtonLink } from "./button-link";
 
-/**
- * Forwards-only keyset paging, drawn once for the two lists that page. The links are
- * written by the slice that knows what is paged (`catalogueHref` / `bookingsHref`); this
- * only decides which of the two to show.
- *
- * There is no page number to count back from — which is the point, because a row inserted
- * while somebody is paging would shift every offset after it. Going back is the browser's
- * Back button, and starting again is the same search without a cursor.
- *
- * Navigating is the whole of what it does, like `SortSelect` beside it, so it is a
- * `shared/ui` component rather than a primitive of the design system. Both links are plain
- * anchors, so it needs no `"use client"`.
- */
 export const Pager = ({
   nextHref,
+  previousHref,
   firstHref,
 }: {
-  /** The next page, carrying the cursor the last one issued — or `null` at the end. */
   nextHref: string | null;
-  /** The same search with no cursor — or `null` when this already is the first page. */
+  previousHref?: string | null;
   firstHref: string | null;
 }) => {
-  if (nextHref === null && firstHref === null) return null;
+  const path = usePathname();
+  const search = useSearchParams();
+  useListHistory(`${path}?${search.toString()}`);
+
+  if (!nextHref && !previousHref && !firstHref) return null;
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
-      {nextHref !== null && (
-        <ButtonLink href={nextHref} variant="outline">
+    <nav
+      aria-label="Pagination"
+      className="flex flex-wrap items-center justify-center gap-2"
+    >
+      {previousHref && (
+        <ButtonLink href={previousHref} rel="prev" variant="outline">
+          Previous page
+        </ButtonLink>
+      )}
+      {nextHref && (
+        <ButtonLink href={nextHref} rel="next" variant="outline">
           Next page
         </ButtonLink>
       )}
-      {firstHref !== null && (
+      {firstHref && (
         <ButtonLink href={firstHref} variant="ghost">
           Back to the first page
         </ButtonLink>
       )}
-    </div>
+    </nav>
   );
 };

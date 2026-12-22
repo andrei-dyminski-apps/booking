@@ -369,6 +369,16 @@ describe("WaitlistController (e2e)", () => {
     expect(first.items[0]?.from).toBe(stay.from);
     expect(second.items[0]?.from).toBe(inDays(11));
     expect(second.nextCursor).toBeNull();
+    expect(second.previousCursor).toBeDefined();
+    const previous = waitlistDemandPageSchema.parse(
+      (
+        await admin
+          .get("/waitlist/demand")
+          .query({ limit: 1, cursor: second.previousCursor })
+          .expect(200)
+      ).body,
+    );
+    expect(previous.items).toEqual(first.items);
     await admin
       .get(`/waitlist/demand?sort=newest&cursor=${encodeURIComponent(cursor)}`)
       .expect(400)

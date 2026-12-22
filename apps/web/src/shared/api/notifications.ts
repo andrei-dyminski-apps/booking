@@ -16,12 +16,14 @@ export const notificationsApi = {
   page: (
     query: NotificationQuery,
     read: ReadOptions,
+    signal?: AbortSignal,
   ): Promise<NotificationPage> =>
     apiRequest({
       method: "GET",
       path: `/notifications${queryString(query)}`,
       schema: notificationPageSchema,
       read,
+      signal,
     }),
 
   unreadCount: (): Promise<UnreadCount> =>

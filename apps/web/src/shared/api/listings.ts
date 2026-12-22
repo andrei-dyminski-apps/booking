@@ -34,6 +34,7 @@ export const listingsApi = {
   page: (
     { bounds, ...query }: ListingQuery,
     read: ReadOptions,
+    signal?: AbortSignal,
   ): Promise<ListingPage> =>
     apiRequest({
       method: "GET",
@@ -43,6 +44,7 @@ export const listingsApi = {
       })}`,
       schema: listingPageSchema,
       read,
+      signal,
     }),
 
   /** The caller's own listings. The API narrows them by the session, not by a parameter. */

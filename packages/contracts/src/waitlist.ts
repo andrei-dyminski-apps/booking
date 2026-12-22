@@ -76,6 +76,7 @@ export const waitlistDemandEntrySchema = waitlistEntrySchema.extend({
 export const waitlistDemandPageSchema = z.object({
   items: z.array(waitlistDemandEntrySchema),
   nextCursor: z.string().nullable(),
+  previousCursor: z.string().optional(),
 });
 
 export type JoinWaitlistInput = z.infer<typeof joinWaitlistSchema>;

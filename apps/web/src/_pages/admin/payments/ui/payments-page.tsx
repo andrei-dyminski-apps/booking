@@ -9,7 +9,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
-import { lookupsApi, requireRole } from "#shared/api";
+import { leaveCursorOfFirstPage, lookupsApi, requireRole } from "#shared/api";
 import {
   ROUTES,
   setAsideHref,
@@ -82,6 +82,11 @@ export const PaymentsPage = async ({
     lookupsApi.optionOf(LookupKind.hosts, values.hostId),
     readerTimeZone(),
   ]);
+  leaveCursorOfFirstPage(
+    search.cursor,
+    result?.page ?? null,
+    firstPageHref(search),
+  );
   const filters = activeFilters(list, values, {
     listing: listing && lookupOptionText(listing),
     guest: guest && lookupOptionText(guest),
@@ -124,6 +129,11 @@ export const PaymentsPage = async ({
             zone={zone}
           />
           <Pager
+            previousHref={
+              result.page.previousCursor === undefined
+                ? null
+                : nextPageHref(search, result.page.previousCursor)
+            }
             nextHref={
               result.page.nextCursor !== null
                 ? nextPageHref(search, result.page.nextCursor)

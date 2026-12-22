@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { messageQuerySchema, Role, type MessageQuery } from "@repo/contracts";
-import { cn } from "@repo/ui/lib/utils";
-import { authorLabel, counterpartName } from "#entities/conversation";
+import { counterpartName } from "#entities/conversation";
 import {
   conversationsApi,
   pageOrNullOnStaleCursor,
@@ -11,8 +10,6 @@ import {
 } from "#shared/api";
 import { ROUTES } from "#shared/config";
 import {
-  filtersHref,
-  formatMomentIn,
   orNotFound,
   readerTimeZone,
   requireId,
@@ -21,6 +18,7 @@ import {
 import { BackLink, ButtonLink, PageHeading, StalePageNotice } from "#shared/ui";
 import { LiveThread } from "./live-thread";
 import { MarkRead } from "./mark-read";
+import { MessageHistory } from "./message-history";
 import { SendMessageForm } from "./send-message-form";
 
 /** Personal, like every read of a thread: never cached, never tagged. */
@@ -28,8 +26,8 @@ const THREAD_READ: ReadOptions = { cache: "no-store" };
 
 /**
  * One thread, read from its end. The API pages it newest first, so a page is turned the
- * other way round to be drawn in the order it was written, and "earlier" is the cursor the
- * last page issued. The address carries that cursor and nothing else.
+ * other way round and older batches are prepended in place. Old cursor links still open
+ * at the requested position.
  *
  * Who is speaking is said by name, never by address — see `entities/conversation`. Somebody who is
  * neither side gets the API's `404`, and an admin the same: the API refuses them the
@@ -59,7 +57,7 @@ export const ConversationPage = async ({
     readerTimeZone(),
   ]);
   const latestHref = ROUTES.conversation(id);
-  const { side } = conversation;
+  const otherName = counterpartName(conversation);
   // Only the newest page shows the end of the thread, and what it shows is what is read:
   // its first item, which may be newer or older than the thread's `lastMessage` — the two
   // reads race.
@@ -74,7 +72,7 @@ export const ConversationPage = async ({
           title={conversation.listing.title}
           description={
             <>
-              Your conversation with {counterpartName(conversation)}.{" "}
+              Your conversation with {otherName}.{" "}
               {/* The catalogue page answers 404 for a retired listing; the thread goes on. */}
               <Link
                 href={ROUTES.listing(conversation.listingId)}
@@ -95,56 +93,25 @@ export const ConversationPage = async ({
         <StalePageNotice firstPageHref={latestHref} />
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            {page.nextCursor !== null && (
-              <ButtonLink
-                href={filtersHref(latestHref, {}, page.nextCursor)}
-                variant="outline"
-                size="sm"
-              >
-                Earlier messages
-              </ButtonLink>
-            )}
-            {query.cursor !== undefined && (
-              <ButtonLink href={latestHref} variant="ghost" size="sm">
-                Back to the latest
-              </ButtonLink>
-            )}
-          </div>
-
-          {/* A block of its own, so the mark after the list takes no gap of the column. */}
-          <div>
-            <ol role="list" className="flex flex-col gap-3">
-              {[...page.items].reverse().map((message) => {
-                const mine = message.sender === side;
-
-                return (
-                  <li
-                    key={message.id}
-                    className={cn(
-                      "flex max-w-[85%] flex-col gap-1 sm:max-w-[70%]",
-                      mine ? "items-end self-end" : "items-start self-start",
-                    )}
-                  >
-                    <span className="text-xs text-muted-foreground">
-                      {authorLabel(conversation, message.sender)} ·{" "}
-                      {formatMomentIn(message.createdAt, zone)}
-                    </span>
-                    <p
-                      className={cn(
-                        "rounded-xl px-3 py-2 text-sm wrap-break-word whitespace-pre-wrap",
-                        mine
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-muted text-foreground",
-                      )}
-                    >
-                      {message.body}
-                    </p>
-                  </li>
-                );
-              })}
-            </ol>
-
+          {query.cursor !== undefined && (
+            <ButtonLink
+              href={latestHref}
+              variant="ghost"
+              size="sm"
+              className="self-start"
+            >
+              Back to the latest
+            </ButtonLink>
+          )}
+          <MessageHistory
+            conversationId={id}
+            viewerId={viewer.id}
+            query={query}
+            page={page}
+            side={conversation.side}
+            otherName={otherName}
+            zone={zone}
+          >
             {conversation.unread && newestShown !== undefined && (
               <MarkRead
                 key={`${id}:${newestShown.createdAt}`}
@@ -152,7 +119,7 @@ export const ConversationPage = async ({
                 upTo={newestShown.createdAt}
               />
             )}
-          </div>
+          </MessageHistory>
         </>
       )}
 

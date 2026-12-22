@@ -8,7 +8,14 @@ import {
   type MessageQuery,
   type StartConversationInput,
 } from "@repo/contracts";
-import { afterCreatedAt, CREATED_AT_ORDER, type Page } from "../common/paging";
+import {
+  afterCreatedAt,
+  CREATED_AT_ORDER,
+  pageItems,
+  seekBounds,
+  seekDirection,
+  type Page,
+} from "../common/paging";
 import {
   type Prisma,
   type Conversation as ConversationRow,
@@ -166,6 +173,8 @@ export class ConversationRepository {
     query: ConversationQuery,
     cursor: ConversationCursor | null,
   ): Promise<Page<Conversation>> {
+    const direction = seekDirection(true, cursor?.backwards);
+
     const half = (scope: Prisma.ConversationWhereInput) =>
       this.prismaService.conversation.findMany({
         where: {
@@ -176,7 +185,7 @@ export class ConversationRepository {
           ],
         },
         include: CONVERSATION_INCLUDE,
-        orderBy: ORDER_BY,
+        orderBy: [{ lastMessageAt: direction }, { id: direction }],
         take: query.limit + 1,
       });
 
@@ -187,20 +196,22 @@ export class ConversationRepository {
     const rows = [
       ...new Map([...asGuest, ...asHost].map((row) => [row.id, row])).values(),
     ]
-      .sort(newestFirst)
+      .sort(
+        direction === "desc"
+          ? newestFirst
+          : (left, right) => newestFirst(right, left),
+      )
       .slice(0, query.limit + 1);
 
     return {
-      items: rows
-        .slice(0, query.limit)
-        .map((row) =>
-          toConversation(
-            row,
-            row.guestId === userId
-              ? ConversationSide.GUEST
-              : ConversationSide.HOST,
-          ),
+      items: pageItems(rows, query.limit, cursor).map((row) =>
+        toConversation(
+          row,
+          row.guestId === userId
+            ? ConversationSide.GUEST
+            : ConversationSide.HOST,
         ),
+      ),
       hasMore: rows.length > query.limit,
     };
   }
@@ -610,13 +621,8 @@ type LockedParty = {
  * The most recently written-to thread first, the id behind it — the pair the index on
  * `(guest_id, last_message_at DESC, id DESC)` is built on and the cursor carries.
  */
-const ORDER_BY: Prisma.ConversationOrderByWithRelationInput[] = [
-  { lastMessageAt: "desc" },
-  { id: "desc" },
-];
-
 /**
- * `ORDER_BY` in JavaScript, for merging two pages read under it. A uuid compares as its
+ * The newest-first ordering in JavaScript, for merging the two scopes. A uuid compares as its
  * lower-case text compares — the hex digits are in the byte order Postgres sorts by.
  */
 function newestFirst(
@@ -637,12 +643,15 @@ function newestFirst(
 function afterCursor(
   cursor: ConversationCursor,
 ): Prisma.ConversationWhereInput {
+  const { lastMessageAt, id } = cursor;
+  const { bound, strict, tie } = seekBounds(
+    lastMessageAt,
+    id,
+    seekDirection(true, cursor.backwards),
+  );
   return {
-    lastMessageAt: { lte: cursor.lastMessageAt },
-    OR: [
-      { lastMessageAt: { lt: cursor.lastMessageAt } },
-      { lastMessageAt: cursor.lastMessageAt, id: { lt: cursor.id } },
-    ],
+    lastMessageAt: bound,
+    OR: [{ lastMessageAt: strict }, { lastMessageAt, id: tie }],
   };
 }
 

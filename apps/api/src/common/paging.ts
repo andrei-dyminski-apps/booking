@@ -17,10 +17,82 @@ import { apiException } from "./api-exception";
 /**
  * One page as a repository answers it: the rows asked for, and whether there is another
  * page after them. `hasMore` rather than a total — the count would be a second query over
- * the same rows, and nothing here counts pages: a keyset list is asked forwards, one
- * cursor at a time. It is what the service turns into the `nextCursor` of the contract.
+ * the same rows. It tells the service whether the list continues in the direction
+ * the repository just read.
  */
 export type Page<Row> = { items: Row[]; hasMore: boolean };
+
+const BEFORE = "before.";
+
+export type PageBoundary = { backwards?: true };
+
+export function readPageCursor<
+  Sort extends string,
+  Cursor extends { sort: Sort },
+>(
+  raw: string | undefined,
+  sort: Sort,
+  decode: (raw: string) => Cursor | null,
+): (Cursor & PageBoundary) | null {
+  const backwards = raw?.startsWith(BEFORE) ?? false;
+  const cursor = readCursor(
+    backwards ? raw?.slice(BEFORE.length) : raw,
+    sort,
+    decode,
+  );
+  return backwards && cursor !== null ? { ...cursor, backwards: true } : cursor;
+}
+
+/** Repositories seek in reverse for a previous page. Restore its displayed ordering. */
+export function pageItems<Row>(
+  rows: Row[],
+  limit: number,
+  cursor: PageBoundary | null,
+): Row[] {
+  const items = rows.slice(0, limit);
+  return cursor?.backwards ? items.reverse() : items;
+}
+
+/**
+ * Reads the page a cursor names. A previous page that reaches the start of the list is
+ * answered as the first page instead: rows before the cursor may have left the list since
+ * it was issued, and a short or empty page ahead of them would offer no way forward.
+ */
+export async function seekPage<Row, Cursor extends PageBoundary>(
+  cursor: Cursor | null,
+  read: (cursor: Cursor | null) => Promise<Page<Row>>,
+): Promise<{ page: Page<Row>; cursor: Cursor | null }> {
+  const page = await read(cursor);
+  if (!cursor?.backwards || page.hasMore) return { page, cursor };
+  return { page: await read(null), cursor: null };
+}
+
+export function pageCursors<Row>(
+  { items, hasMore }: Page<Row>,
+  cursor: PageBoundary | null,
+  encode: (row: Row) => string,
+): { nextCursor: string | null; previousCursor?: string } {
+  const first = items[0];
+  const last = items.at(-1);
+  const hasPrevious = cursor?.backwards ? hasMore : cursor !== null;
+  const hasNext = cursor?.backwards || hasMore;
+  return {
+    nextCursor: hasNext && last !== undefined ? encode(last) : null,
+    ...(hasPrevious && first !== undefined
+      ? { previousCursor: BEFORE + encode(first) }
+      : {}),
+  };
+}
+
+export function seekDirection(descending: boolean, backwards?: true) {
+  return descending !== Boolean(backwards) ? "desc" : "asc";
+}
+
+export function seekBounds<T>(key: T, id: string, direction: "asc" | "desc") {
+  return direction === "desc"
+    ? { bound: { lte: key }, strict: { lt: key }, tie: { lt: id } }
+    : { bound: { gte: key }, strict: { gt: key }, tie: { gt: id } };
+}
 
 /** The parts of a cursor, once the envelope is off and before the key is read. */
 export type CursorParts<Sort extends string> = {
@@ -161,19 +233,18 @@ type Bound<T> = { lt: T } | { lte: T } | { gt: T } | { gte: T };
  * uses — the reason is written out in full beside `afterCursor` in
  * `listing.repository.ts`, the one list that also pages by a key of its own.
  */
-export function afterCreatedAt(cursor: CreatedAtCursor): {
+export function afterCreatedAt(cursor: CreatedAtCursor & PageBoundary): {
   createdAt: Bound<Date>;
   OR: ({ createdAt: Bound<Date> } | { createdAt: Date; id: Bound<string> })[];
 } {
   const { createdAt, id } = cursor;
-
-  return cursor.sort === "newest"
-    ? {
-        createdAt: { lte: createdAt },
-        OR: [{ createdAt: { lt: createdAt } }, { createdAt, id: { lt: id } }],
-      }
-    : {
-        createdAt: { gte: createdAt },
-        OR: [{ createdAt: { gt: createdAt } }, { createdAt, id: { gt: id } }],
-      };
+  const { bound, strict, tie } = seekBounds(
+    createdAt,
+    id,
+    seekDirection(cursor.sort === "newest", cursor.backwards),
+  );
+  return {
+    createdAt: bound,
+    OR: [{ createdAt: strict }, { createdAt, id: tie }],
+  };
 }

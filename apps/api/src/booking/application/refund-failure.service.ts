@@ -5,11 +5,11 @@ import {
   type RefundFailureQuery,
   type ResolveRefundFailureInput,
 } from "@repo/contracts";
-import { readCursor } from "../../common/paging";
+import { readPageCursor, seekPage } from "../../common/paging";
 import { writeOrRefuse } from "../../common/set-aside";
 import {
   decodeSetAsideCursor,
-  nextSetAsideCursor,
+  setAsideCursors,
 } from "../../common/set-aside-cursor";
 import { RefundFailureRepository } from "../infrastructure/refund-failure.repository";
 
@@ -27,19 +27,22 @@ export class RefundFailureService {
   async findPage(query: RefundFailureQuery): Promise<RefundFailurePage> {
     // The status is in the tag: a cursor of the open list names no place among the resolved.
     const resource = `refund-failures-${query.status}`;
-    const cursor = readCursor(query.cursor, "newest", (raw) =>
-      decodeSetAsideCursor(resource, raw, refundFailureSchema.shape.refundId),
-    );
-    const page = await this.refundFailureRepository.findPage(
-      query.status,
-      cursor,
-      query.limit,
-      query,
+    const { page, cursor } = await seekPage(
+      readPageCursor(query.cursor, "newest", (raw) =>
+        decodeSetAsideCursor(resource, raw, refundFailureSchema.shape.refundId),
+      ),
+      (at) =>
+        this.refundFailureRepository.findPage(
+          query.status,
+          at,
+          query.limit,
+          query,
+        ),
     );
 
     return {
       items: page.items,
-      nextCursor: nextSetAsideCursor(resource, page, (row) => ({
+      ...setAsideCursors(resource, page, cursor, (row) => ({
         at: row.failedAt,
         id: row.refundId,
       })),

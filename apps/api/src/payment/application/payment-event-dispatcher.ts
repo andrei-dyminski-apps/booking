@@ -7,11 +7,11 @@ import {
 } from "@repo/contracts";
 import { subDays, subMinutes } from "date-fns";
 import { errorText } from "../../common/job-failure";
-import { readCursor } from "../../common/paging";
+import { readPageCursor, seekPage } from "../../common/paging";
 import { writeOrRefuse } from "../../common/set-aside";
 import {
   decodeSetAsideCursor,
-  nextSetAsideCursor,
+  setAsideCursors,
 } from "../../common/set-aside-cursor";
 import { NotificationService } from "../../notification/notification.service";
 import { PaymentEventRepository } from "../infrastructure/payment-event.repository";
@@ -117,22 +117,21 @@ export class PaymentEventDispatcher {
   async failedPage(
     query: FailedPaymentEventQuery,
   ): Promise<FailedPaymentEventPage> {
-    const cursor = readCursor(query.cursor, "newest", (raw) =>
-      decodeSetAsideCursor(
-        FAILED_EVENTS,
-        raw,
-        failedPaymentEventSchema.shape.id,
+    const { page, cursor } = await seekPage(
+      readPageCursor(query.cursor, "newest", (raw) =>
+        decodeSetAsideCursor(
+          FAILED_EVENTS,
+          raw,
+          failedPaymentEventSchema.shape.id,
+        ),
       ),
-    );
-    const page = await this.paymentEventRepository.findFailedPage(
-      cursor,
-      query.limit,
-      query,
+      (at) =>
+        this.paymentEventRepository.findFailedPage(at, query.limit, query),
     );
 
     return {
       items: page.items,
-      nextCursor: nextSetAsideCursor(FAILED_EVENTS, page, (row) => ({
+      ...setAsideCursors(FAILED_EVENTS, page, cursor, (row) => ({
         at: row.failedAt,
         id: row.id,
       })),

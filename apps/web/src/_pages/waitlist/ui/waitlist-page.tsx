@@ -13,7 +13,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
-import { requireUser, waitlistApi } from "#shared/api";
+import { leaveCursorOfFirstPage, requireUser, waitlistApi } from "#shared/api";
 import { ROUTES } from "#shared/config";
 import type { FieldErrors } from "#shared/lib";
 import {
@@ -117,6 +117,7 @@ const DemandSide = async ({
 }) => {
   const page = query === null ? null : await readDemandPage(query);
   const staleCursor = query !== null && page === null;
+  leaveCursorOfFirstPage(query?.cursor, page, waitlistHref(values));
 
   return (
     <>
@@ -137,6 +138,11 @@ const DemandSide = async ({
 
       {page !== null && (
         <Pager
+          previousHref={
+            page.previousCursor === undefined
+              ? null
+              : waitlistHref(values, page.previousCursor)
+          }
           nextHref={
             page.nextCursor !== null
               ? waitlistHref(values, page.nextCursor)

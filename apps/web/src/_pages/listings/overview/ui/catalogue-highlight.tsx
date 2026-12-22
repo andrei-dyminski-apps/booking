@@ -10,9 +10,8 @@ type Highlight = {
 };
 
 /**
- * Which listing the list and the map are both pointing at. A card is rendered by the
- * server, so it is not handed a prop for it: the `<li>` around it reads this instead, and
- * outside a catalogue with a map nothing provides it and nothing is highlighted.
+ * Which listing the list and the map are both pointing at. The row handles the highlight
+ * so the card itself can be rendered with or without the map.
  */
 export const CatalogueHighlight = createContext<Highlight>({
   highlighted: [],

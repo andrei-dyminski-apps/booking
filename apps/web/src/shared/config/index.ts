@@ -12,6 +12,7 @@ export {
   googleMaps,
   googleMapsApiKey,
   googleMapsMapId,
+  googleMapsSigningSecret,
   type GoogleMaps,
 } from "./google-maps";
 export { HTTP_STATUS } from "./http-status";

@@ -20,12 +20,14 @@ export const reviewsApi = {
     listingId: string,
     query: ReviewQuery,
     read: ReadOptions,
+    signal?: AbortSignal,
   ): Promise<ReviewPage> =>
     apiRequest({
       method: "GET",
       path: `/listings/${encodeURIComponent(listingId)}/reviews${queryString(query)}`,
       schema: reviewPageSchema,
       read,
+      signal,
     }),
 
   /** The hosts' reviews of one guest — scoped to the session, never cached. */
@@ -33,12 +35,14 @@ export const reviewsApi = {
     guestId: string,
     query: ReviewQuery,
     read: ReadOptions,
+    signal?: AbortSignal,
   ): Promise<ReviewPage> =>
     apiRequest({
       method: "GET",
       path: `/guests/${encodeURIComponent(guestId)}/reviews${queryString(query)}`,
       schema: reviewPageSchema,
       read,
+      signal,
     }),
 
   /** Which half of the stay this writes is decided by the API from the session. */

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { preconnect } from "react-dom";
 import { WarehouseIcon } from "lucide-react";
 import { earliestToday } from "@repo/contracts";
 import {
@@ -12,23 +13,21 @@ import {
   JsonLd,
   NoMatchesNotice,
   PageHeading,
-  Pager,
   RefusedSearchNotice,
   StalePageNotice,
 } from "#shared/ui";
-import { googleMaps } from "#shared/config";
+import { googleMaps, googleMapsSigningSecret } from "#shared/config";
 import { readCataloguePage } from "../api/read-catalogue-page";
 import { catalogueJsonLd } from "../lib/catalogue-json-ld";
-import { toMapListing } from "../lib/map-listing";
 import {
   activeFilters,
   boundsOfParam,
   catalogueHref,
   readCatalogueSearch,
 } from "../lib/catalogue-search";
-import { CatalogueCard } from "./catalogue-card";
-import { CatalogueItem } from "./catalogue-highlight";
-import { CatalogueLayout } from "./catalogue-layout";
+import { initialCamera } from "../lib/map-camera";
+import { staticMapUrls } from "../lib/static-map-url";
+import { CatalogueResults } from "./catalogue-results";
 import { CatalogueToolbar } from "./catalogue-toolbar";
 
 export const CataloguePage = async ({
@@ -62,67 +61,41 @@ export const CataloguePage = async ({
   const filtered = filters.length > 0;
   // With a key the list stands beside a map; without one it is the list it always was.
   const maps = googleMaps();
+  // Google's script, the map's configuration and its tiles all come from this host, and a
+  // wide screen asks for them as soon as the page hydrates.
+  if (maps !== null) preconnect("https://maps.googleapis.com");
+  const area = boundsOfParam(values.bounds);
+  // Where the map opens, worked out here so the static picture and the live map that
+  // replaces it stand at the same place — the live map is never created at the world.
+  const camera = maps === null ? null : initialCamera(area, page?.items ?? []);
+  const secret = googleMapsSigningSecret();
+  const staticMap =
+    maps === null || camera === null || secret === null
+      ? null
+      : staticMapUrls({ apiKey: maps.apiKey, secret, camera });
 
-  const results = (
+  const empty = (
     <>
       {staleCursor && <StalePageNotice firstPageHref={catalogueHref(values)} />}
-
       {page !== null &&
-        (page.items.length === 0 ? (
-          // An empty answer has two reasons and they read differently: a search nothing
-          // matched is a filter away from an answer, and a catalogue with nothing in it is
-          // not.
-          filtered ? (
-            <NoMatchesNotice />
-          ) : (
-            <Empty className="border">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <WarehouseIcon />
-                </EmptyMedia>
-                <EmptyTitle>Nothing on offer yet</EmptyTitle>
-                <EmptyDescription>
-                  No listing has been published. The first one an owner puts up
-                  will be here.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )
+        page.items.length === 0 &&
+        (filtered ? (
+          <NoMatchesNotice />
         ) : (
-          <ul
-            role="list"
-            className={
-              maps === null
-                ? "grid gap-4 sm:grid-cols-2"
-                : "grid gap-4 sm:grid-cols-2 lg:grid-cols-1"
-            }
-          >
-            {page.items.map((listing) =>
-              maps === null ? (
-                <li key={listing.id}>
-                  <CatalogueCard listing={listing} />
-                </li>
-              ) : (
-                <CatalogueItem key={listing.id} id={listing.id}>
-                  <CatalogueCard listing={listing} />
-                </CatalogueItem>
-              ),
-            )}
-          </ul>
+          <Empty className="border">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <WarehouseIcon />
+              </EmptyMedia>
+              <EmptyTitle>Nothing on offer yet</EmptyTitle>
+              <EmptyDescription>
+                No listing has been published. The first one an owner puts up
+                will be here.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ))}
-
       {query === null && <RefusedSearchNotice />}
-
-      {page !== null && (
-        <Pager
-          nextHref={
-            page.nextCursor !== null
-              ? catalogueHref(values, page.nextCursor)
-              : null
-          }
-          firstHref={query?.cursor !== undefined ? catalogueHref(values) : null}
-        />
-      )}
     </>
   );
   const toolbar = (
@@ -145,23 +118,18 @@ export const CataloguePage = async ({
         description="Every listing on offer. The filters live in the address bar, so a search is a link you can send."
       />
 
-      {maps === null ? (
-        <>
-          {toolbar}
-          {results}
-        </>
-      ) : (
-        <CatalogueLayout
-          maps={maps}
-          values={values}
-          area={boundsOfParam(values.bounds)}
-          searchHref={catalogueHref(values, query?.cursor)}
-          listings={page?.items.map(toMapListing) ?? []}
-          toolbar={toolbar}
-        >
-          {results}
-        </CatalogueLayout>
-      )}
+      <CatalogueResults
+        maps={maps}
+        values={values}
+        area={area}
+        camera={camera}
+        staticMap={staticMap}
+        searchHref={catalogueHref(values, query?.cursor)}
+        query={query}
+        firstPage={page}
+        toolbar={toolbar}
+        empty={empty}
+      />
     </div>
   );
 };

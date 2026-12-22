@@ -20,7 +20,13 @@ import {
 } from "@repo/contracts";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { apiException } from "../common/api-exception";
-import { readCursor, type Page } from "../common/paging";
+import {
+  pageCursors,
+  readCursor,
+  readPageCursor,
+  type Page,
+  seekPage,
+} from "../common/paging";
 import { listingNotFound } from "../listing/listing-not-found";
 import { RealtimeService } from "../realtime/realtime.service";
 import { unreadFieldsOf } from "../unread/unread.types";
@@ -70,14 +76,14 @@ export class ConversationService {
     user: AuthenticatedUser,
     query: ConversationQuery,
   ): Promise<ConversationPage> {
-    const cursor = readCursor(query.cursor, RECENT, decodeConversationCursor);
-    const { items, hasMore } = await this.pageFor(user, query, cursor);
-    const last = items.at(-1);
+    const { page, cursor } = await seekPage(
+      readPageCursor(query.cursor, RECENT, decodeConversationCursor),
+      (at) => this.pageFor(user, query, at),
+    );
 
     return {
-      items,
-      nextCursor:
-        hasMore && last !== undefined ? encodeConversationCursor(last) : null,
+      items: page.items,
+      ...pageCursors(page, cursor, encodeConversationCursor),
     };
   }
 

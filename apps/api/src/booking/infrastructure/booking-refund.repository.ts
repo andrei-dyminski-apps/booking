@@ -2,7 +2,12 @@ import { Injectable } from "@nestjs/common";
 import type { StuckKind, StuckStayQuery } from "@repo/contracts";
 import type { Prisma } from "../../generated/prisma/client";
 import type { SetAside } from "../../common/job-failure";
-import type { Page } from "../../common/paging";
+import {
+  pageItems,
+  seekBounds,
+  seekDirection,
+  type Page,
+} from "../../common/paging";
 import type { SetAsideCursor } from "../../common/set-aside-cursor";
 import { setAsideWithin } from "../../common/set-aside-window";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -73,16 +78,9 @@ export class BookingRefundRepository {
   ): Promise<Page<StuckStayRow>> {
     const isRefund = kind === "refund";
     const column = isRefund ? "refundFailedAt" : "payoutFailedAt";
-    const after: Prisma.BookingWhereInput =
-      cursor === null
-        ? {}
-        : {
-            [column]: { lte: cursor.at },
-            OR: [
-              { [column]: { lt: cursor.at } },
-              { [column]: cursor.at, id: { lt: cursor.id } },
-            ],
-          };
+    const direction = seekDirection(true, cursor?.backwards);
+    const boundary =
+      cursor === null ? null : seekBounds(cursor.at, cursor.id, direction);
     const rows = await this.prismaService.booking.findMany({
       where: {
         AND: [
@@ -98,14 +96,22 @@ export class BookingRefundRepository {
               ? {}
               : { listing: { ownerId: filters.hostId } }),
           },
-          after,
+          cursor === null || boundary === null
+            ? {}
+            : {
+                [column]: boundary.bound,
+                OR: [
+                  { [column]: boundary.strict },
+                  { [column]: cursor.at, id: boundary.tie },
+                ],
+              },
         ],
       },
       include: BOOKING_INCLUDE,
-      orderBy: [{ [column]: "desc" }, { id: "desc" }],
+      orderBy: [{ [column]: direction }, { id: direction }],
       take: limit + 1,
     });
-    const page = rows.slice(0, limit);
+    const page = pageItems(rows, limit, cursor);
     const feesLeft = isRefund
       ? new Map<string, Cents>()
       : await this.feesLeftFor(page.map((row) => row.listing.ownerId));

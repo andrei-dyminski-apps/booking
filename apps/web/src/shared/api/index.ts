@@ -25,7 +25,7 @@ export {
 } from "./http-client";
 export { refusedWith } from "./refusal";
 export { refreshSession } from "./session-refresh";
-export { pageOrNullOnStaleCursor } from "./keyset-page";
+export { leaveCursorOfFirstPage, pageOrNullOnStaleCursor } from "./keyset-page";
 export {
   subscribeToServerEvents,
   type ServerEventListener,

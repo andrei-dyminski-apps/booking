@@ -122,6 +122,7 @@ export const userQuerySchema = z.object({
 export const userPageSchema = z.object({
   items: managedUserListSchema,
   nextCursor: z.string().nullable(),
+  previousCursor: z.string().optional(),
 });
 
 /**

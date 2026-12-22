@@ -14,6 +14,7 @@ export { FormField, type FormControl } from "./form-field";
 export { HintFieldSet, HintLabel, hintOf } from "./hint-label";
 export { JsonLd } from "./json-ld";
 export { LiveRefresh } from "./live-refresh";
+export { LoadMore } from "./load-more";
 export { LookupField } from "./lookup-field/lookup-field";
 export { NightCount } from "./night-count";
 export { NoMatchesNotice } from "./no-matches-notice";

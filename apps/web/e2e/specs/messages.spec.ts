@@ -1,7 +1,11 @@
 import { GUEST } from "../support/demo";
 import { expect, test } from "../support/fixtures";
 import { EVERY_TARGET } from "../target";
-import { signInThroughForm, signInToListing } from "../support/session";
+import {
+  ownGuest,
+  signInThroughForm,
+  signInToListing,
+} from "../support/session";
 
 test(
   "a guest writes to the host from the listing, the host sees it arrive and replies, and the guest sees the reply",
@@ -61,3 +65,59 @@ test(
     await pages.check();
   },
 );
+
+test("a guest loads earlier messages and keeps their place in the thread", async ({
+  page,
+  pages,
+  arrange,
+}) => {
+  const listing = await arrange.listing();
+  await ownGuest(page, pages, "Rory Bailey");
+  const id = await page.evaluate(async (listingId) => {
+    const post = (path: string, value: object) =>
+      fetch(path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(value),
+      });
+
+    const started = await post("/api/conversations", {
+      listingId,
+      body: "Message 1",
+    });
+    if (!started.ok) throw new Error("Could not start the thread");
+    const thread = (await started.json()) as { id: string };
+    for (let index = 2; index <= 23; index += 1) {
+      const sent = await post(`/api/conversations/${thread.id}/messages`, {
+        body: `Message ${String(index)}`,
+      });
+      if (!sent.ok) throw new Error("Could not arrange the message history");
+    }
+    return thread.id;
+  }, listing.id);
+
+  const href = `/messages/${id}`;
+  await page.goto(href);
+  const earlier = page.getByRole("button", { name: "Load earlier messages" });
+  const messages = page.getByRole("main").getByRole("listitem");
+  await expect(messages).toHaveCount(20);
+  await pages.check();
+
+  await earlier.scrollIntoViewIfNeeded();
+  const anchor = page.getByText("Message 4", { exact: true });
+
+  const top = () =>
+    anchor.evaluate((element) => element.getBoundingClientRect().top);
+
+  const before = await top();
+  await earlier.click();
+
+  await expect(messages).toHaveCount(23);
+  await expect(messages.first()).toContainText("Message 1");
+  await expect(messages.last()).toContainText("Message 23");
+  await expect(page).toHaveURL(href);
+  await expect
+    .poll(async () => Math.abs((await top()) - before))
+    .toBeLessThan(3);
+  await pages.check();
+});

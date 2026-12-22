@@ -8,7 +8,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
-import { requireRole } from "#shared/api";
+import { leaveCursorOfFirstPage, requireRole } from "#shared/api";
 import { ROUTES } from "#shared/config";
 import { readerTimeZone } from "#shared/lib";
 import {
@@ -45,6 +45,7 @@ export const UsersPage = async ({
     readerTimeZone(),
   ]);
   const staleCursor = query !== null && page === null;
+  leaveCursorOfFirstPage(query?.cursor, page, usersHref(values));
   const filters = activeFilters(values);
 
   return (
@@ -89,6 +90,11 @@ export const UsersPage = async ({
 
       {page !== null && (
         <Pager
+          previousHref={
+            page.previousCursor === undefined
+              ? null
+              : usersHref(values, page.previousCursor)
+          }
           nextHref={
             page.nextCursor !== null ? usersHref(values, page.nextCursor) : null
           }

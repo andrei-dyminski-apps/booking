@@ -456,6 +456,7 @@ export const bookingQuerySchema = z
 export const bookingPageSchema = z.object({
   items: bookingListSchema,
   nextCursor: z.string().nullable(),
+  previousCursor: z.string().optional(),
 });
 
 export type StayParty = z.infer<typeof stayPartySchema>;

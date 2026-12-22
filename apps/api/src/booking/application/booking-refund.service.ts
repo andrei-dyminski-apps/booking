@@ -8,11 +8,11 @@ import {
   type StuckStayQuery,
 } from "@repo/contracts";
 import { errorText, type SetAside } from "../../common/job-failure";
-import { readCursor } from "../../common/paging";
+import { readPageCursor, seekPage } from "../../common/paging";
 import { writeOrRefuse } from "../../common/set-aside";
 import {
   decodeSetAsideCursor,
-  nextSetAsideCursor,
+  setAsideCursors,
 } from "../../common/set-aside-cursor";
 import { NotificationService } from "../../notification/notification.service";
 import { PaymentGateway } from "../../payment/application/ports/payment-gateway";
@@ -113,14 +113,17 @@ export class BookingRefundService {
    */
   async findStuckPage(query: StuckStayQuery): Promise<StuckStayPage> {
     const resource = `bookings-stuck-${query.kind}`;
-    const cursor = readCursor(query.cursor, "newest", (raw) =>
-      decodeSetAsideCursor(resource, raw, bookingSchema.shape.id),
-    );
-    const page = await this.bookingRefundRepository.findStuckPage(
-      query.kind,
-      cursor,
-      query.limit,
-      query,
+    const { page, cursor } = await seekPage(
+      readPageCursor(query.cursor, "newest", (raw) =>
+        decodeSetAsideCursor(resource, raw, bookingSchema.shape.id),
+      ),
+      (at) =>
+        this.bookingRefundRepository.findStuckPage(
+          query.kind,
+          at,
+          query.limit,
+          query,
+        ),
     );
 
     return {
@@ -128,7 +131,7 @@ export class BookingRefundService {
         ...row,
         owedCents: owedOnStuck(row.kind, row.booking, payout),
       })),
-      nextCursor: nextSetAsideCursor(resource, page, (row) => ({
+      ...setAsideCursors(resource, page, cursor, (row) => ({
         at: row.failedAt,
         id: row.booking.id,
       })),

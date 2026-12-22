@@ -1,11 +1,16 @@
-import { Card, CardContent } from "@repo/ui/components/card";
-import { NotificationItem } from "#entities/notification";
+import { notificationQuerySchema } from "@repo/contracts";
 import { notificationsApi, requireUser } from "#shared/api";
 import { ROUTES } from "#shared/config";
 import { readerTimeZone, singleParam } from "#shared/lib";
-import { LiveRefresh, PageHeading, Pager, StalePageNotice } from "#shared/ui";
+import {
+  ButtonLink,
+  LiveRefresh,
+  PageHeading,
+  StalePageNotice,
+} from "#shared/ui";
 import { readNotifications } from "../api/read-notifications";
 import { MarkAllReadButton } from "./mark-all-read-button";
+import { NotificationFeed } from "./notification-feed";
 
 const PAGE_SIZE = 20;
 
@@ -17,13 +22,17 @@ const PAGE_SIZE = 20;
 export const NotificationsPage = async ({
   searchParams,
 }: PageProps<"/notifications">) => {
-  await requireUser(ROUTES.notifications);
+  const viewer = await requireUser(ROUTES.notifications);
 
-  const cursor = singleParam((await searchParams).cursor) || undefined;
+  const query = notificationQuerySchema.parse({
+    limit: PAGE_SIZE,
+    cursor: singleParam((await searchParams).cursor),
+  });
+  const { cursor } = query;
   // The count of the whole feed rather than of this page: the unread ones are often the
   // older ones, a page or more below the notices the bell already marked.
   const [page, { unread }, zone] = await Promise.all([
-    readNotifications({ limit: PAGE_SIZE, cursor }),
+    readNotifications(query),
     notificationsApi.unreadCount(),
     readerTimeZone(),
   ]);
@@ -36,9 +45,13 @@ export const NotificationsPage = async ({
         description="Booking requests, cancellations and reviews that concern you."
       />
 
-      {cursor === undefined && (
-        <LiveRefresh on={["notification.created", "notifications.read"]} />
-      )}
+      <LiveRefresh
+        on={
+          cursor === undefined
+            ? ["notification.created", "notifications.read"]
+            : ["notifications.read"]
+        }
+      />
 
       {page === null ? (
         <StalePageNotice firstPageHref={first} />
@@ -51,29 +64,18 @@ export const NotificationsPage = async ({
         <>
           {unread > 0 && <MarkAllReadButton />}
 
-          <Card size="sm" className="py-1">
-            <CardContent className="px-1">
-              <ul role="list" className="flex flex-col divide-y divide-border">
-                {page.items.map((notification) => (
-                  <li key={notification.id}>
-                    <NotificationItem
-                      notification={notification}
-                      readerTimeZone={zone}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-
-          <Pager
-            nextHref={
-              page.nextCursor === null
-                ? null
-                : `${first}?cursor=${encodeURIComponent(page.nextCursor)}`
-            }
-            firstHref={cursor === undefined ? null : first}
+          <NotificationFeed
+            page={page}
+            query={query}
+            viewerId={viewer.id}
+            zone={zone}
+            unread={unread}
           />
+          {cursor !== undefined && (
+            <ButtonLink href={first} variant="ghost" className="self-center">
+              Back to the first page
+            </ButtonLink>
+          )}
         </>
       )}
     </div>

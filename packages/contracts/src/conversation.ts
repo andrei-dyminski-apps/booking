@@ -138,6 +138,7 @@ export const messageQuerySchema = z.object({
 export const conversationPageSchema = z.object({
   items: z.array(conversationSchema),
   nextCursor: z.string().nullable(),
+  previousCursor: z.string().optional(),
 });
 
 export const messagePageSchema = z.object({

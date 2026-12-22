@@ -15,6 +15,7 @@ import {
 } from "@repo/ui/components/empty";
 import {
   conversationsApi,
+  leaveCursorOfFirstPage,
   pageOrNullOnStaleCursor,
   requireUser,
 } from "#shared/api";
@@ -56,6 +57,7 @@ export const ConversationsPage = async ({
     ),
     readerTimeZone(),
   ]);
+  leaveCursorOfFirstPage(query.cursor, page, ROUTES.messages);
 
   return (
     <div className="flex flex-col gap-6">
@@ -103,6 +105,11 @@ export const ConversationsPage = async ({
 
       {page !== null && (
         <Pager
+          previousHref={
+            page.previousCursor === undefined
+              ? null
+              : filtersHref(ROUTES.messages, {}, page.previousCursor)
+          }
           nextHref={
             page.nextCursor !== null
               ? filtersHref(ROUTES.messages, {}, page.nextCursor)

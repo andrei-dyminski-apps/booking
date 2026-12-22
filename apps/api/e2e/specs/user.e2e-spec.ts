@@ -156,6 +156,12 @@ describe("UserController (e2e)", () => {
 
     expect(emails(second)).toEqual([credentialsFor.USER.email]);
     expect(second.nextCursor).toBeNull();
+    expect(second.previousCursor).toBeDefined();
+    const previous = await page(
+      `?limit=2&cursor=${encodeURIComponent(second.previousCursor ?? "")}`,
+    );
+    expect(emails(previous)).toEqual(emails(first));
+    expect(previous.previousCursor).toBeUndefined();
 
     expect(emails(await page("?sort=oldest"))).toEqual([
       credentialsFor.USER.email,

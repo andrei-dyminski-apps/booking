@@ -5,7 +5,12 @@ import type {
 } from "@repo/contracts";
 import { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client";
-import type { Page } from "../../common/paging";
+import {
+  pageItems,
+  seekBounds,
+  seekDirection,
+  type Page,
+} from "../../common/paging";
 import type { SetAsideCursor } from "../../common/set-aside-cursor";
 import { setAsideWithin } from "../../common/set-aside-window";
 import { escapeLike } from "../../prisma/escape-like";
@@ -102,6 +107,9 @@ export class PaymentEventRepository {
     limit: number,
     filters: FailedPaymentEventFilters,
   ): Promise<Page<FailedPaymentEvent>> {
+    const direction = seekDirection(true, cursor?.backwards);
+    const boundary =
+      cursor === null ? null : seekBounds(cursor.at, cursor.id, direction);
     const rows = await this.prismaService.paymentEvent.findMany({
       where: {
         AND: [
@@ -117,13 +125,13 @@ export class PaymentEventRepository {
                   mode: "insensitive",
                 },
               },
-          cursor === null
+          cursor === null || boundary === null
             ? {}
             : {
-                failedAt: { lte: cursor.at },
+                failedAt: boundary.bound,
                 OR: [
-                  { failedAt: { lt: cursor.at } },
-                  { failedAt: cursor.at, id: { lt: cursor.id } },
+                  { failedAt: boundary.strict },
+                  { failedAt: cursor.at, id: boundary.tie },
                 ],
               },
         ],
@@ -136,12 +144,12 @@ export class PaymentEventRepository {
         receivedAt: true,
         failedAt: true,
       },
-      orderBy: [{ failedAt: "desc" }, { id: "desc" }],
+      orderBy: [{ failedAt: direction }, { id: direction }],
       take: limit + 1,
     });
 
     return {
-      items: rows.slice(0, limit).flatMap((row) =>
+      items: pageItems(rows, limit, cursor).flatMap((row) =>
         row.failedAt === null
           ? []
           : [

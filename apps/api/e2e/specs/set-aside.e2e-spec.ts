@@ -342,6 +342,11 @@ describe("What the money paths set aside (e2e)", () => {
         "re_stay_again",
       ]);
       expect(second.nextCursor).toBeNull();
+      expect(second.previousCursor).toBeDefined();
+      const previous = await page(
+        `&cursor=${encodeURIComponent(second.previousCursor ?? "")}`,
+      );
+      expect(previous.items).toEqual(first.items);
     });
 
     it("pages by a cursor of its own", async () => {

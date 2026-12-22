@@ -10,7 +10,7 @@ import {
 } from "@repo/ui/components/empty";
 import { ListingCard } from "#entities/listing";
 import { anyUser } from "#entities/user";
-import { requireRole } from "#shared/api";
+import { leaveCursorOfFirstPage, requireRole } from "#shared/api";
 import { ROUTES } from "#shared/config";
 import { filtersHref, lookupOptionText } from "#shared/lib";
 import {
@@ -64,6 +64,7 @@ export const ListingsPage = async ({ searchParams }: PageProps<"/admin">) => {
     ownerId === null ? null : anyUser(ownerId),
   ]);
   const staleCursor = query !== null && page === null;
+  leaveCursorOfFirstPage(query?.cursor, page, listingsHref(values));
   // The account as the owner box offers it, so the box and the chip read what a pick from
   // the list would have said — the address beside the name, since an admin may read it.
   const ownerOption: LookupOption | undefined =
@@ -154,6 +155,11 @@ export const ListingsPage = async ({ searchParams }: PageProps<"/admin">) => {
 
       {page !== null && (
         <Pager
+          previousHref={
+            page.previousCursor === undefined
+              ? null
+              : listingsHref(values, page.previousCursor)
+          }
           nextHref={
             page.nextCursor !== null
               ? listingsHref(values, page.nextCursor)

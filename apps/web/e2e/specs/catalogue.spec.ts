@@ -22,7 +22,7 @@ const usd = new Intl.NumberFormat("en-US", {
 });
 
 test(
-  "a visitor filters and orders the stays, keeps the search through a reload and a link, pages on and opens a stay",
+  "a visitor filters and orders the stays, loads more and returns from a stay to the same results",
   { tag: EVERY_TARGET },
   async ({ page, pages, arrange, another }) => {
     // The test's own stays, a cent apart at a price no other listing has: a search for that
@@ -127,14 +127,20 @@ test(
     await expect(stays(shared)).toHaveCount(20);
     await pages.check(shared);
 
-    // The twenty-first, dearest of them, is on the next page, and only it.
-    await page.getByRole("link", { name: "Next page" }).click();
+    const showMore = page.getByRole("button", { name: "Show more stays" });
+    await showMore.click();
 
-    await expect(stays(page)).toHaveCount(1);
-    await expectFirstStay(page, dearest.title);
+    await expect(stays(page)).toHaveCount(LISTINGS);
+    await expectFirstStay(page, cheapest.title);
+    await expect(page).toHaveURL(ordered);
+    await expect(showMore).toHaveCount(0);
     await pages.check();
 
-    await page.getByRole("link", { name: dearest.title }).click();
+    const lastStay = page.getByRole("link", { name: dearest.title });
+    await lastStay.scrollIntoViewIfNeeded();
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    expect(scrollBefore).toBeGreaterThan(0);
+    await lastStay.click();
 
     await expect(page).toHaveURL(`/listings/${dearest.id}`);
     await expect(
@@ -143,6 +149,24 @@ test(
     await expect(
       page.getByText(`${usd.format(dollars + 0.2)} a night`),
     ).toBeVisible();
+    await pages.check();
+
+    await page.goBack();
+
+    await expect(page).toHaveURL(ordered);
+    await expect(stays(page)).toHaveCount(LISTINGS);
+    await expect(lastStay).toBeInViewport();
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeCloseTo(scrollBefore, 0);
+    await pages.check();
+
+    await sort.click();
+    await page.getByRole("option", { name: "Price, descending" }).click();
+    await expect(page).toHaveURL(ordered.replace("priceAsc", "priceDesc"));
+    await expect(stays(page)).toHaveCount(20);
+    await expectFirstStay(page, dearest.title);
+    await expect(showMore).toBeVisible();
     await pages.check();
   },
 );

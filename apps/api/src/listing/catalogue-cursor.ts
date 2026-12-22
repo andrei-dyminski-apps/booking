@@ -1,3 +1,4 @@
+import type { PageBoundary } from "../common/paging";
 import { z } from "zod";
 import { listingSchema, listingSortSchema } from "@repo/contracts";
 import type { Listing, ListingSort } from "@repo/contracts";
@@ -24,9 +25,11 @@ import { decodeParts, encodeParts } from "../common/paging";
  * is written out in `ListingRepository` rather than handed to Prisma's own `cursor`: a
  * listing retired between two pages would take the cursor with it and end the list early.
  */
-export type CatalogueCursor =
-  | { sort: "newest" | "oldest"; createdAt: Date; id: string }
-  | { sort: "priceAsc" | "priceDesc"; pricePerNightCents: number; id: string };
+export type CatalogueCursor = PageBoundary &
+  (
+    | { sort: "newest" | "oldest"; createdAt: Date; id: string }
+    | { sort: "priceAsc" | "priceDesc"; pricePerNightCents: number; id: string }
+  );
 
 /**
  * The envelope — the base64 spelling, the separator and the resource tag — belongs to
