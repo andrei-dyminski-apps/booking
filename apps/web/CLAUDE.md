@@ -1745,7 +1745,10 @@ writes `--sticky-toolbar-first-height`, which `globals.css` gives the variable u
 toolbar writes its own. It runs at the start of the body, so it waits with a mutation
 observer for a toolbar (found by its attribute) to be parsed, and for one still hidden
 behind the skeleton to be revealed: React reveals that from inside a frame, and the
-observer's microtask runs before the frame is painted. It takes the nonce as a prop and
+observer's microtask runs before the frame is painted. It measures again on every change
+until the toolbar writes its own height, not once: a chunk of the stream may end in the
+middle of the toolbar, and a height taken there was the catalogue's layout shift in two
+PageSpeed runs of five. It takes the nonce as a prop and
 awaits nothing: a component that read `headers()` itself held its page back from the first
 flush of the stream, so the skeleton was painted first and a phone's largest paint came
 seconds later in PageSpeed. For the same shift's other half the
