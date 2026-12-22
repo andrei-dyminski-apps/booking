@@ -15,7 +15,7 @@ Two guests press **Hold these dates** for the same nights at the same moment. On
 |                                                      |                                                                      |
 | ---------------------------------------------------- | -------------------------------------------------------------------- |
 | ![The catalogue of stays](docs/images/catalogue.png) | ![A listing with its availability calendar](docs/images/listing.png) |
-| A catalogue whose filters live in the URL            | A listing with the calendar and the booking form                     |
+| A catalogue beside its map, the filters in the URL   | A listing with the calendar and the booking form                     |
 
 ![A guest's trips](docs/images/trips.png)
 
@@ -217,23 +217,25 @@ The three catalogue routes are the first cached reads in the application: `GET /
 
 ### Performance
 
-The home page of the live demo scores 100 in all four Lighthouse categories — performance, accessibility, best practices and SEO — on both of PageSpeed Insights' profiles. The catalogue scores 100 in all four on mobile; on desktop it scores 100 in three and 95 for performance, where a tile of the map beside the list is its largest paint (reports for [the home page](https://pagespeed.web.dev/analysis/https-staydesk-dev/1kbt5owjno7r00hnh3gwas?form_factor=mobile) and [the catalogue](https://pagespeed.web.dev/analysis/https-staydesk-dev-listings/95lpnrqp6v5w6hdkemv65p?form_factor=mobile), Lighthouse 13.8.0, 2026-12-15):
+The home page of the live demo scores 100 in all four Lighthouse categories — performance, accessibility, best practices and SEO — on both of PageSpeed Insights' profiles, and so does the catalogue on mobile (reports for [the home page](https://pagespeed.web.dev/analysis/https-staydesk-dev/1kbt5owjno7r00hnh3gwas?form_factor=mobile) and [the catalogue](https://pagespeed.web.dev/analysis/https-staydesk-dev-listings/95lpnrqp6v5w6hdkemv65p?form_factor=mobile), Lighthouse 13.8.0, 2026-12-15). The catalogue on desktop scores 100 for performance with the static map, the median of five PageSpeed runs of a Vercel preview against the live API and its 60 demo listings ([a report](https://pagespeed.web.dev/analysis/https-booking-cu47qxj9x-andrei-dyminskis-projects-c662f4e5-vercel-app-listings/0q34wyogu6cc6x9s0bseye?form_factor=desktop), Lighthouse 13.9.0, 2026-12-22):
 
 | Page        | Profile                        | Performance | FCP   | LCP   | TBT   | CLS | Speed Index |
 | ----------- | ------------------------------ | ----------- | ----- | ----- | ----- | --- | ----------- |
 | `/`         | Mobile (Moto G Power, Slow 4G) | 100         | 0.9 s | 0.9 s | 50 ms | 0   | 2.6 s       |
 | `/`         | Desktop                        | 100         | 0.2 s | 0.2 s | 50 ms | 0   | 0.7 s       |
 | `/listings` | Mobile (Moto G Power, Slow 4G) | 100         | 0.9 s | 0.9 s | 90 ms | 0   | 1.2 s       |
-| `/listings` | Desktop                        | 95          | 0.2 s | 1.4 s | 10 ms | 0   | 1.2 s       |
+| `/listings` | Desktop                        | 100         | 0.2 s | 0.8 s | 20 ms | 0   | 0.7 s       |
+
+The live demo's catalogue without the static map, measured the same way on the same day, scored 94 on desktop with an LCP of 1.4 s, a TBT of 80 ms and a Speed Index of 1.4 s: the first of Google's raster tiles was its largest paint, behind the map's script. The static picture is one request of about 150 KB in place of some thirty of Google's, about 500 KB, and the page weighs 640 KB instead of 987 KB.
 
 Nothing on either was tuned for the score; it falls out of how the frontend is built:
 
 - **The pages are HTML from the server.** Server Components render the home tiles and listing cards as markup. Client JavaScript handles the shell's theme switch, menu and session check, plus the catalogue's filter dialog, sort control and map. The catalogue's browser bundle also includes Zod for parsing API errors. A fresh cache entry lets the frontend serve catalogue data without a new request to the catalogue API.
 - **Nothing is waiting to load.** The faces are the system ones (`packages/ui/src/styles/globals.css`), so no font file holds the first paint, and the home page has no images — the largest paint is text, drawn with the first byte of CSS. The catalogue's map is the exception: on a desktop it stands beside the list from the first render. With `GOOGLE_MAPS_SIGNING_SECRET` set it is a static picture in the server's HTML, asked for with `fetchpriority="high"` and drawn with no script of Google's, and the live map loads only when the visitor reaches for it; without one the first of Google's raster tiles is the largest paint, waiting on the map's script rather than on the page. On a phone the map waits behind the "Map" button, so the largest paint is text again.
-- **Nothing moves.** The shell's size does not depend on the session, and whatever reads the API later has a skeleton of the same size, so the layout shift is 0.
+- **Nothing moves.** The shell's size does not depend on the session, and whatever reads the API later has a skeleton of the same size, so the layout shift is 0. The catalogue's map is sized by the sticky toolbar's height, which an inline script measures before the first paint rather than after hydration, so the static picture centred in it stays where it was drawn.
 - **Accessibility and SEO are the same work as the rest.** Labelled landmarks and sections, icons hidden from assistive technology, touch targets padded to size, metadata and JSON-LD on every public page, a sitemap.
 
-These are lab numbers for two pages, from a single run each: PageSpeed has no field data for the site yet, and the signed-in screens score in the 90s (`docs/lighthouse-2026-11-17.md`, measured on the earlier domain).
+These are lab numbers for two pages, from a single run each except the catalogue on desktop: PageSpeed has no field data for the site yet, and the signed-in screens score in the 90s (`docs/lighthouse-2026-11-17.md`, measured on the earlier domain).
 
 ## Endpoints
 
@@ -942,7 +944,7 @@ In `apps/web` the same script runs [Steiger](https://github.com/feature-sliced/s
 - **e2e** — Postgres 17 and Redis 7 as service containers with the credentials `docker-compose.yml` uses, the committed migrations applied by `db:deploy`, then `pnpm test:e2e`. `STRIPE_SECRET_KEY` and `STRIPE_PAYMENT_WEBHOOK_SECRET` are placeholders set on the job: every spec that boots the whole application needs them to start, and no spec depends on Stripe accepting them — the payment spec swaps the gateways for offline ones. A background job may still reach Stripe (the payout sweep finds the payable stay `payout.repository.e2e-spec.ts` writes); Stripe refuses the placeholder key, and the job only logs it.
 - **browser** — `pnpm test:browser`, which builds both applications and starts its hermetic stack in Docker on the runner, as it does locally. Chromium comes from a cache keyed by the Playwright version, and the builds replay from the **checks** job's Turbo cache, read and never written back — an earlier run's, since the two jobs run side by side, so a package this change touched is built here; the suite's own files are not inputs of the frontend's build, so a change to a test alone replays it. One retry, and a test that passed only on it is reported as flaky; one worker. The HTML report, which holds a failure's traces, screenshots and videos, is kept on every run, and the servers' output beside it when a run fails, as artifacts; the suite stops itself after eight minutes, so a hang still leaves both rather than a cancelled job. It has no path filter, since a change to `@repo/contracts` or `@repo/ui` reaches a screen without touching `apps/web`, and its budget is ten minutes — a run that nears it is the signal to shard.
 
-The **checks** job carries Turbo's local cache (`.turbo/cache`) between runs with `actions/cache`, so a package whose inputs did not change replays its result instead of running again. `TURBO_CACHE_MAX_AGE` and `TURBO_CACHE_MAX_SIZE` on the job keep it from growing with every run: Turbo evicts entries older than a week, then the oldest ones until the cache fits in 1 GB. The e2e job has no cache to carry, since `test:e2e` is never cached. A newer push to a pull request cancels its run in progress — on `main` every commit's run finishes, so each merge keeps a status of its own — and a job that runs past 20 minutes is stopped (the browser job past ten).
+The **checks** job carries Turbo's local cache (`.turbo/cache`) between runs with `actions/cache`, so a package whose inputs did not change replays its result instead of running again. `TURBO_CACHE_MAX_AGE` and `TURBO_CACHE_MAX_SIZE` on the job keep it from growing with every run: Turbo evicts entries older than a week, then the oldest ones until the cache fits in 1 GB. The e2e job has no cache to carry, since `test:e2e` is never cached. A newer push to a pull request cancels its run in progress — on `main` every commit's run finishes, so each merge keeps a status of its own — and a job that runs past 20 minutes is stopped (a shard of the browser suite past ten: the suite runs in two, `--shard`, each with a stack of its own, and a `browser` job that passes when both did keeps the check's name).
 
 What ships afterwards is in [Deployment](#deployment): the frontend to Vercel, the API to Railway from `.railway/railway.ts`, with the committed migrations applied before the new instance starts.
 

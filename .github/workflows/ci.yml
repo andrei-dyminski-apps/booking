@@ -64,7 +64,11 @@ jobs:
         env:
           NEXT_PUBLIC_SENTRY_DSN: http://sentryci@127.0.0.1:9/1
           SENTRY_AUTH_TOKEN: ""
+        # The build above left its own chunks in .next. A build Turbo replays from its cache
+        # writes its outputs over them and deletes nothing, so without the removal the check
+        # would read the earlier build's chunks too.
         run: |
+          rm -rf apps/web/.next
           pnpm turbo run build --filter=@repo/web
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
@@ -136,12 +140,19 @@ jobs:
 
       - run: pnpm test:e2e
 
-  browser:
-    name: browser
+  # The suite in two shards, each on a runner of its own with its own stack. One run of
+  # the whole suite outgrew the eight minutes the suite allows itself in CI
+  # (playwright.config.ts) and was cut off with scenarios left unrun.
+  browser-shard:
+    name: browser (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    # The budget of the suite, builds included. A run that nears it is the signal to shard,
-    # not to raise the number.
+    # The budget of a shard, builds included. A shard that nears it is the signal to add
+    # one, not to raise the number.
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -183,7 +194,7 @@ jobs:
       # Builds both applications, then starts the hermetic stack itself — its own database
       # and Redis in Docker, the stand-in for Stripe, the API, the frontend — and runs the
       # scenarios against it.
-      - run: pnpm test:browser
+      - run: pnpm test:browser -- --shard=${{ matrix.shard }}/2
 
       # The report on every run — it holds the traces, screenshots and videos a failure left —
       # and the output of the servers beside it when something went wrong. `always()` and
@@ -193,12 +204,23 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: apps/web/playwright-report/
           retention-days: 14
       - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
-          name: server-logs
+          name: server-logs-${{ matrix.shard }}
           path: apps/web/test-results/servers/
           retention-days: 14
+
+  # The required check keeps its name: it passes only when every shard did.
+  browser:
+    name: browser
+    needs: browser-shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - if: needs.browser-shard.result != 'success'
+        run: exit 1

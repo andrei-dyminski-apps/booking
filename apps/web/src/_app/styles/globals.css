@@ -7,6 +7,10 @@
      rather than under them. */
   :root {
     --app-header-height: calc(--spacing(14) + 1px);
+    /* Until StickyToolbar writes its height inline, the height the server's script
+       measured before the first paint (`ToolbarHeightScript`), so nothing sized by it
+       moves at hydration. */
+    --sticky-toolbar-height: var(--sticky-toolbar-first-height, 0px);
     scroll-padding-top: calc(
       var(--app-header-height) + var(--sticky-toolbar-height, 0px) +
         --spacing(2)
