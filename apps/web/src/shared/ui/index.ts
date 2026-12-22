@@ -24,3 +24,4 @@ export { RefusedSearchNotice } from "./refused-search-notice";
 export { SearchNavigation } from "./search-navigation";
 export { SortSelect, type SortOption } from "./sort-select";
 export { StalePageNotice } from "./stale-page-notice";
+export { ToolbarHeightScript } from "./toolbar-height-script";

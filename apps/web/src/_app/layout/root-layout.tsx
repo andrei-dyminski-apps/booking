@@ -7,7 +7,7 @@ import {
   siteOrigin,
   siteUrl,
 } from "#shared/config";
-import { JsonLd } from "#shared/ui";
+import { JsonLd, ToolbarHeightScript } from "#shared/ui";
 import { Providers } from "../providers";
 import { AppShell } from "./app-shell";
 import "../styles/globals.css";
@@ -79,6 +79,7 @@ export const RootLayout = async ({
     // difference from the server markup is expected rather than a bug.
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-svh bg-background antialiased">
+        <ToolbarHeightScript nonce={nonce} />
         <JsonLd data={siteJsonLd()} />
         <Providers nonce={nonce}>
           <AppShell>{children}</AppShell>
