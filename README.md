@@ -15,7 +15,7 @@ Two guests press **Hold these dates** for the same nights at the same moment. On
 |                                                      |                                                                      |
 | ---------------------------------------------------- | -------------------------------------------------------------------- |
 | ![The catalogue of stays](docs/images/catalogue.png) | ![A listing with its availability calendar](docs/images/listing.png) |
-| A catalogue whose filters live in the URL            | A listing with the calendar and the booking form                     |
+| A catalogue beside its map, the filters in the URL   | A listing with the calendar and the booking form                     |
 
 ![A guest's trips](docs/images/trips.png)
 
@@ -217,23 +217,25 @@ The three catalogue routes are the first cached reads in the application: `GET /
 
 ### Performance
 
-The home page of the live demo scores 100 in all four Lighthouse categories — performance, accessibility, best practices and SEO — on both of PageSpeed Insights' profiles. The catalogue scores 100 in all four on mobile; on desktop it scores 100 in three and 95 for performance, where a tile of the map beside the list is its largest paint (reports for [the home page](https://pagespeed.web.dev/analysis/https-staydesk-dev/1kbt5owjno7r00hnh3gwas?form_factor=mobile) and [the catalogue](https://pagespeed.web.dev/analysis/https-staydesk-dev-listings/95lpnrqp6v5w6hdkemv65p?form_factor=mobile), Lighthouse 13.8.0, 2026-12-15):
+The home page of the live demo scores 100 in all four Lighthouse categories — performance, accessibility, best practices and SEO — on both of PageSpeed Insights' profiles, and so does the catalogue on mobile (reports for [the home page](https://pagespeed.web.dev/analysis/https-staydesk-dev/1kbt5owjno7r00hnh3gwas?form_factor=mobile) and [the catalogue](https://pagespeed.web.dev/analysis/https-staydesk-dev-listings/95lpnrqp6v5w6hdkemv65p?form_factor=mobile), Lighthouse 13.8.0, 2026-12-15). The catalogue on desktop scores 100 for performance with the static map, the median of five PageSpeed runs of a Vercel preview against the live API and its 60 demo listings ([a report](https://pagespeed.web.dev/analysis/https-booking-cu47qxj9x-andrei-dyminskis-projects-c662f4e5-vercel-app-listings/0q34wyogu6cc6x9s0bseye?form_factor=desktop), Lighthouse 13.9.0, 2026-12-22):
 
 | Page        | Profile                        | Performance | FCP   | LCP   | TBT   | CLS | Speed Index |
 | ----------- | ------------------------------ | ----------- | ----- | ----- | ----- | --- | ----------- |
 | `/`         | Mobile (Moto G Power, Slow 4G) | 100         | 0.9 s | 0.9 s | 50 ms | 0   | 2.6 s       |
 | `/`         | Desktop                        | 100         | 0.2 s | 0.2 s | 50 ms | 0   | 0.7 s       |
 | `/listings` | Mobile (Moto G Power, Slow 4G) | 100         | 0.9 s | 0.9 s | 90 ms | 0   | 1.2 s       |
-| `/listings` | Desktop                        | 95          | 0.2 s | 1.4 s | 10 ms | 0   | 1.2 s       |
+| `/listings` | Desktop                        | 100         | 0.2 s | 0.8 s | 20 ms | 0   | 0.7 s       |
+
+The live demo's catalogue without the static map, measured the same way on the same day, scored 94 on desktop with an LCP of 1.4 s, a TBT of 80 ms and a Speed Index of 1.4 s: the first of Google's raster tiles was its largest paint, behind the map's script. The static picture is one request of about 150 KB in place of some thirty of Google's, about 500 KB, and the page weighs 640 KB instead of 987 KB.
 
 Nothing on either was tuned for the score; it falls out of how the frontend is built:
 
 - **The pages are HTML from the server.** Server Components render the home tiles and listing cards as markup. Client JavaScript handles the shell's theme switch, menu and session check, plus the catalogue's filter dialog, sort control and map. The catalogue's browser bundle also includes Zod for parsing API errors. A fresh cache entry lets the frontend serve catalogue data without a new request to the catalogue API.
 - **Nothing is waiting to load.** The faces are the system ones (`packages/ui/src/styles/globals.css`), so no font file holds the first paint, and the home page has no images — the largest paint is text, drawn with the first byte of CSS. The catalogue's map is the exception: on a desktop it stands beside the list from the first render. With `GOOGLE_MAPS_SIGNING_SECRET` set it is a static picture in the server's HTML, asked for with `fetchpriority="high"` and drawn with no script of Google's, and the live map loads only when the visitor reaches for it; without one the first of Google's raster tiles is the largest paint, waiting on the map's script rather than on the page. On a phone the map waits behind the "Map" button, so the largest paint is text again.
-- **Nothing moves.** The shell's size does not depend on the session, and whatever reads the API later has a skeleton of the same size, so the layout shift is 0.
+- **Nothing moves.** The shell's size does not depend on the session, and whatever reads the API later has a skeleton of the same size, so the layout shift is 0. The catalogue's map is sized by the sticky toolbar's height, which an inline script measures before the first paint rather than after hydration, so the static picture centred in it stays where it was drawn.
 - **Accessibility and SEO are the same work as the rest.** Labelled landmarks and sections, icons hidden from assistive technology, touch targets padded to size, metadata and JSON-LD on every public page, a sitemap.
 
-These are lab numbers for two pages, from a single run each: PageSpeed has no field data for the site yet, and the signed-in screens score in the 90s (`docs/lighthouse-2026-11-17.md`, measured on the earlier domain).
+These are lab numbers for two pages, from a single run each except the catalogue on desktop: PageSpeed has no field data for the site yet, and the signed-in screens score in the 90s (`docs/lighthouse-2026-11-17.md`, measured on the earlier domain).
 
 ## Endpoints
 
