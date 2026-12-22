@@ -64,7 +64,11 @@ jobs:
         env:
           NEXT_PUBLIC_SENTRY_DSN: http://sentryci@127.0.0.1:9/1
           SENTRY_AUTH_TOKEN: ""
+        # The build above left its own chunks in .next. A build Turbo replays from its cache
+        # writes its outputs over them and deletes nothing, so without the removal the check
+        # would read the earlier build's chunks too.
         run: |
+          rm -rf apps/web/.next
           pnpm turbo run build --filter=@repo/web
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
