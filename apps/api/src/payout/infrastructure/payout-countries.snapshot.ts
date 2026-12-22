@@ -8,6 +8,7 @@ export const PAYOUT_PLATFORM_COUNTRY = "PL";
 /** Every country a host's payout account can be opened in, and the currency it holds. */
 export const PAYOUT_COUNTRY_CURRENCIES: Readonly<Record<string, string>> = {
   AT: "eur",
+  AU: "aud",
   BE: "eur",
   BG: "eur",
   CA: "cad",
@@ -38,6 +39,7 @@ export const PAYOUT_COUNTRY_CURRENCIES: Readonly<Record<string, string>> = {
   PT: "eur",
   RO: "ron",
   SE: "sek",
+  SG: "sgd",
   SI: "eur",
   SK: "eur",
   US: "usd",
