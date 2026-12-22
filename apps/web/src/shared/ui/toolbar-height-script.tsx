@@ -2,22 +2,35 @@
 // `StickyToolbar` publishes its own. It runs at the start of the body, before any toolbar
 // is parsed, and a toolbar streamed in behind a skeleton sits in a hidden container until
 // React reveals it from inside a frame, after animation callbacks would have run. So it
-// waits with a mutation observer, whose callback is a microtask: it measures the toolbar
-// before the first frame that shows it is laid out and painted. A page with no toolbar
-// stops waiting once it has loaded.
+// watches with a mutation observer, whose callback is a microtask: it measures the toolbar
+// before the first frame that shows it is laid out and painted. It measures again on
+// every change rather than once, because a chunk of the stream may end in the middle of
+// the toolbar, and stops once the toolbar has written its own height. A page with no
+// toolbar stops watching once it has loaded.
 const SCRIPT = `(() => {
+  const root = document.documentElement;
+  let written = 0;
   const write = () => {
+    if (root.style.getPropertyValue("--sticky-toolbar-height") !== "") return true;
     const toolbar = document.querySelector("[data-sticky-toolbar]");
     const height = toolbar === null ? 0 : toolbar.offsetHeight;
-    if (height === 0) return false;
-    document.documentElement.style.setProperty("--sticky-toolbar-first-height", height + "px");
-    return true;
+    if (height > 0 && height !== written) {
+      root.style.setProperty("--sticky-toolbar-first-height", height + "px");
+      written = height;
+    }
+    return false;
   };
   const observer = new MutationObserver(() => {
     if (write()) observer.disconnect();
   });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  addEventListener("load", () => observer.disconnect(), { once: true });
+  observer.observe(root, { childList: true, subtree: true });
+  addEventListener(
+    "load",
+    () => {
+      if (document.querySelector("[data-sticky-toolbar]") === null) observer.disconnect();
+    },
+    { once: true },
+  );
 })();`;
 
 /**
