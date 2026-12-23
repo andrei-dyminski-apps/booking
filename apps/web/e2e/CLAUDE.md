@@ -115,8 +115,8 @@ root to run them in Chromium against the hermetic stack started by the Playwrigh
   admin, a second guest, an account registered for it — stays untagged. The global setup
   (`live-setup.ts`) asks `/api/health`: a `404` Railway's edge marks `x-railway-fallback`
   is a stopped demo, and every scenario is skipped with a notice; any other failure fails
-  the run. It then signs in to both accounts — registering one the demo does not have yet,
-  and failing on an address that refuses the password or an account that is blocked —
+  the run. It then signs in to both accounts — written by the demo's seed where `E2E_LIVE_PASSWORD`
+  is set, and failing the run when one is missing, refuses the password or is blocked —
   reads the day the guest joined, and sweeps what a run that died left behind; the
   teardown (`live-teardown.ts`) sweeps after the run (`sweep` in `live-demo.ts`: the
   guest's stays that can still be cancelled are cancelled, the host's listings retired),

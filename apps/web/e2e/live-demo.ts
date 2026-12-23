@@ -37,7 +37,7 @@ export async function liveSession(
   return context;
 }
 
-/** Signs in to a dedicated account provisioned for the live suite. */
+/** Signs in to a dedicated account the demo's seed wrote for the live suite. */
 async function signIn(
   context: APIRequestContext,
   role: keyof typeof LIVE_ACCOUNTS,
@@ -58,7 +58,7 @@ async function signIn(
   }
 
   throw new Error(
-    `Signing in as the suite's ${role} was answered ${String(signIn.status())}. Verify the provisioned account and E2E_LIVE_PASSWORD.`,
+    `Signing in as the suite's ${role} was answered ${String(signIn.status())}. The demo's seed writes the account when E2E_LIVE_PASSWORD is set on the API's service: check that it is, with the value this run has, and that the demo was seeded since.`,
   );
 }
 
