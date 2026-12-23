@@ -1127,7 +1127,7 @@ penalises, and that drift is what a shared schema exists to prevent.
 - **A crawler finds the listings through the sitemap** (`_app/seo`, wired by
   `app/sitemap.ts` and `app/robots.ts`), because the catalogue's pages past the first are
   `noindex` and a search engine stops following the links of a page left out for long.
-  `sitemap.xml` names the home page, the catalogue and every listing with its
+  `sitemap.xml` names the home page, the catalogue, `/readme` and every listing with its
   `updatedAt`, read page by page through the unfiltered catalogue at `MAX_PAGE_LIMIT`
   under `CATALOGUE_TAG` with no lifetime — a hold changes what is free, never which
   listings exist — and fails with the API rather than answering an empty list.
@@ -1168,6 +1168,24 @@ penalises, and that drift is what a shared schema exists to prevent.
   files, a spec included, so a module with a spec lives in a folder of its own beside it
   (`money/`, `next-path/`, `form-errors/`, `json-ld/`, like `dates/`) and is one entry
   rather than two; the segment's `index.ts` names the file inside.
+
+## The README on the site
+
+`/readme` (`_pages/readme`) renders sections of the **root `README.md`**, the one text for
+GitHub and the site; nothing of it is copied into the application.
+
+- **Which sections** is `README_SECTIONS` in `shared/config/readme.ts`, by GitHub's anchor
+  of the heading. The home page's tiles link through `ROUTES.readmeSection`, typed by the
+  same list, and `readme-sections.spec.ts` holds every anchor to a heading of the real
+  README — so renaming a heading there fails `pnpm test`, and is fixed in that list.
+- **The file is bundled as text** by the `*.md` rule of `next.config.js` and is an input of
+  `build` and `test` in `turbo.json`: an edit reaches the site with the next deployment.
+- **Links are resolved for the site** (`lib/readme-link.ts`): an anchor on the page scrolls,
+  everything else — another site, a file of the repository, a section the page leaves out —
+  opens in a new tab. GitHub strips `target` from Markdown, so the README carries none.
+- **Mermaid is drawn on the server** (`lib/diagram-svg.ts`) by `beautiful-mermaid`, which
+  knows fewer shapes than GitHub (no `[/"…"/]`); the same spec draws the README's diagrams.
+- **Images are not handled**: the sections have none. One added there needs its file served.
 
 ## Live updates
 
@@ -1719,7 +1737,7 @@ screen's heading, back to the list it was opened from —, `ButtonLink` — a `<
 wearing the button classes, the one spelling of "a link that looks like a button" (see
 below) —, `ExternalLink` — an anchor to another site that opens in a new tab with
 `noopener noreferrer` and saying so to a screen reader, spelled once, for the footer's
-links and the home page's tiles —,
+links and what leads off `/readme` —,
 `FormField`, the one box every form that submits is made of, `HintLabel` (with
 `hintOf`, the id of its hidden copy), the label and hint of a box `FormField` cannot wrap
 because no `register` reaches it — the listing form's policy `Select` under a controller —,

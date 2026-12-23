@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   ActivityIcon,
   ArrowRightIcon,
@@ -32,9 +33,10 @@ import {
   REPOSITORY_URL,
   ROUTES,
   SITE_NAME,
+  type ReadmeAnchor,
 } from "#shared/config";
 import { singleParam } from "#shared/lib";
-import { ButtonLink, ExternalLink } from "#shared/ui";
+import { ButtonLink } from "#shared/ui";
 import { RetireDevicePush } from "./retire-device-push";
 
 export const HomePage = async ({ searchParams }: PageProps<"/">) => {
@@ -104,9 +106,9 @@ export const HomePage = async ({ searchParams }: PageProps<"/">) => {
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
           {HIGHLIGHTS.map(({ title, description, section, icon: Icon }) => (
-            <ExternalLink
+            <Link
               key={title}
-              href={`${REPOSITORY_URL}#${section}`}
+              href={ROUTES.readmeSection(section)}
               className="flex rounded-xl ring-ring/50 transition-shadow duration-200 outline-none hover:ring-3 focus-visible:ring-3"
             >
               <Card className="w-full">
@@ -123,7 +125,7 @@ export const HomePage = async ({ searchParams }: PageProps<"/">) => {
                   <CardDescription>{description}</CardDescription>
                 </CardContent>
               </Card>
-            </ExternalLink>
+            </Link>
           ))}
         </div>
       </section>
@@ -134,8 +136,8 @@ export const HomePage = async ({ searchParams }: PageProps<"/">) => {
 const HIGHLIGHTS: {
   title: string;
   description: string;
-  /** The heading anchor of the root README the tile links to. */
-  section: string;
+  /** The heading of `/readme` the tile links to. */
+  section: ReadmeAnchor;
   icon: LucideIcon;
 }[] = [
   {

@@ -12,6 +12,9 @@ const nextConfig = {
   // catalogue's hover highlight) re-renders what reads it rather than everything beneath.
   // The React Compiler rules of the ESLint preset keep the code within what it compiles.
   reactCompiler: true,
+  // `/readme` renders sections of the root README: the file is bundled as its text, so the
+  // deployed server reads nothing outside its own output.
+  turbopack: { rules: { "*.md": { type: "text" } } },
   // `next start` keeps the Data Cache in `.next/cache` across restarts, so a server started
   // on another database would serve the reads an earlier one cached — the browser suite's
   // stack reseeds on every run. With this set the fetches' cache lives in the process alone:
@@ -58,6 +61,7 @@ export default process.env.NEXT_PUBLIC_SENTRY_DSN
         env: { _sentryTracing: "false" },
         turbopack: {
           rules: {
+            ...nextConfig.turbopack?.rules,
             "**/node_modules/**/@sentry/*/build/**/esm/**/*.js": {
               condition: "browser",
               loaders: [

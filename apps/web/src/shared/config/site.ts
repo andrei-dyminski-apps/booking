@@ -12,7 +12,7 @@ export const SITE_DESCRIPTION =
  */
 export const SITE_LOGO = "/icon-512.png";
 
-/** Where the source lives: the home page links to it and to the sections of its README. */
+/** Where the source lives: the home page, the footer and `/readme` link to it. */
 export const REPOSITORY_URL = "https://github.com/andrei-dyminski-apps/booking";
 
 /** Who built it, as the footer signs it. */
