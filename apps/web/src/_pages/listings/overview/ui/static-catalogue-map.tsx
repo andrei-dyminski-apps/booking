@@ -3,6 +3,7 @@
 import { type CSSProperties, use, useEffect, useRef, useState } from "react";
 import { cn } from "@repo/ui/lib/utils";
 import { formatMoney } from "#shared/lib";
+import { crowdedPrices } from "../lib/crowded-prices";
 import {
   offsetFromCenter,
   STATIC_MAP_PIXELS,
@@ -82,6 +83,20 @@ export const StaticCatalogueMap = ({
   const halfHeight =
     Math.min(view?.height ?? STATIC_MAP_PIXELS, STATIC_MAP_PIXELS) / 2;
 
+  const prices = listings.flatMap((listing) => {
+    const { x, y } = offsetFromCenter(
+      { lat: listing.location.latitude, lng: listing.location.longitude },
+      camera,
+    );
+    if (Math.abs(x) > halfWidth || Math.abs(y) > halfHeight) return [];
+
+    const { id, title } = listing;
+    return [
+      { id, title, price: formatMoney(listing.pricePerNightCents), x, y },
+    ];
+  });
+  const crowded = crowdedPrices(prices);
+
   return (
     <div
       ref={frame}
@@ -120,37 +135,35 @@ export const StaticCatalogueMap = ({
         ))}
       </div>
 
-      {listings.map((listing) => {
-        const { x, y } = offsetFromCenter(
-          { lat: listing.location.latitude, lng: listing.location.longitude },
-          camera,
-        );
-        if (Math.abs(x) > halfWidth || Math.abs(y) > halfHeight) return null;
-
-        const price = formatMoney(listing.pricePerNightCents);
-        const lit = highlighted.includes(listing.id) || listing.id === picked;
+      {prices.map(({ id, title, price, x, y }) => {
+        const lit = highlighted.includes(id) || id === picked;
+        const covered = crowded.has(id);
 
         return (
           <button
-            key={listing.id}
+            key={id}
             type="button"
-            aria-label={`${listing.title}, ${price} a night`}
-            data-static-listing={listing.id}
+            aria-label={`${title}, ${price} a night`}
+            data-static-listing={id}
+            // Too little of it shows to be a target of its own, so it goes under its
+            // neighbour and out of the tab order. The listing's row is the same way in,
+            // and the live map, which any price's focus loads, has every marker.
+            tabIndex={covered ? -1 : undefined}
             className="absolute -translate-x-1/2 -translate-y-full cursor-pointer rounded-full"
             // Whole pixels: the browser rounds a fractional length in a parsed style
             // attribute, so the server's HTML would no longer match the client's props.
             style={{
               left: `calc(50% + ${String(Math.round(x))}px)`,
               top: `calc(50% + ${String(Math.round(y))}px)`,
-              zIndex: lit ? 2 : 1,
+              zIndex: lit ? 2 : covered ? 0 : 1,
             }}
-            onClick={() => onPick(listing.id)}
-            onPointerEnter={() => hover(listing.id)}
+            onClick={() => onPick(id)}
+            onPointerEnter={() => hover(id)}
             onPointerLeave={() => hover(null)}
-            onFocus={() => focus(listing.id)}
+            onFocus={() => focus(id)}
             onBlur={() => focus(null)}
           >
-            <PriceLabel price={price} highlighted={lit} id={listing.id} />
+            <PriceLabel price={price} highlighted={lit} id={id} />
           </button>
         );
       })}
