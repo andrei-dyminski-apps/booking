@@ -1541,7 +1541,10 @@ in the world rather than in the picture, so one across a seam is drawn whole. No
 markers in its URL: the prices over it are the page's own buttons, placed from the centre
 by `offsetFromCenter`, in the server's HTML, lit with the rows and pressable with none of
 Google's script. The server culls them by the picture; the browser, once it has measured
-the frame, drops those outside it, so no price is focusable where nobody can see it. The live map loads when the pointer or the focus enters the map, or a
+the frame, drops those outside it, so no price is focusable where nobody can see it. A
+price that would overlap an earlier one of the page (`lib/crowded-prices.ts`) goes under it
+and out of the tab order, still pressable: too little of it shows to be a touch target, and
+its row leads to the same listing. The live map loads when the pointer or the focus enters the map, or a
 price is pressed (its card then opens on the live map); it is created under the picture
 at the same camera, which the camera hook takes as already fitted (`showsCamera`) while the
 measured map still holds the whole target at that zoom (`fitsAtZoom`) — a phone's map is
