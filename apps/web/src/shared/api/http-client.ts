@@ -120,7 +120,17 @@ function sendRequest<T>(options: RequestOptions<T>): Promise<Response> {
 export async function apiRequest<T>(options: RequestOptions<T>): Promise<T> {
   const response = await sendRequest(options);
 
-  if (response.ok) return await settle(response, options);
+  if (response.ok) {
+    try {
+      return await settle(response, options);
+    } catch (error) {
+      if (!(error instanceof z.ZodError) || !isCached(options.read)) {
+        throw error;
+      }
+
+      return await readPastCache(options);
+    }
+  }
 
   const error = await toResponseError(response);
 
@@ -136,6 +146,20 @@ export async function apiRequest<T>(options: RequestOptions<T>): Promise<T> {
   if (!retried.ok) throw await toResponseError(retried);
 
   return await settle(retried, options);
+}
+
+/**
+ * The Data Cache outlives a deployment, so an answer it holds may be of a contract this
+ * build no longer reads: stored by an earlier build, or by this one while the API was still
+ * the previous release. Such an answer says nothing about the API of today, which is asked
+ * once, past the cache. An answer of its own that does not parse is the drift, and throws.
+ */
+async function readPastCache<T>(options: RequestOptions<T>): Promise<T> {
+  const response = await send({ ...options, read: { cache: "no-store" } });
+
+  if (!response.ok) throw await toResponseError(response);
+
+  return await settle(response, options);
 }
 
 async function send<T>({

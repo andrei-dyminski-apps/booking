@@ -301,4 +301,80 @@ describe("apiRequest", () => {
 
     expect(withSessionRefreshLock).not.toHaveBeenCalled();
   });
+
+  describe("an answer that does not parse", () => {
+    const schema = z.object({ id: z.number(), city: z.string() });
+    const older = { id: 1 };
+    const current = { id: 1, city: "Porto" };
+
+    const read = (options: Parameters<typeof apiRequest>[0]["read"]) =>
+      apiRequest({
+        method: "GET",
+        path: "/things/1",
+        schema,
+        read: options,
+      });
+
+    const answering = (...answers: Response[]) => {
+      const fetch = vi.fn();
+
+      for (const answer of answers) fetch.mockResolvedValueOnce(answer);
+      vi.stubGlobal("fetch", fetch);
+
+      return fetch;
+    };
+
+    it("is asked for again past the cache when it may be a cached one of an older contract", async () => {
+      const fetch = answering(
+        jsonResponse(200, older),
+        jsonResponse(200, current),
+      );
+
+      await expect(
+        read({ next: { revalidate: false, tags: ["thing"] } }),
+      ).resolves.toEqual(current);
+
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls[1]?.[1]).toMatchObject({ cache: "no-store" });
+      expect(fetch.mock.calls[1]?.[1]).not.toHaveProperty("next");
+    });
+
+    it("throws when the API itself answers so", async () => {
+      const fetch = answering(
+        jsonResponse(200, older),
+        jsonResponse(200, older),
+      );
+
+      await expect(
+        read({ next: { revalidate: false } }),
+      ).rejects.toBeInstanceOf(z.ZodError);
+
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("throws at once for an uncached read", async () => {
+      const fetch = answering(jsonResponse(200, older));
+
+      await expect(read({ cache: "no-store" })).rejects.toBeInstanceOf(
+        z.ZodError,
+      );
+
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports the API's refusal of the second ask", async () => {
+      answering(
+        jsonResponse(200, older),
+        jsonResponse(404, {
+          statusCode: 404,
+          message: "Listing not found",
+          code: "LISTING_NOT_FOUND",
+        }),
+      );
+
+      await expect(read({ next: { revalidate: false } })).rejects.toMatchObject(
+        { status: 404 },
+      );
+    });
+  });
 });
