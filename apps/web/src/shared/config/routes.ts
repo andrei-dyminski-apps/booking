@@ -8,6 +8,7 @@ import {
   type StuckStayQuery,
 } from "@repo/contracts";
 import { filtersHref } from "../lib/pagination/search-params";
+import type { ReadmeAnchor } from "./readme";
 
 /**
  * What the home page is told by the address an erased account lands on: the one notice a
@@ -66,6 +67,8 @@ export const ROUTES = {
   adminListing: (id: string) => `/admin/listings/${encodeURIComponent(id)}`,
   adminUsers: "/admin/users",
   notifications: "/notifications",
+  readme: "/readme",
+  readmeSection: (anchor: ReadmeAnchor) => `/readme#${anchor}`,
 } as const;
 
 /**

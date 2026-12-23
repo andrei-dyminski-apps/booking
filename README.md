@@ -48,7 +48,7 @@ flowchart LR
   Api --> Redis[("Redis\nBullMQ, pub/sub")]
   Api <-->|"PaymentIntents, transfers"| Stripe["Stripe"]
   Stripe -->|"signed webhooks"| Api
-  Contracts[/"packages/contracts\nzod schemas"/] -.-> Web
+  Contracts(["packages/contracts\nzod schemas"]) -.-> Web
   Contracts -.-> Api
 ```
 
@@ -200,7 +200,8 @@ Routing belongs to Next.js and everything else to Feature-Sliced Design, so each
 
 | Route                                     | What it is                                                                                                | Who sees it |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------- |
-| `/`                                       | demo entry and tiles of the project's highlights, each linking to its README section                      | everyone    |
+| `/`                                       | demo entry and tiles of the project's highlights, each linking to its section of `/readme`                | everyone    |
+| `/readme`                                 | sections of this README: the architecture, the decisions and what the home page's tiles are about         | everyone    |
 | `/listings`                               | the catalogue: filters in the URL, keyset pages, cached and tagged                                        | everyone    |
 | `/listings/:id`                           | one listing, its calendar and the form that takes a hold or waits                                         | everyone    |
 | `/bookings`                               | Trips and Hosting (`?side=HOST`), keyset pages                                                            | signed in   |

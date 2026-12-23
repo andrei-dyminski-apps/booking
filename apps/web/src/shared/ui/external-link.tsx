@@ -7,7 +7,7 @@ import { ExternalLinkIcon } from "lucide-react";
  * spelled once, so no call site has to remember either half.
  *
  * It draws nothing of its own beyond the optional arrow, so a text link in the footer and
- * a whole card on the home page are both this component with a `className` each. `target`
+ * one in the prose of `/readme` are both this component with a `className` each. `target`
  * and `rel` are not props: a link that did not open elsewhere would not be this one.
  *
  * A new tab is said in words for a screen reader (WCAG's advice for links that open a new

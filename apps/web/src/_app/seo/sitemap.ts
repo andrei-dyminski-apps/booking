@@ -7,8 +7,8 @@ import { CATALOGUE_TAG, ROUTES, siteUrl } from "#shared/config";
 /** How many addresses one sitemap may hold, by the protocol's own limit. */
 const MAX_URLS = 50_000;
 
-/** The two addresses that are not a listing: the home page and the bare catalogue. */
-const FIXED_URLS = 2;
+/** The addresses that are not a listing: the home page, the bare catalogue, the README. */
+const FIXED_URLS = 3;
 
 /**
  * Every page of the unfiltered catalogue, from the Data Cache under the catalogue's tag —
@@ -65,6 +65,7 @@ export async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: siteUrl(ROUTES.home) },
     { url: siteUrl(ROUTES.catalogue) },
+    { url: siteUrl(ROUTES.readme) },
     ...listings.map((listing) => ({
       url: siteUrl(ROUTES.listing(listing.id)),
       lastModified: listing.updatedAt,

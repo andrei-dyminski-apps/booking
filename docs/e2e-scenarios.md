@@ -54,6 +54,9 @@ contract's Vitest suite and the frontend's own specs, so none of them belongs he
       description, price and availability calendar — and, wanting to book or to write to the
       host, is offered to sign in, and once signed in arrives back on that listing.
       _Every target. Cheap._
+- [x] **How it is built.** From a tile of the home page a visitor lands on the section of
+      `/readme` it is about, and moves to another one through the page's contents.
+      _Hermetic only. Cheap._
 - [x] **Catalogue and search.** Starting from the home page, a visitor opens the filters
       straight from the header's "Find a stay", filters and orders the stays; the list
       changes and survives a reload and a shared link. "Show more stays" appends to the
