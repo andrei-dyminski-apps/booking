@@ -1129,14 +1129,15 @@ penalises, and that drift is what a shared schema exists to prevent.
   `noindex` and a search engine stops following the links of a page left out for long.
   `sitemap.xml` names the home page, the catalogue, `/readme` and every listing with its
   `updatedAt`, read page by page through the unfiltered catalogue at `MAX_PAGE_LIMIT`
-  under `CATALOGUE_TAG` with no lifetime — a hold changes what is free, never which
-  listings exist — and fails with the API rather than answering an empty list.
+  under `CATALOGUE_TAG` with an hour's lifetime — a hold changes what is free, never which
+  listings exist, but a reseed replaces them and names no tag — and fails with the API
+  rather than answering an empty list.
   `robots.txt` keeps a crawler out of the BFF and of the proxy's `PROTECTED` sections,
   each a redirect to the login page for a stranger, and names the sitemap. Both render
   per request through `await connection()`: the API is not there while the site builds,
-  and the origin is read at runtime. Not `dynamic = "force-dynamic"` — it turns every
-  `fetch` that sets no `cache` into a `no-store`, `revalidate: false` included (the check
-  reads it as falsy), so the sitemap's reads would skip the Data Cache every time.
+  and the origin is read at runtime. Not `dynamic = "force-dynamic"` — it turns a `fetch`
+  that sets no `cache` into a `no-store`, `revalidate: false` included (the check reads it
+  as falsy), and such a read would skip the Data Cache every time.
 - **JSON-LD goes on the page whose data it describes**, never into a graph assembled in
   one place for screens it cannot see: `Organization` and `WebSite` in the shell, the
   `ItemList` of the rows the catalogue drew under its search's address, the cursor left
@@ -1624,9 +1625,15 @@ How the result is made visible, by what kind of data it is:
 - **`revalidate: false` trusts that every write goes through a Server Action here.** A
   row changed around the frontend — `db:seed`, `psql`, a call straight to the API — names
   no tag, so the cached answer outlives it until the Data Cache is cleared (`rm -rf
-apps/web/.next/cache`, or a new deploy). After a re-seed that is the listings and their
+apps/web/.next/cache`; on Vercel a new deployment does not clear it). After a re-seed that is the listings and their
   reviews: the pages keep drawing the previous data until then. That is the trade of a read with no lifetime, made deliberately — nothing in the
   API writes these rows on its own, unlike the holds below.
+- **The Data Cache outlives a deployment**, so it may hold an answer of an older contract:
+  a field made required since is missing from it, and the parse fails on every request
+  while the API answers well. The transport therefore asks once more past the cache when a
+  cached answer does not parse (`readPastCache` in `http-client.ts`), and only an answer
+  of the API's own that does not parse is a drift. The stale entry stays until its tag or
+  its lifetime replaces it.
 - **The names live in `shared/config/cache-tags.ts`**, for the same reason `ROUTES` does:
   a tag is a string a read and a mutation have to spell the same way, and a typo in either
   half is a page that never updates or one that updates for nothing.

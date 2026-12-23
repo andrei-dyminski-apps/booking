@@ -13,11 +13,13 @@ const FIXED_URLS = 3;
 /**
  * Every page of the unfiltered catalogue, from the Data Cache under the catalogue's tag —
  * the writes that add, edit or retire a listing are the ones that change this list, and
- * they name that tag. No lifetime beside it, unlike the catalogue's own pages: a hold
- * changes what is free, never which listings exist, and no search here asks about dates.
+ * they name that tag. The hour beside it is for the writes that name none: a reseed replaces
+ * every listing, and the map would go on naming the ones that are gone. The minute of the
+ * catalogue's own pages is not needed, since a hold changes what is free, never which
+ * listings exist.
  */
 const SITEMAP_READ: ReadOptions = {
-  next: { revalidate: false, tags: [CATALOGUE_TAG] },
+  next: { revalidate: 60 * 60, tags: [CATALOGUE_TAG] },
 };
 
 async function everyListing(): Promise<Listing[]> {
@@ -52,10 +54,7 @@ async function everyListing(): Promise<Listing[]> {
  * Past fifty thousand listings it is cut short, and `generateSitemaps` is the step after.
  *
  * Rendered per request: the API is not there to be asked while the site builds, and the
- * origin is read at runtime. That is `connection()` rather than the route's
- * `dynamic = "force-dynamic"`, which would also turn every `fetch` that sets no `cache`
- * into a `no-store` — `revalidate: false` is falsy to the check Next.js makes — and the
- * pages above would skip the Data Cache on every request.
+ * origin is read at runtime.
  */
 export async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
