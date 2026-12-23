@@ -1,3 +1,4 @@
+import { LIVE_SUITE_ACCOUNTS } from "@repo/contracts";
 import type { Account } from "./support/demo";
 
 /**
@@ -7,11 +8,11 @@ import type { Account } from "./support/demo";
  */
 export const LIVE_ORIGIN = "https://booking-beige-five.vercel.app";
 
-/** The suite uses its dedicated accounts unless replacement inboxes are configured. */
-export const LIVE_ACCOUNTS = {
-  guest: { name: "Ines Calder", email: "browser-suite-guest@e2e.example" },
-  host: { name: "Oskar Lund", email: "browser-suite-host@e2e.example" },
-} as const;
+/**
+ * The suite uses its dedicated accounts, which the demo's seed writes, unless replacement
+ * inboxes are configured.
+ */
+export const LIVE_ACCOUNTS = LIVE_SUITE_ACCOUNTS;
 
 /** The secret both accounts sign in with; a run without it stops before any scenario. */
 export function livePassword(): string {

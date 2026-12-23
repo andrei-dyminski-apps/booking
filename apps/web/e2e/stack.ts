@@ -129,6 +129,8 @@ const STACK_ENV: Record<string, string> = {
   API_ORIGIN,
   SITE_ORIGIN: LOCAL_WEB_ORIGIN,
   DEMO_PASSWORD,
+  // The live demo's accounts are not part of this stack's data.
+  E2E_LIVE_PASSWORD: "",
 
   POSTGRES_USER: POSTGRES.user,
   POSTGRES_PASSWORD: POSTGRES.password,

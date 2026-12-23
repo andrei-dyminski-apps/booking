@@ -6,6 +6,7 @@ import {
   cents,
   checkInDayEnd,
   CURRENCY,
+  LIVE_SUITE_ACCOUNTS,
   notificationContentSchema,
   NotificationType,
   quoteStay,
@@ -46,6 +47,8 @@ import { listingEntries, type ListingKey } from "./seed/listings";
 
 const connectionString = process.env.DATABASE_URL;
 const demoPassword = process.env.DEMO_PASSWORD;
+// Set on the live demo, for the browser suite that runs against it; elsewhere usually empty.
+const suitePassword = process.env.E2E_LIVE_PASSWORD ?? "";
 
 if (connectionString === undefined) {
   throw new Error("DATABASE_URL is not set — copy .env.example to .env");
@@ -68,6 +71,7 @@ type StayState = Pick<
 async function writeSeed(
   tx: Prisma.TransactionClient,
   passwordHash: string,
+  suitePasswordHash: string | null,
   now: Date,
 ): Promise<void> {
   const utc = { in: tz("UTC") };
@@ -98,6 +102,17 @@ async function writeSeed(
     });
 
     userIds.set(key, row.id);
+  }
+
+  // Deleted above with everybody else, and the suite cannot register them again: a
+  // registration completes by email, which these addresses do not receive.
+  if (suitePasswordHash !== null) {
+    await tx.user.createMany({
+      data: Object.values(LIVE_SUITE_ACCOUNTS).map((account) => ({
+        ...account,
+        passwordHash: suitePasswordHash,
+      })),
+    });
   }
 
   function userId(key: UserKey): string {
@@ -358,11 +373,16 @@ async function writeSeed(
 
 async function main(password: string): Promise<void> {
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+  const suitePasswordHash =
+    suitePassword === ""
+      ? null
+      : await argon2.hash(suitePassword, { type: argon2.argon2id });
 
   // Keep the previous dataset if a fixture fails during replacement.
-  await prisma.$transaction((tx) => writeSeed(tx, passwordHash, new Date()), {
-    timeout: 30_000,
-  });
+  await prisma.$transaction(
+    (tx) => writeSeed(tx, passwordHash, suitePasswordHash, new Date()),
+    { timeout: 30_000 },
+  );
 
   const retired = listingEntries.filter(
     ([, listing]) => listing.retiredInDays !== undefined,
@@ -371,6 +391,13 @@ async function main(password: string): Promise<void> {
     `Seeded users: ${Object.values(users)
       .map((user) => `${user.name} <${user.email}>`)
       .join(", ")}`,
+  );
+  console.log(
+    suitePasswordHash === null
+      ? "Live browser suite accounts: skipped, E2E_LIVE_PASSWORD is not set"
+      : `Live browser suite accounts: ${Object.values(LIVE_SUITE_ACCOUNTS)
+          .map(({ email }) => email)
+          .join(", ")}`,
   );
   console.log(
     `Seeded listings: ${listingEntries.length - retired} open, ${retired} retired`,
