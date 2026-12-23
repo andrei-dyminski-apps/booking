@@ -175,9 +175,11 @@ jobs:
           key: turbo-checks-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-checks-${{ runner.os }}-
 
-      # The browser build matching the installed Playwright, keyed by that version; the
-      # system libraries it needs are installed on every run, since they live outside the
-      # cache.
+      # The browser build matching the installed Playwright, keyed by that version. The system
+      # libraries it needs are on the runner's image already. `--with-deps` adds little but
+      # fonts no scenario looks at, from a mirror that at times takes five minutes over them,
+      # half the job's budget. A library an image drops is named by Playwright when the
+      # browser fails to start.
       - name: Read the Playwright version
         id: playwright
         run: echo "version=$(pnpm --filter @repo/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
@@ -187,9 +189,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - if: steps.browsers.outputs.cache-hit != 'true'
-        run: pnpm --filter @repo/web exec playwright install --with-deps chromium
-      - if: steps.browsers.outputs.cache-hit == 'true'
-        run: pnpm --filter @repo/web exec playwright install-deps chromium
+        run: pnpm --filter @repo/web exec playwright install chromium
 
       # Builds both applications, then starts the hermetic stack itself — its own database
       # and Redis in Docker, the stand-in for Stripe, the API, the frontend — and runs the
