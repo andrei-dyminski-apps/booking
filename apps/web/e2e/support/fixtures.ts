@@ -46,6 +46,14 @@ export type Another = () => Promise<Page>;
 
 type Problem = { what: string; url: string; status?: number };
 
+/**
+ * Where Google's own frames (the map of a stay's exact address) send their CSP reports. The
+ * browser may refuse to read the answer (`ERR_BLOCKED_BY_ORB`), which costs the visitor
+ * nothing and is not this application's to fix. A map that fails to load is still caught:
+ * its request goes to another host.
+ */
+const GOOGLE_CSP_REPORTS = "https://csp.withgoogle.com/csp/";
+
 /** Every rule axe runs; a violation fails the page at these impacts only. */
 const FAILING_IMPACTS = new Set(["serious", "critical"]);
 
@@ -226,6 +234,7 @@ export const test = base.extend<{
           // A request the page itself gave up on — a prefetch overtaken by a click, the event
           // stream closed by a navigation — is the browser working as intended.
           if (failure === "net::ERR_ABORTED") return;
+          if (request.url().startsWith(GOOGLE_CSP_REPORTS)) return;
 
           problems.push({ what: `request ${failure}`, url: request.url() });
         });
