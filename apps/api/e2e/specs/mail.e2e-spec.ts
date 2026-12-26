@@ -38,7 +38,10 @@ import {
 import { replyTokenHash } from "../../src/mail/application/mail-content";
 import { MailRepository } from "../../src/mail/infrastructure/mail.repository";
 import { MailOutboxRelay } from "../../src/mail/infrastructure/mail-outbox.relay";
-import { MailOutboxRepository } from "../../src/mail/infrastructure/mail-outbox.repository";
+import {
+  MAIL_RECHECK_SECONDS,
+  MailOutboxRepository,
+} from "../../src/mail/infrastructure/mail-outbox.repository";
 import { MailQueue } from "../../src/mail/infrastructure/mail.queue";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { NotificationService } from "../../src/notification/notification.service";
@@ -46,6 +49,11 @@ import { resetDatabase } from "../support/database";
 import { resetQueue } from "../support/queue";
 import { signIn, testCredentials, type Agent } from "../support/session";
 import { waitUntil } from "../support/wait-until";
+
+// A letter whose first enqueue was lost leaves when the relay checks on it again, so a wait
+// for one outlasts that check, and a test outlasts the three such waits the longest ones make.
+const LETTER_TIMEOUT_MS = (MAIL_RECHECK_SECONDS + 5) * 1000;
+jest.setTimeout(4 * LETTER_TIMEOUT_MS);
 
 describe("Transactional mail", () => {
   const address = "host@mail.test";
@@ -80,6 +88,9 @@ describe("Transactional mail", () => {
     await app.init();
     await resetDatabase(app);
     await resetQueue(app);
+    // The worker starts with the application, before the reset: a letter the previous test
+    // left unsent reaches this gateway, at the same address and with a link the reset voids.
+    gateway.sent.clear();
     host = await signIn(app, { ...testCredentials, email: address });
     hostId = (
       await app
@@ -111,15 +122,38 @@ describe("Transactional mail", () => {
   async function confirmationToken() {
     await app.get(MailOutboxRelay).sweep();
     let token: string | undefined;
-    await waitUntil(() => {
+    await waitForLetter(() => {
       const letter = [...gateway.sent.values()].find(
         (value) => value.to === address,
       );
       token = tokenFrom(letter?.text);
-      return Promise.resolve(token !== undefined);
+      return token !== undefined;
     });
     if (!token) throw new Error("Missing confirmation token");
     return token;
+  }
+
+  /** Says where the letter got stuck, unsent or not settled: the outbox, the queue or neither. */
+  async function waitForLetter(sent: () => boolean | Promise<boolean>) {
+    try {
+      await waitUntil(async () => await sent(), LETTER_TIMEOUT_MS);
+    } catch (cause) {
+      const outbox = await app.get(PrismaService).mailOutbox.findMany({
+        select: {
+          id: true,
+          kind: true,
+          availableAt: true,
+          sendAttempts: true,
+          failedAt: true,
+          lastError: true,
+        },
+      });
+      const queue = await mailQueue().getJobCounts();
+      throw new Error(
+        `The letter was not sent or not settled: ${JSON.stringify({ outbox, queue })}`,
+        { cause },
+      );
+    }
   }
 
   function tokenFrom(text?: string) {
@@ -142,7 +176,7 @@ describe("Transactional mail", () => {
 
   async function completeReset(id: string) {
     const key = "account-" + id;
-    await waitUntil(() => Promise.resolve(gateway.sent.has(key)));
+    await waitForLetter(() => gateway.sent.has(key));
     const token = gateway.sent
       .get(key)
       ?.text.match(/reset-password#([a-f0-9]{64})/)?.[1];
@@ -416,12 +450,8 @@ describe("Transactional mail", () => {
       await app.get(NotificationService).notify(hostId, { type, data });
       const link =
         "/admin/payments?list=" + list + "&bookingId=" + data.bookingId;
-      await waitUntil(() =>
-        Promise.resolve(
-          [...gateway.sent.values()].some((letter) =>
-            letter.text.includes(link),
-          ),
-        ),
+      await waitForLetter(() =>
+        [...gateway.sent.values()].some((letter) => letter.text.includes(link)),
       );
       const letter = [...gateway.sent.values()].find((letter) =>
         letter.text.includes(link),
@@ -451,7 +481,7 @@ describe("Transactional mail", () => {
     const notify = app.get(NotificationService);
     const data = availability;
     await notify.notify(hostId, { type: "WAITLIST_AVAILABLE", data });
-    await waitUntil(() => Promise.resolve(gateway.sent.size === 2));
+    await waitForLetter(() => gateway.sent.size === 2);
     expect([...gateway.sent.values()].at(-1)?.html).toContain(
       "Harbour &lt;Loft&gt;",
     );
@@ -711,7 +741,6 @@ describe("Transactional mail", () => {
     expect(attempts[1]).toEqual(attempts[0]);
   });
 
-  // Both the confirmation and the reset email have their own delivery deadline.
   it("stops pushing to the account's browsers once its password is reset", async () => {
     await confirm();
     const endpoint = "https://fcm.googleapis.com/fcm/send/before-reset";
@@ -743,7 +772,7 @@ describe("Transactional mail", () => {
       .post("/push/subscriptions/status")
       .send({ endpoint })
       .expect(200, { registered: false });
-  }, 30_000);
+  });
 
   it("drops an unsent reset when the account version changes", async () => {
     await confirm();
@@ -827,8 +856,8 @@ describe("Transactional mail", () => {
         data: { availableAt: new Date() },
       });
       await app.get(MailOutboxRelay).sweep();
-      await waitUntil(() =>
-        Promise.resolve(gateway.sent.has("account-" + link.id + "-retry-1")),
+      await waitForLetter(() =>
+        gateway.sent.has("account-" + link.id + "-retry-1"),
       );
       expect(send.mock.calls.map(([, key]) => key)).toEqual([
         "account-" + link.id,
@@ -868,9 +897,7 @@ describe("Transactional mail", () => {
     expect(send.mock.calls.filter(([, jobKey]) => jobKey === key)).toHaveLength(
       1,
     );
-    await waitUntil(() =>
-      Promise.resolve(gateway.sent.has("account-" + replacement.id)),
-    );
+    await waitForLetter(() => gateway.sent.has("account-" + replacement.id));
   });
 
   it("refuses a resend for demo addresses and confirmed accounts", async () => {
@@ -917,7 +944,7 @@ describe("Transactional mail", () => {
     expect(settings).toMatchObject({ verified: true, undeliverable: true });
   });
   it("keeps the delivered link usable after a failed resend and invalidates both links on confirmation", async () => {
-    await waitUntil(() => Promise.resolve(gateway.sent.size === 1));
+    await waitForLetter(() => gateway.sent.size === 1);
     const original = tokenFrom([...gateway.sent.values()][0]?.text);
     expect(original).toBeDefined();
     const failure = new Error("Provider unavailable");
@@ -1047,7 +1074,7 @@ describe("Transactional mail", () => {
     queue.mockRestore();
     await db.mailOutbox.updateMany({ data: { availableAt: new Date() } });
     await relay.sweep();
-    await waitUntil(
+    await waitForLetter(
       async () =>
         (await db.mailOutbox.count({ where: { kind: { not: "digest" } } })) ===
           0 &&
@@ -1083,7 +1110,7 @@ describe("Transactional mail", () => {
     });
     await relay.sweep();
     await promoteDigests(1);
-    await waitUntil(
+    await waitForLetter(
       async () =>
         gateway.sent.has(jobId) &&
         (await db.mailOutbox.count({ where: { id: digest.id } })) === 0,
@@ -1182,7 +1209,7 @@ describe("Transactional mail", () => {
       });
       try {
         await app.get(MailOutboxRelay).sweep();
-        await waitUntil(
+        await waitForLetter(
           async () =>
             gateway.sent.has(key) &&
             (await db.mailOutbox.count({ where: { id: deferred.id } })) === 0,
@@ -1471,7 +1498,7 @@ describe("Transactional mail", () => {
       });
     });
     await promoteDigests(1);
-    await waitUntil(() => Promise.resolve(gateway.sent.has(key)));
+    await waitForLetter(() => gateway.sent.has(key));
   });
 
   it("coalesces quota-rejected digests with a fresh reply address after a long pause", async () => {
@@ -1525,7 +1552,7 @@ describe("Transactional mail", () => {
       data: { availableAt: new Date(), createdAt: new Date(0) },
     });
     await app.get(MailOutboxRelay).sweep();
-    await waitUntil(() => Promise.resolve(gateway.sent.has(jobId)));
+    await waitForLetter(() => gateway.sent.has(jobId));
 
     const letter = gateway.sent.get(jobId);
     expect(letter?.text).toContain("2 unread messages\n");
@@ -1569,7 +1596,7 @@ describe("Transactional mail", () => {
       .send({ upTo: thread.lastMessage.createdAt })
       .expect(204);
     await promoteDigest(first);
-    await waitUntil(() => Promise.resolve(gateway.sent.has(jobId)));
+    await waitForLetter(() => gateway.sent.has(jobId));
 
     const requests = send.mock.calls.filter(([, key]) => key === jobId);
     expect(requests).toHaveLength(2);
@@ -1604,7 +1631,7 @@ describe("Transactional mail", () => {
     expect(gateway.sent.has(key)).toBe(false);
     await promoteDigest(latest.id);
     const latestKey = "digest-" + latest.id;
-    await waitUntil(() => Promise.resolve(gateway.sent.has(latestKey)));
+    await waitForLetter(() => gateway.sent.has(latestKey));
     expect(gateway.sent.get(latestKey)?.text).toContain("1 unread message\n");
   });
 
@@ -1620,7 +1647,7 @@ describe("Transactional mail", () => {
 
     await promoteDigest(id);
     const key = "digest-" + id;
-    await waitUntil(() => Promise.resolve(gateway.sent.has(key)));
+    await waitForLetter(() => gateway.sent.has(key));
     expect(gateway.sent.get(key)?.replyTo).toBeUndefined();
     expect(await app.get(PrismaService).mailReplyToken.count()).toBe(0);
   });
@@ -1630,10 +1657,8 @@ describe("Transactional mail", () => {
     await enableMail("messages");
     const { guest, thread } = await startThread();
     await promoteDigests(1);
-    await waitUntil(() =>
-      Promise.resolve(
-        [...gateway.sent.values()].some((letter) => letter.replyTo),
-      ),
+    await waitForLetter(() =>
+      [...gateway.sent.values()].some((letter) => letter.replyTo),
     );
     const replyTo = [...gateway.sent.values()].find(
       (letter) => letter.replyTo,
@@ -1672,7 +1697,7 @@ describe("Transactional mail", () => {
     });
     await promoteDigests(2);
     const key = "digest-" + newer.id;
-    await waitUntil(() => Promise.resolve(gateway.sent.has(key)));
+    await waitForLetter(() => gateway.sent.has(key));
     expect(gateway.sent.get(key)?.text).toContain(
       "1 unread message\n\nPlease use the side door.",
     );
@@ -1862,7 +1887,7 @@ describe("Transactional mail", () => {
     });
     const key = "digest-" + message.id;
     await promoteDigests(1);
-    await waitUntil(() => Promise.resolve(gateway.sent.has(key)));
+    await waitForLetter(() => gateway.sent.has(key));
     const replyTo = gateway.sent.get(key)?.replyTo;
     const hash = replyTo && replyTokenHash(replyTo);
     if (!replyTo || !hash) throw new Error("Missing stored reply token");
@@ -1888,9 +1913,7 @@ describe("Transactional mail", () => {
     ).expect(200);
     const newer = await sendMessage(guest, thread.id, "Which door?");
     await promoteDigest(newer.id);
-    await waitUntil(() =>
-      Promise.resolve(gateway.sent.has("digest-" + newer.id)),
-    );
+    await waitForLetter(() => gateway.sent.has("digest-" + newer.id));
     pause.mockRestore();
     await inbox.sweep();
     expect(
