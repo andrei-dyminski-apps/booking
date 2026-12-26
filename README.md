@@ -226,18 +226,18 @@ The three catalogue routes are the first cached reads in the application: `GET /
 
 ### Performance
 
-Measured on 2026-12-22, the home page of the live demo scored 100 in all four Lighthouse categories — performance, accessibility, best practices and SEO — on both of PageSpeed Insights' profiles, and so did the catalogue on mobile. On desktop the catalogue scored 100 in three and 96 for accessibility: prices on its static map stood closer together than a touch target needs. Performance is the median of five runs each with the 60 demo listings (reports for [the home page](https://pagespeed.web.dev/analysis/https-staydesk-dev/jzs2f8ed1h60l074njkvb9?form_factor=mobile) and [the catalogue](https://pagespeed.web.dev/analysis/https-staydesk-dev-listings/zlyd6ztum7ty7mnt1vsfsb?form_factor=mobile), Lighthouse 13.9.0):
+The home page and the catalogue of the live demo scored 100 in all four Lighthouse categories — performance, accessibility, best practices and SEO — on both of PageSpeed Insights' profiles. Performance is the median: five runs of the home page on 2026-12-22, and eight of the catalogue with its 60 demo listings on 2026-12-25, after a warm-up and without the runs in which PageSpeed's connections to the site timed out (reports for [the home page](https://pagespeed.web.dev/analysis/https-staydesk-dev/jzs2f8ed1h60l074njkvb9?form_factor=mobile) and [the catalogue](https://pagespeed.web.dev/analysis/https-staydesk-dev-listings/5upyu706jbk868ybwb4zhv?form_factor=mobile), Lighthouse 13.9.0):
 
 | Page        | Profile                        | Performance | FCP   | LCP   | TBT   | CLS | Speed Index |
 | ----------- | ------------------------------ | ----------- | ----- | ----- | ----- | --- | ----------- |
 | `/`         | Mobile (Moto G Power, Slow 4G) | 100         | 0.9 s | 0.9 s | 60 ms | 0   | 1.0 s       |
 | `/`         | Desktop                        | 100         | 0.2 s | 0.2 s | 40 ms | 0   | 0.4 s       |
-| `/listings` | Mobile (Moto G Power, Slow 4G) | 100         | 0.9 s | 0.9 s | 90 ms | 0   | 1.2 s       |
-| `/listings` | Desktop                        | 100         | 0.2 s | 0.7 s | 20 ms | 0   | 0.6 s       |
+| `/listings` | Mobile (Moto G Power, Slow 4G) | 100         | 0.9 s | 0.9 s | 30 ms | 0   | 1.2 s       |
+| `/listings` | Desktop                        | 100         | 0.2 s | 0.7 s | 10 ms | 0   | 0.6 s       |
 
-The live demo's catalogue without the static map, measured the same way on the same day, scored 94 on desktop with an LCP of 1.4 s, a TBT of 80 ms and a Speed Index of 1.4 s: the first of Google's raster tiles was its largest paint, behind the map's script. The static picture is one request of about 150 KB in place of some thirty of Google's, about 500 KB, and the page weighs 640 KB instead of 987 KB.
+The live demo's catalogue without the static map, measured on PageSpeed on 2026-12-22, scored 94 on desktop with an LCP of 1.4 s, a TBT of 80 ms and a Speed Index of 1.4 s: the first of Google's raster tiles was its largest paint, behind the map's script. The static picture is one request of about 150 KB in place of some thirty of Google's, about 500 KB, and the page weighs 640 KB instead of 987 KB.
 
-One mobile run of the catalogue in five scored 91. When the catalogue's data is slow to reach the server, Next.js sends the skeleton (`loading.tsx`) before the list, and PageSpeed's mobile simulation ties a largest paint that comes after the skeleton to the page's scripts: 3.2 s instead of 0.9 s.
+One mobile run of the catalogue in five scored 91 on 2026-12-22; none of the eight on 2026-12-25 went below 99. When the catalogue's data is slow to reach the server, Next.js sends the skeleton (`loading.tsx`) before the list, and PageSpeed's mobile simulation ties a largest paint that comes after the skeleton to the page's scripts: 3.2 s instead of 0.9 s.
 
 Nothing on either was tuned for the score; it falls out of how the frontend is built:
 
