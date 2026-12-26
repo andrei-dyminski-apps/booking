@@ -26,7 +26,8 @@ const digestSnapshotSchema = z.object({
   html: z.string(),
   replyAddressHash: z.string().nullable(),
 });
-const MAIL_RECHECK_SECONDS = 15;
+/** How long a claimed task waits before the relay checks on its job again. */
+export const MAIL_RECHECK_SECONDS = 15;
 
 type StoredMailAttempt = {
   startedAt: Date | null;
