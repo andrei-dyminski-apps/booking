@@ -1,6 +1,7 @@
 {
   "name": "booking",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "turbo": "node --env-file-if-exists=.env node_modules/turbo/bin/turbo",
     "build": "pnpm turbo run build",

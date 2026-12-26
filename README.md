@@ -1127,3 +1127,7 @@ Turborepo caches task results locally in `.turbo`. Cacheable tasks are described
 - [Turborepo: tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks) and [filters](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
 - [Next.js App Router](https://nextjs.org/docs/app)
 - [NestJS](https://docs.nestjs.com)
+
+## License
+
+[MIT](LICENSE)
