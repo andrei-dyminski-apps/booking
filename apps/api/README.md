@@ -9,6 +9,7 @@ pnpm turbo run dev --filter=@repo/api     # nest start --watch
 pnpm --filter @repo/api test              # unit, *.spec.ts next to the code
 pnpm --filter @repo/api test:e2e          # e2e, e2e/specs/*.e2e-spec.ts
 pnpm --filter @repo/api test:cov          # coverage
+pnpm test:load                            # load/, 200 guests racing for the same nights (k6)
 ```
 
 Production build: `pnpm turbo run build --filter=@repo/api` (into `dist/`), start it with `pnpm --filter @repo/api start:prod`.

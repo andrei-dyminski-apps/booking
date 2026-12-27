@@ -71,6 +71,7 @@ pnpm test:e2e       # jest -c e2e/jest-e2e.json; needs the database, wipes table
 pnpm test:browser   # Playwright in apps/web/e2e; starts a hermetic stack of its own in Docker
 pnpm test:browser:stripe   # the same suite with Stripe's side real, against the sandbox of .env
 pnpm test:browser:live     # the scenarios tagged @every-target, against the live demo
+pnpm test:load      # apps/api/load: 200 guests racing for the same nights (k6 in Docker)
 ```
 
 The runners differ because the packages do: `apps/api` is CommonJS with Nest's testing module, `apps/web` is ESM and needed nothing beyond a runner. `packages/contracts` runs Vitest too, for the rules it holds that both sides apply (`nightlyPrice`, `refundQuote`, `hostShare`) and imports from its own sources. `pnpm test` covers all three through turbo.
@@ -80,6 +81,8 @@ The runners differ because the packages do: `apps/api` is CommonJS with Nest's t
 `pnpm test:browser:stripe` is that suite on its second target: the same stack with Stripe's side real — the sandbox the root `.env` names (a live key is refused), its events brought back by `stripe listen` the suite starts itself — running the scenarios tagged `@every-target` and `@real-stripe-only`. The API runs in production mode there, so that sandbox has to be in `PAYOUT_PLATFORM_COUNTRY` or the API refuses to start (`PlatformCountryCheck`). It writes to that Stripe account (payments, refunds, a connected account per run), so like the probes it is run only when the user asks, and never in CI.
 
 `pnpm test:browser:live` is its third target: the scenarios tagged `@every-target` against the live demo, as the suite's own guest and host there (`apps/web/e2e/live.ts`, password `E2E_LIVE_PASSWORD` and optional `E2E_LIVE_GUEST_EMAIL` / `E2E_LIVE_HOST_EMAIL`), at the pace the demo's rate limiter allows, cleaning up its stays and listings before and after. `.github/workflows/live.yml` runs it on a schedule and on demand, never as a pull request check. It writes to the live demo, so locally it is run only when the user asks.
+
+`pnpm test:load` starts a stack of its own like the browser suite (the Compose project `booking-load`, `apps/api/load/run.sh`) and removes it at the end; it is not in CI. Run it when the hold's transaction or the connection pool changes, and keep the figures in `docs/development.md` in step.
 
 Every test task declares `dependsOn: ["^build"]`: the specs import `@repo/contracts` schemas as values, so `dist/` has to exist. Running `pnpm --filter @repo/api test` directly skips that and fails on a fresh clone.
 
