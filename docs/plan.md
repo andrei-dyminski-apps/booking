@@ -1692,6 +1692,148 @@ Out of scope: listings drawn as clusters beyond the current page, a map on the s
 Street View, travel times, the time zone from the pin, and the maps in the browser suite's
 real-Stripe and live targets.
 
+## Phase 17 — Photos of listings
+
+A marketplace of places to stay without a picture of one reads as an admin panel. A host
+uploads photos of a listing and puts them in order, the first one is its cover, and the
+photos appear on the home page, in the catalogue, on the listing and in what a shared link
+shows. It is also the first file the project takes from a visitor, with what that brings: an
+upload that never passes through the API, untrusted bytes, work done off the request, and
+objects no database row points at.
+
+**Where the files live.** A Railway storage bucket: S3-compatible, in the project the API
+already runs in, with free egress and $0.015 per GB a month, so the demo's few hundred
+megabytes cost cents. Cloudflare R2 was weighed first and has a free tier, but it is one more
+account to keep. Railway's buckets are private: nothing is public by address, and what serves
+the photos is ours to build (below).
+
+**Decisions that hold for every step:**
+
+- **The browser uploads straight to the bucket.** The API answers with a presigned `PUT` for
+  one object, five minutes long, with the type and the exact length signed into it. A photo
+  never passes through the API or Vercel, whose functions cap a body well under a phone's
+  photo. What is signed is what the host _said_ they would send, so none of it is trusted.
+- **What a visitor sees is always made by us.** The upload lands under `uploads/` and is
+  never served. A worker decodes it with `sharp` — `limitInputPixels` against a small file
+  that unpacks into gigabytes, JPEG, PNG and WebP only, read from the bytes and not from the
+  name — turns it the way its EXIF says, and writes three widths (480, 960, 1600) as AVIF and
+  WebP. `sharp` drops metadata unless told otherwise, which is the point: a phone writes the
+  coordinates of the room into its photos, and phase 16 went to some length to keep those
+  private.
+- **An object's address never changes its content.** A variant is
+  `photos/<photo id>/<width>.<format>`: another photo is another id, so every answer is
+  `immutable` for a year and nothing is ever purged.
+- **The site serves them.** `/photos/…` on the frontend's own origin, a route handler that
+  streams the variant from the API's public read and lets Vercel's CDN keep it. The bucket's
+  credentials stay in the API alone, the CSP needs no new image host, and the second visitor
+  never reaches Railway. `next/image` is not used: the widths are already made, and its
+  optimizer would be a second quota for the same work.
+- **A photo is a row before it is a file**, `PENDING → PROCESSING → READY`, or `FAILED` with a
+  code the form can put into words. Only `READY` ones leave the API to anybody but the host.
+- **Deleting is an outbox.** A row and its objects cannot go in one transaction, so removing a
+  photo writes the keys to `photo_deletions` in the transaction that deletes the row, and a
+  sweep removes the objects with retries — the pattern of the mail and push outboxes. The same
+  sweep clears a `PENDING` row older than an hour, its upload included.
+- **No bucket, no photos.** With the `STORAGE_*` variables empty the form offers no upload and
+  every screen looks as it does today — the `VAPID_*` pattern.
+
+### 17.1 — The bucket, the upload and its rules
+
+- [ ] **A spike first**, against a real bucket, since the rest leans on it: that a presigned
+      `PUT` with a signed `Content-Length` refuses a longer body, and that the bucket's CORS
+      rule admits the site's origin and the previews'. Railway documents both the presigned
+      upload and `put-bucket-cors`; forum posts of its beta say CORS was incomplete. If either
+      fails, the upload goes to R2 with the same code — only the endpoint and the keys differ.
+- [ ] **Local storage.** An S3-compatible container in `docker-compose.yml` and in the browser
+      suite's own Compose file. Not MinIO, which stopped publishing community images; RustFS
+      is the first to try. Pinned to a version, the bucket created at start.
+- [ ] **Contract.** `listingPhotoSchema` (`id`, `status`, `width`, `height`, `placeholder`),
+      `createPhotoSchema` (`contentType`, `sizeBytes`), `photoOrderSchema` (the ids in their
+      new order); `MAX_LISTING_PHOTOS` (12), `MAX_PHOTO_BYTES` (15 MB) and the error codes.
+      `listingSchema` gains `cover`, `listingDetailSchema` gains `photos`.
+- [ ] **Schema.** `listing_photos` with `position`, unique per listing and deferrable, so an
+      order can be rewritten in one statement; `photo_deletions`.
+- [ ] **API**, a `photo` module with a storage port and its S3 adapter:
+      `POST /listings/:id/photos` (the row and the presigned address, counted under the
+      listing's lock so two tabs cannot pass the limit together), `POST /photos/:id/uploaded`,
+      `PATCH /listings/:id/photos/order`, `DELETE /photos/:id`, and the public read of a
+      variant. The owner or an admin, through `ownsOrIsAdmin`. The presigned address has a rate
+      limit of its own.
+- [ ] **Specs.** e2e against the container: an upload end to end, somebody else's listing, the
+      thirteenth photo, two parallel ones for the last place, an order with a stranger's id.
+
+### 17.2 — The worker
+
+- [ ] **The job.** `photos` queue, one at a time per instance: a decode of a large photo takes
+      a few hundred megabytes, and the API's instance runs in about 190. Measured on the
+      largest photo the limits admit before the limits are final.
+- [ ] **What it writes**: the six variants, the real width and height, and a placeholder — a
+      16-pixel WebP as a data URL, a few hundred bytes in the row. Then the original is deleted.
+- [ ] **Idempotent**: a second run of one job writes the same objects, and one whose row has
+      gone meanwhile hands what it wrote to `photo_deletions`.
+- [ ] **What failed.** A file that is not a picture is `FAILED` at once; a bucket that does not
+      answer is retried with a growing pause.
+- [ ] **The sweep**, and the two paths that remove many at once: retiring a listing keeps its
+      photos, since a past stay still shows it; deleting an account (phase 12) removes them,
+      because a room is as personal as an address.
+- [ ] **Specs.** Unit, over small files kept in the repository: GPS coordinates gone from every
+      variant, a sideways photo upright, a text file named `.jpg`, a picture over the pixel
+      limit. e2e: an abandoned upload swept, objects gone after a delete.
+
+### 17.3 — The host's form
+
+- [ ] **On the edit screen**, not in the form of a new listing: a photo needs a listing to
+      belong to. Publishing one leads there, with a line saying what is missing.
+- [ ] **Choosing and uploading.** A file input that takes several, dropping onto it as an
+      addition; three uploads at a time, each with its progress and its own refusal, and
+      "Try again" on the one that failed. The checks of the contract run before a byte is sent.
+- [ ] **The order.** Dragging, and "Move earlier" / "Move later" buttons on every photo, which
+      are what a keyboard and a screen reader use. The first one is marked "Cover".
+- [ ] **Processing** is news of the event stream (`listing.photo`), so a photo turns from
+      "Preparing" into itself without a reload; the listing's and the catalogue's cache tags
+      are revalidated when it does.
+- [ ] **Specs.** A browser scenario: a host uploads two photos, swaps them, removes one, and a
+      stranger sees the one that is left.
+
+### 17.4 — The screens a guest sees
+
+- [ ] **Cards** on the home page and in the catalogue: the cover at 3:2, its box reserved
+      before it loads, the placeholder behind it. A listing without photos keeps the box with
+      a drawn mark in it, so a row of cards stays level.
+- [ ] **The listing**: a cover and four beside it on a wide screen, a swiped row on a phone, and
+      a dialog with all of them that works from the keyboard. The `alt` is "Photo 2 of 7 of
+      <title>": a host is not asked to write one.
+- [ ] **Loading.** `<picture>` with AVIF and WebP and honest `sizes`; the first card and the
+      listing's cover with `fetchpriority="high"`, everything below the fold `loading="lazy"`.
+- [ ] **Shared links and crawlers**: the cover in `openGraph` and `twitter` of a listing (the
+      brand card of `app/` outranks a page's own, so the listing's route gets a file convention
+      of its own), and `image` in the JSON-LD — what phase 8 left out for want of one.
+- [ ] **Lighthouse.** The home page, the catalogue and a listing measured again on both
+      profiles, the way `docs/frontend.md` describes. The largest paint is now a picture; the
+      target is to keep 100, and the figures go into that file whatever they are.
+
+### 17.5 — The seed and the demo
+
+- [ ] **Pictures for the 60 listings**, three to five each, under a licence that allows
+      redistribution, the source and the author of each listed in `docs/photo-credits.md`.
+      Interiors only, no people.
+- [ ] **Not in git.** `pnpm photos:seed` puts them through the worker's own code into
+      `photos/seed-…` once per bucket; `db:seed` writes only the rows that name them, so
+      reseeding the database costs nothing. The sweep never touches a seed key.
+- [ ] **Setting up**: the bucket in the Railway project, its CORS rule, the `STORAGE_*`
+      variables in `.env.example`, `turbo.json` and `docs/configuration.md`; the steps in
+      `docs/deployment.md`. New columns are nullable or defaulted, so this release needs no
+      reset of the deployed database.
+
+**For the user to decide or do:** create the bucket on Railway (it is billed), and choose the
+pictures of 17.5.
+
+**Order:** 17.1 to 17.5 as written, a pull request each. Every step leaves the site working:
+until 17.4 the photos are seen by their host alone.
+
+Out of scope: video, cropping and filters, photos in reviews and messages, recognising what is
+in a photo or moderating it (an admin can delete one), and a watermark.
+
 ## Decisions already made
 
 - **Prisma** (v7: `prisma.config.ts`, the `prisma-client` generator, the `@prisma/adapter-pg` driver adapter) — the most recognizable ORM; interactive transactions and raw migrations cover phase 4.
@@ -1724,7 +1866,7 @@ real-Stripe and live targets.
   before React has hydrated, and `refresh()` / `updateTag` are reachable only from there.
   The client path stays for what a round trip cannot express — a poll for a webhook — and
   phase 6 is what brings the first of those.
-- The order of the phases follows the dependencies: database → auth → roles → concurrency → catalogue → Stripe → cancellation policies → polish → deployment → error codes → frontend e2e → account deletion → email → password change → push notifications → maps. The frontend e2e suite comes after the features it covers: it needs screens that have stopped changing, and it describes what a visitor sees rather than how the page is produced. Account deletion comes after it because its refusals are written in the codes of phase 10 and its erasure has to know every money path that can still be open. Email follows the erasure, which decides who is never written to, and the password change follows email, because a reset is a link sent by mail and a change has to be announced by one. Push comes last: it is a third road for the news the bell and the mail already carry, and it reuses their outbox pattern and the erasure's cleanup. Maps follow it as a feature of the catalogue rather than of the machinery: they need the private address and its access rules, which arrived with the check-in address, and they change no money path. The cancellation policies follow Stripe directly because they change the rules its refund machinery runs on, and they come before the error codes because they add refusals the codes would otherwise be written for twice. The catalogue comes before Stripe because the dependency runs one way only: Stripe Elements needs a booking to attach to, and a booking is created from the form on the listing page, which is the catalogue's. Nothing in the catalogue needs a payment — it is server-rendered from `searchParams`, and TanStack Query arrives with the polling of the webhook.
+- The order of the phases follows the dependencies: database → auth → roles → concurrency → catalogue → Stripe → cancellation policies → polish → deployment → error codes → frontend e2e → account deletion → email → password change → push notifications → maps → photos. The frontend e2e suite comes after the features it covers: it needs screens that have stopped changing, and it describes what a visitor sees rather than how the page is produced. Account deletion comes after it because its refusals are written in the codes of phase 10 and its erasure has to know every money path that can still be open. Email follows the erasure, which decides who is never written to, and the password change follows email, because a reset is a link sent by mail and a change has to be announced by one. Push comes last: it is a third road for the news the bell and the mail already carry, and it reuses their outbox pattern and the erasure's cleanup. Maps follow it as a feature of the catalogue rather than of the machinery: they need the private address and its access rules, which arrived with the check-in address, and they change no money path. Photos come after everything they decorate: the cards, the map and the listing page have to stand still before pictures are laid into them, and the outbox and the account's erasure they lean on are already there. The cancellation policies follow Stripe directly because they change the rules its refund machinery runs on, and they come before the error codes because they add refusals the codes would otherwise be written for twice. The catalogue comes before Stripe because the dependency runs one way only: Stripe Elements needs a booking to attach to, and a booking is created from the form on the listing page, which is the catalogue's. Nothing in the catalogue needs a payment — it is server-rendered from `searchParams`, and TanStack Query arrives with the polling of the webhook.
 
 ## Decisions deliberately not taken
 
