@@ -1519,12 +1519,18 @@ not start keeps the map from writing until it commits — a replace would discar
 page hands the map the area already parsed (`boundsOfParam` in `lib/catalogue-search.ts`),
 so the map's chunk carries no schema. Switching to the list on a phone still applies the
 latest area. Fits wait for a visible map and use the address's area, the shortest
-longitude arc around the current page's listings, or the world for an empty page.
+longitude arc around the current page's listings, or the world for an empty page. A page so
+wide that it only fits the shallowest zoom leaves out up to a tenth of its listings when
+that brings the map a step closer (`framed` in `lib/map-camera.ts`): one stay in Lapland
+would otherwise press a page of European cities on top of each other. The step is counted at
+the measured map's size, up to the assumed one below: a phone's narrower map that would stay
+at the shallowest zoom anyway leaves nothing out. A page that fits any deeper always shows
+every result.
 A map search that comes back preserves the camera and any newer gesture, and a search
 changed beside an area the view already writes leaves the camera where it is — fitting the
 widened area again would zoom out a step.
 The camera the map opens at is the server's (`initialCamera` in `lib/map-camera.ts`): the
-same target, fitted to the smallest map the wide layout draws (`ASSUMED_MAP_SIZE`) at a
+same target, fitted to about the smallest map a laptop draws (`ASSUMED_MAP_SIZE`) at a
 whole zoom in Web Mercator, so a larger map shows more around it and never less. With
 `GOOGLE_MAPS_SIGNING_SECRET` the page also signs a Maps Static API picture at that camera,
 in JPEG — lighter than the default PNG
@@ -1548,8 +1554,9 @@ and out of the tab order, still pressable: too little of it shows to be a touch 
 its row leads to the same listing. The live map loads when the pointer or the focus enters the map, or a
 price is pressed (its card then opens on the live map); it is created under the picture
 at the same camera, which the camera hook takes as already fitted (`showsCamera`) while the
-measured map still holds the whole target at that zoom (`fitsAtZoom`) — a phone's map is
-narrower than the assumed one and is fitted to its own size — and
+measured map still holds the whole target at that zoom (`holdsCamera`): a lower window gives
+up some of the room above and below it first, while a phone's map is narrower than the
+assumed one and is fitted to its own size. It
 replaces the picture on `tilesloaded`, handing on the focus a price held. A picture that
 fails — before hydration too, read off the element — gives way to the live map at once,
 as does a phone pressing "Map", and so does a live map that fails to load, so its notice is

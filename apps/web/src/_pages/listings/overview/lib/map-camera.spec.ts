@@ -7,6 +7,7 @@ import {
   boundsAround,
   cameraTarget,
   fitsAtZoom,
+  holdsCamera,
   initialCamera,
   MIN_ZOOM,
   offsetFromCenter,
@@ -35,6 +36,84 @@ describe("cameraTarget", () => {
     expect(bergen.key).not.toEqual(lisbon.key);
     expect(lisbon.bounds).toEqual(boundsAround([at(38.7, -9.1)]));
     expect(cameraTarget(null, []).bounds).toBeNull();
+  });
+});
+
+describe("the outliers of a wide page", () => {
+  // Eighteen stays between Porto and Kyiv: one zoom step deeper than the whole world.
+  const europe = Array.from({ length: 18 }, (_, index) =>
+    at(38 + index * 1.1, -8.6 + index * 2.3),
+  );
+  const oulu = at(65, 25.5);
+  const sydney = at(-33.9, 151.2);
+
+  it("leaves a far stay out of the camera when the rest then fit a closer map", () => {
+    expect(initialCamera(null, [...europe, oulu]).zoom).toBe(MIN_ZOOM + 1);
+    expect(cameraTarget(null, [...europe, oulu, sydney]).bounds).toEqual(
+      boundsAround(europe),
+    );
+  });
+
+  it("leaves out two far stays that stand next to each other", () => {
+    for (const pair of [
+      [oulu, at(65.02, 25.52)],
+      [oulu, oulu],
+      [sydney, at(-33.8, 151)],
+    ]) {
+      expect(cameraTarget(null, [...europe, ...pair]).bounds).toEqual(
+        boundsAround(europe),
+      );
+    }
+  });
+
+  it("leaves out no more stays than it takes", () => {
+    const gothenburg = at(57.7, 12);
+    const page = [...europe, gothenburg, oulu];
+
+    expect(cameraTarget(null, page).bounds).toEqual(
+      boundsAround([...europe, gothenburg]),
+    );
+  });
+
+  it("keeps every stay when leaving a few out brings the map no closer", () => {
+    const world = [...europe, sydney, at(-33.4, -70.7), at(35.7, 139.7)];
+
+    expect(cameraTarget(null, world).bounds).toEqual(boundsAround(world));
+  });
+
+  it("keeps every stay on a phone's map, which leaving one out brings no closer", () => {
+    const page = [...europe, at(40.4, 49.9)];
+    const phone = { width: 358, height: 590 };
+
+    expect(cameraTarget(null, page).bounds).toEqual(boundsAround(europe));
+    expect(cameraTarget(null, page, phone).bounds).toEqual(boundsAround(page));
+  });
+
+  it("frames a map larger than the assumed one as the server did", () => {
+    const page = [...europe, at(40.4, 49.9)];
+
+    expect(cameraTarget(null, page, { width: 1200, height: 900 })).toEqual(
+      cameraTarget(null, page),
+    );
+  });
+
+  it("frames a small laptop's map as the server did, and at the same zoom", () => {
+    const page = [...europe, oulu];
+    // As measured in a 1280x585 window: a 720 px screen less the browser's own bars.
+    const laptop = { width: 637, height: 451 };
+
+    expect(initialCamera(null, page, laptop)).toEqual(
+      initialCamera(null, page),
+    );
+  });
+
+  it("keeps every stay of a page that fits a closer map as it is", () => {
+    const portugal = [
+      ...Array.from({ length: 19 }, (_, index) => at(38.7, -9.1 + index / 100)),
+      at(41.2, -8.6),
+    ];
+
+    expect(cameraTarget(null, portugal).bounds).toEqual(boundsAround(portugal));
   });
 });
 
@@ -285,6 +364,43 @@ describe("fitsAtZoom", () => {
     expect(fitsAtZoom(bounds, { width: 360, height: 540 }, padding, zoom)).toBe(
       false,
     );
+  });
+});
+
+describe("holdsCamera", () => {
+  // Fits the shallowest zoom but one with a far stay left out, height the tighter side.
+  const page = [
+    ...Array.from({ length: 18 }, (_, index) =>
+      at(38 + index * 1.1, -8.6 + index * 2.3),
+    ),
+    at(65, 25.5),
+  ];
+  const camera = initialCamera(null, page);
+
+  it("stays at the server's camera in a low window, whose own fit would zoom out", () => {
+    const low = { width: 635, height: 400 };
+
+    expect(initialCamera(null, page, low).zoom).toBeLessThan(camera.zoom);
+    expect(holdsCamera(null, page, camera, low)).toBe(true);
+  });
+
+  it("lets it go once a price label no longer fits above or below", () => {
+    expect(holdsCamera(null, page, camera, { width: 635, height: 360 })).toBe(
+      false,
+    );
+  });
+
+  it("gives up none of the room beside the listings, so a phone fits its own", () => {
+    expect(holdsCamera(null, page, camera, { width: 358, height: 590 })).toBe(
+      false,
+    );
+  });
+
+  it("holds the world of an empty page, and no camera of another page", () => {
+    const size = { width: 635, height: 400 };
+
+    expect(holdsCamera(null, [], initialCamera(null, []), size)).toBe(true);
+    expect(holdsCamera(null, [at(38.7, -9.1)], camera, size)).toBe(false);
   });
 });
 
