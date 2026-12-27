@@ -1,5 +1,8 @@
 import { minutes } from "@nestjs/throttler";
 
+/** The ceiling per address on every route that does not state its own, `/docs` included. */
+export const API_WIDE = { ttl: minutes(1), limit: 120 };
+
 /**
  * The limit the public reads carry instead of the API-wide one — the three of the
  * catalogue in `ListingController` and a listing's reviews in `ReviewController` — and the

@@ -2,7 +2,7 @@ import { MailModule } from "./mail/mail.module";
 import { BullModule } from "@nestjs/bullmq";
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
-import { ThrottlerGuard, ThrottlerModule, minutes } from "@nestjs/throttler";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { SentryModule } from "@sentry/nestjs/setup";
 import { LoggerModule } from "nestjs-pino";
 import { ZodValidationPipe } from "nestjs-zod";
@@ -16,6 +16,7 @@ import { RolesGuard } from "./auth/guards/roles.guard";
 import { BookingModule } from "./booking/booking.module";
 import { loggerParams } from "./common/logging";
 import { requireRedisUrl } from "./common/redis-url";
+import { API_WIDE } from "./common/throttle";
 import { ConversationModule } from "./conversation/conversation.module";
 import { EventsModule } from "./events/events.module";
 import { HealthModule } from "./health/health.module";
@@ -40,7 +41,7 @@ import { WaitlistModule } from "./waitlist/waitlist.module";
     // 64 MB of argon2, and in ListingController it widens it for the three public reads,
     // whose address is the frontend's rather than a visitor's once they are cached there.
     ThrottlerModule.forRoot({
-      throttlers: [{ ttl: minutes(1), limit: 120 }],
+      throttlers: [API_WIDE],
     }),
     // Backs the delayed job that releases an unpaid hold. No fallback URL, the same rule
     // as the JWT secrets and DATABASE_URL: a missing REDIS_URL stops the process at boot.

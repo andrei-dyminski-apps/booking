@@ -48,3 +48,35 @@ describe("withExample", () => {
     ).toEqual([]);
   });
 });
+
+describe("the login example", () => {
+  const { DEMO_PASSWORD } = process.env;
+
+  afterEach(() => {
+    if (DEMO_PASSWORD === undefined) delete process.env.DEMO_PASSWORD;
+    else process.env.DEMO_PASSWORD = DEMO_PASSWORD;
+  });
+
+  // Read as the DTO module loads, so each case loads its own.
+  const passwordWith = (demoPassword: string): unknown => {
+    process.env.DEMO_PASSWORD = demoPassword;
+    let example: unknown;
+
+    jest.isolateModules(() => {
+      const { LoginDto } = jest.requireActual<{
+        LoginDto: { schema: z.ZodType };
+      }>("../auth/dto/auth.dto");
+      example = LoginDto.schema.meta()?.example;
+    });
+
+    return (example as { password?: unknown }).password;
+  };
+
+  it("signs in with the password the seed gave the demo accounts", () => {
+    expect(passwordWith("another-demo-password")).toBe("another-demo-password");
+  });
+
+  it("falls back to the one of .env.example while none is set", () => {
+    expect(passwordWith("")).toBe("password123");
+  });
+});

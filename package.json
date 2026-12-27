@@ -16,6 +16,7 @@
     "test:browser": "NEXT_PUBLIC_SENTRY_DSN= pnpm turbo run test:browser",
     "test:browser:stripe": "E2E_TARGET=stripe NEXT_PUBLIC_SENTRY_DSN= pnpm turbo run test:browser",
     "test:browser:live": "E2E_TARGET=live pnpm turbo run test:browser:live",
+    "test:load": "pnpm turbo run test:load",
     "railway": "scripts/railway-power.sh",
     "railway:stop": "scripts/railway-power.sh stop",
     "railway:start": "scripts/railway-power.sh start",

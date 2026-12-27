@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import type { ListingPage, ListingQuery, MapBounds } from "@repo/contracts";
 import { Button } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
+import { CatalogueCard } from "#entities/listing";
 import type { GoogleMaps } from "#shared/config";
 import { ButtonLink } from "#shared/ui";
 import { catalogueHref, type FilterValues } from "../lib/catalogue-search";
@@ -11,7 +12,6 @@ import type { MapCamera } from "../lib/map-camera";
 import { toMapListing } from "../lib/map-listing";
 import type { StaticMap } from "../lib/static-map-url";
 import { useCataloguePages } from "../lib/use-catalogue-pages";
-import { CatalogueCard } from "./catalogue-card";
 import { CatalogueItem } from "./catalogue-highlight";
 import { CatalogueLayout } from "./catalogue-layout";
 

@@ -3,7 +3,7 @@ export const SITE_NAME = "StayDesk";
 
 /** What the site says it is: the description a result shows and the shared link carries. */
 export const SITE_DESCRIPTION =
-  "Find a stay, book the nights and pay for them; hosts list rooms and get paid out. A demo built on one shared zod contract.";
+  "Find a stay, book the nights and pay for them; hosts list rooms and get paid out. A demo: payments run in test mode, so no real money moves.";
 
 /**
  * The square logo a document names the site by — the `Organization` of the JSON-LD and the

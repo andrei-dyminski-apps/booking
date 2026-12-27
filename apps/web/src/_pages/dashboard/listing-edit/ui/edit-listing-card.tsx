@@ -8,7 +8,7 @@ import { ListingFormCard } from "#features/save-listing";
 export const EditListingCard = ({ children }: { children: ReactNode }) => (
   <ListingFormCard
     title="Edit listing"
-    description="Saved through `PATCH /listings/:id`, which compares the owner of the row with the session before it writes anything."
+    description="Changes show on the listing's page as soon as you save. Stays already booked keep their price and policy."
   >
     {children}
   </ListingFormCard>

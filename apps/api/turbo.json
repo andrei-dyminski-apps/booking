@@ -3,6 +3,11 @@
   "tasks": {
     "dev": {
       "interruptible": true
+    },
+    "test:load": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": ["DOCKER_*"]
     }
   }
 }

@@ -23,8 +23,8 @@ export const RefusedSearchNotice = () => (
       </EmptyMedia>
       <EmptyTitle>This search cannot be answered</EmptyTitle>
       <EmptyDescription>
-        The messages above say what is wrong with it. Nothing was asked of the
-        API — a list beside them would read as the answer.
+        The messages above say what is wrong with it. Correct it, or take the
+        filter off.
       </EmptyDescription>
     </EmptyHeader>
   </Empty>

@@ -3,7 +3,6 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
-  useMemo,
   useRef,
   type RefObject,
 } from "react";
@@ -13,7 +12,7 @@ import { catalogueHref, type FilterValues } from "./catalogue-search";
 import {
   areaOfView,
   cameraTarget,
-  fitsAtZoom,
+  holdsCamera,
   WORLD_CENTER,
   WORLD_ZOOM,
   type MapCamera,
@@ -70,6 +69,10 @@ function showsCamera(map: google.maps.Map, camera: MapCamera): boolean {
   );
 }
 
+function sizeOf(container: HTMLElement) {
+  return { width: container.clientWidth, height: container.clientHeight };
+}
+
 function hasSize(container: HTMLElement): boolean {
   return container.clientWidth > 0 && container.clientHeight > 0;
 }
@@ -102,7 +105,6 @@ export function useCatalogueCamera({
   navigation: RefObject<CatalogueNavigation>;
 }): () => void {
   const router = useRouter();
-  const target = useMemo(() => cameraTarget(area, listings), [area, listings]);
   const fitted = useRef<{ map: google.maps.Map; key: string } | null>(null);
   const ownSearch = useRef<string | null>(null);
   // A navigation the catalogue did not start — the site menu, Back — is on its way. Until
@@ -144,6 +146,9 @@ export function useCatalogueCamera({
   }, [schedule]);
 
   useEffect(() => {
+    const targetOn = (map: google.maps.Map) =>
+      cameraTarget(area, listings, sizeOf(map.getDiv()));
+
     if (previousSearch.current !== searchHref) {
       previousSearch.current = searchHref;
       const fromThisMap = ownSearch.current === searchHref;
@@ -151,7 +156,7 @@ export function useCatalogueCamera({
 
       if (fromThisMap && map !== null && fitted.current?.map === map) {
         // A later gesture can already be in progress when this search arrives.
-        fitted.current = { map, key: target.key };
+        fitted.current = { map, key: targetOn(map).key };
         if (movement.current !== null) {
           movement.current.url = window.location.href;
         }
@@ -172,26 +177,19 @@ export function useCatalogueCamera({
     const fit = () => {
       if (!hasSize(container)) return false;
 
+      const target = targetOn(map);
       const alreadyFitted =
         fitted.current?.map === map && fitted.current.key === target.key;
       if (alreadyFitted) return true;
 
       fitted.current = { map, key: target.key };
-      // The map was created at the server's camera for this target, the one the static
+      // The map was created at the server's camera for this search, the one the static
       // picture under it was drawn at: fitting again to the measured size could move it a
       // zoom step away from the picture it replaces. Only while the measured map still
-      // holds the whole target at that zoom — the server assumed a size, and a phone's map
-      // is narrower than that.
+      // holds what the server fitted — it assumed a size, and a phone's map is narrower.
       if (
-        camera.key === target.key &&
         showsCamera(map, camera) &&
-        (target.bounds === null ||
-          fitsAtZoom(
-            target.bounds,
-            { width: container.clientWidth, height: container.clientHeight },
-            target.padding,
-            camera.zoom,
-          ))
+        holdsCamera(area, listings, camera, sizeOf(container))
       )
         return true;
       // The view already writes the area the address names — a filter, an ordering or a
@@ -215,7 +213,7 @@ export function useCatalogueCamera({
     });
     observer.observe(container);
     return () => observer.disconnect();
-  }, [map, visible, searchHref, target, camera, cancel]);
+  }, [map, visible, searchHref, area, listings, camera, cancel]);
 
   // Every committed navigation renders the page anew, and its list is a new array even at
   // the same address — a link to the catalogue from the catalogue — so that is the commit.

@@ -2,7 +2,7 @@
 
 The `booking` frontend on Next.js 16 (App Router, Turbopack, React 19), organized by **Feature-Sliced Design**.
 
-Installation, environment variables and the shared commands are described in the [repository README](../../README.md) — everything is run from the root.
+Installation is described in the [repository README](../../README.md), the environment variables in [Configuration](../../docs/configuration.md) and the shared commands in [Development](../../docs/development.md) — everything is run from the root.
 
 ```sh
 pnpm turbo run dev --filter=@repo/web

@@ -1,13 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { README_SECTIONS, README_SUBSECTIONS } from "#shared/config";
+import { README_SOURCES } from "#shared/config";
 import { diagramSvg } from "./diagram-svg";
 import { readmeSections } from "./readme-sections";
 
-const README = readFileSync(
-  new URL("../../../../../../README.md", import.meta.url),
-  "utf8",
-);
+const REPOSITORY = new URL("../../../../../../", import.meta.url);
 
 describe("readmeSections", () => {
   it("takes a section with what is nested in it and stops at the next of its level", () => {
@@ -44,22 +41,31 @@ describe("readmeSections", () => {
   });
 });
 
-// The README is edited without the site in mind: a heading renamed there would drop a
+// The files are edited without the site in mind: a heading renamed there would drop a
 // section from the page, or leave a tile of the home page pointing at nothing.
-describe("the root README", () => {
-  const sections = readmeSections(README, README_SECTIONS);
+describe("the files of the repository", () => {
+  const sections = README_SOURCES.flatMap(({ file, sections: wanted }) =>
+    readmeSections(readFileSync(new URL(file, REPOSITORY), "utf8"), wanted),
+  );
+  const ids = sections.map(({ id }) => id);
 
-  it("has every heading the site links to", () => {
-    expect(sections.map(({ id }) => id)).toEqual(
-      expect.arrayContaining([...README_SECTIONS, ...README_SUBSECTIONS]),
+  it("have every heading the page asks for", () => {
+    expect(ids).toEqual(
+      expect.arrayContaining(
+        README_SOURCES.flatMap((source) => source.sections),
+      ),
     );
   });
 
-  it("goes no deeper than the two heading levels the page draws", () => {
+  it("give the page every anchor once", () => {
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("go no deeper than the two heading levels the page draws", () => {
     expect(Math.max(...sections.map(({ level }) => level))).toBe(3);
   });
 
-  it("has only diagrams the page can draw, without a font from elsewhere", () => {
+  it("have only diagrams the page can draw, without a font from elsewhere", () => {
     const diagrams = sections.flatMap(({ body }) =>
       [...body.matchAll(/```mermaid\n([\s\S]*?)```/g)].map(([, code = ""]) =>
         diagramSvg(code),

@@ -55,6 +55,6 @@ Run `pnpm test:browser` the same way whenever a change can reach a screen — an
 
 ## Documentation
 
-When commands, environment variables or the set of packages change — update `README.md` and `CLAUDE.md` in the same change.
+When commands, environment variables or the set of packages change — update the file of `docs/` that holds them and `CLAUDE.md` in the same change.
 
-The root `README.md` is the only place for installation, environment variables and the shared commands. Package READMEs are short: purpose, a link to the root one and only what is specific to the package. Do not duplicate the shared instructions in them — those drift apart first.
+The root `README.md` is the pitch: what the project is, its architecture and decisions, how to try it and start it. Everything longer is in one file of `docs/`, listed in the README's "Documentation" table — environment variables in `docs/configuration.md`, the shared commands in `docs/development.md` — and nowhere else. A new subject goes into the file it belongs to, not back into the README. Package READMEs are short: purpose, links to those and only what is specific to the package. Do not duplicate the shared instructions in them — those drift apart first.

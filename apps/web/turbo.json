@@ -5,13 +5,18 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/README.md",
+        "$TURBO_ROOT$/docs/*.md",
         ".env*",
         "!e2e/**",
         "!playwright.config.ts"
       ]
     },
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/README.md"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/README.md",
+        "$TURBO_ROOT$/docs/*.md"
+      ]
     },
     "test:browser": {
       "dependsOn": ["^build", "build", "@repo/api#build"]

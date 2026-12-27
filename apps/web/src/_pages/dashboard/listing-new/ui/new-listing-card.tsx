@@ -8,7 +8,7 @@ import { ListingFormCard } from "#features/save-listing";
 export const NewListingCard = ({ children }: { children: ReactNode }) => (
   <ListingFormCard
     title="New listing"
-    description="The owner is taken from the session, never from the form — the API refuses a listing written in somebody else's name."
+    description="Describe the place and set a price. It goes on offer as soon as you save."
   >
     {children}
   </ListingFormCard>

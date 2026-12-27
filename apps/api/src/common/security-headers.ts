@@ -11,8 +11,8 @@ export function useSecurityHeaders(app: INestApplication): void {
     helmet({
       contentSecurityPolicy: {
         directives: {
-          // `/docs` exists only outside production, where it is plain HTTP: Safari upgrades
-          // even `localhost`, and Swagger UI's scripts would then fail to load.
+          // Locally `/docs` is plain HTTP: Safari upgrades even `localhost`, and Swagger
+          // UI's scripts would then fail to load.
           upgradeInsecureRequests: null,
         },
       },

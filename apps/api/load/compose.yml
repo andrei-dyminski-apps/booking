@@ -1,0 +1,49 @@
+# The load test's own database, cache and k6, started by `load/run.sh` and never by hand: a
+# Compose project and ports apart from the development stack's and the browser suite's, so
+# all three run side by side. The data lives in memory and goes with the containers.
+name: booking-load
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: booking
+      POSTGRES_PASSWORD: booking
+      POSTGRES_DB: booking_load
+    ports:
+      - "127.0.0.1:5434:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    # Over TCP for the reason `apps/web/e2e/compose.yml` gives.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U booking -d booking_load"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory-policy", "noeviction", "--save", ""]
+    ports:
+      - "127.0.0.1:6381:6379"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  # Behind a profile: `up` starts the two above, `run.sh` runs this one once the API answers.
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["k6"]
+    command: ["run", "/load/booking-rush.ts"]
+    environment:
+      API_ORIGIN: http://host.docker.internal:${LOAD_API_PORT:-3301}
+      K6_NO_USAGE_REPORT: "true"
+    volumes:
+      - ./:/load:ro
+    # The API runs on the host, not in this network; on Linux the name needs declaring.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

@@ -245,7 +245,7 @@ function markUuid(parameter: ParameterObject): void {
 }
 
 /**
- * The document `/docs` serves, built here so that `main.ts` and the spec that checks it
+ * The document `/docs` serves, built here so that `useApiDocs` and the spec that checks it
  * describe one document rather than two builders kept alike by hand.
  */
 export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
@@ -253,6 +253,9 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     .setTitle("Booking API")
     .setDescription(DESCRIPTION)
     .setVersion("0.0.1")
+    // Relative to the page's own address, so "Try it out" reaches the routes beside it
+    // wherever it is served: `/docs` on the API, `/api/docs` through the site's proxy.
+    .addServer(".")
     // The requirement is document-wide because the guard is: every route is protected until
     // @Public() opens it, and that decorator is what drops the requirement again.
     .addCookieAuth(

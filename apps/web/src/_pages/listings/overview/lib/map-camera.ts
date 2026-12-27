@@ -7,25 +7,118 @@ import { mapBoundsParam, type Listing, type MapBounds } from "@repo/contracts";
  */
 const MIN_HALF_SPAN = 0.015;
 
+/** The room the camera leaves around the listings, which a price label at the edge needs. */
+const LISTINGS_PADDING = 48;
+
+/** What is left of it above and below on a map lower than the server assumed: one label. */
+const LOW_MAP_PADDING = 32;
+
+/** The share of a page's listings the camera may leave out of view — see `framed`. */
+const OUTLIER_SHARE = 0.1;
+
 /**
  * A named area takes precedence. Without one, fit the points on the current page. The area
  * arrives parsed by the server, so the map's chunk carries no schema to read it again; its
  * key is the address's own spelling of it, which is what the view is compared against.
+ * `size` is the map's, once there is one to measure: it decides what `framed` leaves out.
  */
 export function cameraTarget(
   named: MapBounds | null,
   listings: Pick<Listing, "location">[],
+  size: MapSize = ASSUMED_MAP_SIZE,
 ) {
   if (named !== null) {
     return { bounds: named, padding: 0, key: mapBoundsParam(named) };
   }
 
-  const bounds = boundsAround(listings);
+  const bounds = boundsAround(framed(listings, size));
   return {
     bounds,
-    padding: 48,
+    padding: LISTINGS_PADDING,
     key: bounds === null ? "" : `listings:${mapBoundsParam(bounds)}`,
   };
+}
+
+/**
+ * The listings the camera is fitted to: all of them, unless a page so wide that it only
+ * fits the map's shallowest zoom gains a step by leaving out a few far ones — one stay in
+ * Lapland would otherwise press a page of European cities into a corner of the world, their
+ * prices on top of each other. As few as it takes are left out, `OUTLIER_SHARE` of the page
+ * at most, and of the ways to leave out that many the one the map comes closest with. They
+ * stay on the list, and on the map a pan away; one larger than `ASSUMED_MAP_SIZE` often
+ * shows them as it is. A page that fits any deeper, a search within a country, always shows
+ * every result.
+ *
+ * Every order of removal is tried rather than the best single one each time: of two stays
+ * in one far town, leaving out the first alone gains nothing.
+ *
+ * The step has to be gained on the map at hand: a phone's is narrower than the assumed one
+ * and may stay at the shallowest zoom either way, where leaving a stay out only hides it. A
+ * larger map is framed as the assumed one, which keeps it at the camera the server chose.
+ */
+function framed(
+  listings: Pick<Listing, "location">[],
+  size: MapSize,
+): Pick<Listing, "location">[] {
+  const allowed = Math.floor(listings.length * OUTLIER_SHARE);
+  const smallest = {
+    width: Math.min(size.width, ASSUMED_MAP_SIZE.width),
+    height: Math.min(size.height, ASSUMED_MAP_SIZE.height),
+  };
+  let candidates = [listings];
+
+  for (let left = 0; left <= allowed; left++) {
+    let best = listings;
+    let deepest = -Infinity;
+
+    for (const candidate of candidates) {
+      const zoom = fittedZoom(candidate, smallest);
+      if (zoom > deepest) {
+        best = candidate;
+        deepest = zoom;
+      }
+    }
+
+    if (deepest >= MIN_ZOOM + 1) return best;
+    if (left < allowed) candidates = candidates.flatMap(withoutOneAtEdge);
+  }
+
+  return listings;
+}
+
+/**
+ * The listings without one of those that hold a side of their box, for each side: leaving
+ * out any other does not shrink it. Four ways at most, so a page of 20 has 16 to lose two.
+ */
+function withoutOneAtEdge(
+  listings: Pick<Listing, "location">[],
+): Pick<Listing, "location">[][] {
+  const bounds = boundsAround(listings);
+  if (bounds === null) return [];
+
+  const { south, north, west, east } = bounds;
+  const atEdge = new Set([
+    listings.find(({ location }) => location.latitude === south),
+    listings.find(({ location }) => location.latitude === north),
+    listings.find(({ location }) => location.longitude === west),
+    listings.find(({ location }) => location.longitude === east),
+  ]);
+  // A side widened to `MIN_HALF_SPAN` has no listing on it, and none to gain from.
+  atEdge.delete(undefined);
+
+  return [...atEdge].map((listing) =>
+    listings.filter((other) => other !== listing),
+  );
+}
+
+/** The zoom, fractions included, at which the listings would exactly fill the map. */
+function fittedZoom(
+  listings: Pick<Listing, "location">[],
+  size: MapSize,
+): number {
+  const bounds = boundsAround(listings);
+
+  return bounds === null ? MAX_ZOOM : exactZoom(bounds, size, LISTINGS_PADDING);
 }
 
 /**
@@ -171,12 +264,17 @@ const MAX_ZOOM = 21;
 
 const TILE_SIZE = 256;
 
+/** A map's sides in CSS pixels. */
+type MapSize = { width: number; height: number };
+
 /**
- * The map the server fits its camera to before anything is measured: the smallest the
- * wide layout draws it, a 1024 px window beside the list. A larger map shows more around
- * the same centre and never less, so every listing the camera was fitted to stays in view.
+ * The map the server fits its camera to before anything is measured: about the smallest a
+ * laptop draws it. The width is a 1024 px window's, beside the list; the height a 720 px
+ * screen's, whose browser leaves some 585 px to the page and 451 of them to the map. A
+ * larger map shows more around the same centre and never less, so every listing the camera
+ * was fitted to stays in view. One a little lower keeps it too — see `holdsCamera`.
  */
-export const ASSUMED_MAP_SIZE = { width: 600, height: 540 };
+export const ASSUMED_MAP_SIZE: MapSize = { width: 600, height: 450 };
 
 /**
  * The side of the static picture in CSS pixels. The Static Maps API draws at most 640 px
@@ -210,9 +308,9 @@ export type MapCamera = {
 export function initialCamera(
   named: MapBounds | null,
   listings: Pick<Listing, "location">[],
-  size: { width: number; height: number } = ASSUMED_MAP_SIZE,
+  size: MapSize = ASSUMED_MAP_SIZE,
 ): MapCamera {
-  const { bounds, padding, key } = cameraTarget(named, listings);
+  const { bounds, padding, key } = cameraTarget(named, listings, size);
   if (bounds === null) return { center: WORLD_CENTER, zoom: WORLD_ZOOM, key };
 
   return {
@@ -225,23 +323,23 @@ export function initialCamera(
 /** The deepest whole zoom at which `bounds` fits `size` less `padding` on every side. */
 export function zoomToFit(
   bounds: MapBounds,
-  size: { width: number; height: number },
+  size: MapSize,
   padding = 0,
 ): number {
+  const zoom = Math.floor(exactZoom(bounds, size, padding));
+
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+}
+
+/** The zoom at which the box touches the padding on its longer side, neither rounded nor capped. */
+function exactZoom(bounds: MapBounds, size: MapSize, padding: number): number {
   const fit = (pixels: number, span: number) =>
     span > 0 ? Math.log2(Math.max(1, pixels) / (TILE_SIZE * span)) : MAX_ZOOM;
 
-  const zoom = Math.floor(
-    Math.min(
-      fit(size.width - 2 * padding, longitudeSpan(bounds)),
-      fit(
-        size.height - 2 * padding,
-        worldY(bounds.south) - worldY(bounds.north),
-      ),
-    ),
+  return Math.min(
+    fit(size.width - 2 * padding, longitudeSpan(bounds)),
+    fit(size.height - 2 * padding, worldY(bounds.south) - worldY(bounds.north)),
   );
-
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
 }
 
 /**
@@ -252,11 +350,36 @@ export function zoomToFit(
  */
 export function fitsAtZoom(
   bounds: MapBounds,
-  size: { width: number; height: number },
+  size: MapSize,
   padding: number,
   zoom: number,
 ): boolean {
   return zoomToFit(bounds, size, padding) >= zoom;
+}
+
+/**
+ * Whether a live map of `size` can stay at the server's camera, where the static picture it
+ * replaces was drawn, rather than be fitted anew and move under the pointer. A window lower
+ * than the server assumed takes the room above and below the listings first: they are all
+ * still in view there, and a zoom step out would cost more than the margin.
+ */
+export function holdsCamera(
+  named: MapBounds | null,
+  listings: Pick<Listing, "location">[],
+  camera: MapCamera,
+  size: MapSize,
+): boolean {
+  const { bounds, padding, key } = cameraTarget(named, listings);
+  if (key !== camera.key) return false;
+  if (bounds === null) return true;
+
+  const spare = Math.max(0, padding - LOW_MAP_PADDING);
+  return fitsAtZoom(
+    bounds,
+    { width: size.width, height: size.height + 2 * spare },
+    padding,
+    camera.zoom,
+  );
 }
 
 /** The box's middle in Mercator, rounded so one box writes one picture's address. */

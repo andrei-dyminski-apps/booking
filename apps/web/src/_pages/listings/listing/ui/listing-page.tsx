@@ -199,9 +199,8 @@ export const ListingPage = async ({ params }: PageProps<"/listings/[id]">) => {
           <CardHeader>
             <CardTitle>Book this listing</CardTitle>
             <CardDescription>
-              Whether the nights are free is settled by the API, inside the
-              transaction that locks this listing — the calendar beside it is
-              what it looked like a moment ago, not a promise.
+              The nights are yours once the hold goes through. Until then
+              somebody else can still take them.
             </CardDescription>
           </CardHeader>
           <CardContent>

@@ -42,7 +42,7 @@ export const LoginPage = async ({ searchParams }: PageProps<"/login">) => {
         <CardDescription>
           {demo
             ? `The demo ${demo.id} account is prefilled. Sign in to continue.`
-            : "Welcome back. Your session is a pair of httpOnly cookies — nothing is kept in this tab."}
+            : "Welcome back. Sign in to book a stay or manage your listings."}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
