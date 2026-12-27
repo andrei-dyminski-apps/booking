@@ -42,11 +42,11 @@ pnpm --filter @repo/api db:deploy     # prisma migrate deploy — production onl
 
 The deployed Railway services are stopped and started again by `pnpm railway:stop` /
 `pnpm railway:start` (`pnpm railway:status`, `pnpm railway` for a menu) — see "Deployment"
-in `README.md`. Both act on a live deployment: run them only when the user asks.
+in `docs/deployment.md`. Both act on a live deployment: run them only when the user asks.
 `pnpm db:seed:railway` reseeds the deployed database — the seed deletes every demo table
 first — so it is run only when the user asks, too. Some releases also need the deployed
 database reset before they deploy, because a migration adds a required column without a
-backfill ("Resetting the deployed database before a release" in `README.md`). That reset is
+backfill ("Resetting the deployed database before a release" in `docs/deployment.md`). That reset is
 run only when the user asks, like the seed.
 
 `pnpm --filter @repo/api push:keys` prints a VAPID key pair for Web Push — the three
@@ -97,19 +97,19 @@ Every package, `apps/api` included, inherits the shared presets from `packages/t
 
 The shape of requests and responses is described by zod schemas in `packages/contracts` — that is the single source of truth. One schema yields validation in Nest (`nestjs-zod`), types for both sides and form validation in the browser. When the data format changes, change the schema rather than the two sides separately: `pnpm check-types` immediately shows what fell out of sync.
 
-Local email goes to the Compose Mailpit inbox. The production API sends through Resend over HTTPS and records acceptance IDs and signed webhooks for background processing. Registration completes after email verification. The same outbox sends password reset and email change links. Mail environment settings, including the encryption key for pending delivery requests, DNS and recovery for suppressed addresses are in the root README.
+Local email goes to the Compose Mailpit inbox. The production API sends through Resend over HTTPS and records acceptance IDs and signed webhooks for background processing. Registration completes after email verification. The same outbox sends password reset and email change links. Mail environment settings, including the encryption key for pending delivery requests, DNS and recovery for suppressed addresses are in `docs/notifications.md` and `docs/configuration.md`.
 
 ## Environment variables
 
 The single source is the `.env` **in the repository root** (`cp .env.example .env`). There are no per-app `.env` files in `apps/*` and none should be created.
 
-The root scripts start turbo through `node --env-file-if-exists=.env`, so the variables are visible to both tasks. A new variable has to be added in three places: `.env.example`, `globalEnv` in `turbo.json`, the table in `README.md`. Otherwise turbo will not account for it in the cache hash, and the ESLint rule `turbo/no-undeclared-env-vars` will report it. Two kinds are not configuration and go into none of the three: a variable the CI runner sets itself (`CI`, `GITHUB_ACTIONS`), which goes into the task's `passThroughEnv`, and one a process writes for the processes it starts (the live target's `E2E_LIVE_STOPPED`, `E2E_LIVE_GUEST_JOINED` and `E2E_LIVE_READY`, handed from the browser suite's global setup to its workers and its teardown).
+The root scripts start turbo through `node --env-file-if-exists=.env`, so the variables are visible to both tasks. A new variable has to be added in three places: `.env.example`, `globalEnv` in `turbo.json`, the table in `docs/configuration.md`. Otherwise turbo will not account for it in the cache hash, and the ESLint rule `turbo/no-undeclared-env-vars` will report it. Two kinds are not configuration and go into none of the three: a variable the CI runner sets itself (`CI`, `GITHUB_ACTIONS`), which goes into the task's `passThroughEnv`, and one a process writes for the processes it starts (the live target's `E2E_LIVE_STOPPED`, `E2E_LIVE_GUEST_JOINED` and `E2E_LIVE_READY`, handed from the browser suite's global setup to its workers and its teardown).
 
 `.env` is in `.gitignore` — do not commit it and do not read its contents without being asked.
 
 The seed requires `DEMO_PASSWORD`. The web server reads the same value to prefill the public demo login and hides the shortcuts when it is empty; the API shows it in the login example of `/docs`. The browser suite supplies its own value to both.
 
-Set real Sentry DSNs only for deployments or explicit local verification. See "Sentry" in the root README for deployment variables and source maps.
+Set real Sentry DSNs only for deployments or explicit local verification. See "Sentry" in `docs/deployment.md` for deployment variables and source maps.
 
 ## Rules
 

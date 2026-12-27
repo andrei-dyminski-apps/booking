@@ -1,13 +1,22 @@
 import type { Metadata } from "next";
 import { ExternalLinkIcon } from "lucide-react";
 import {
-  README_SECTIONS,
+  README_SOURCES,
   REPOSITORY_URL,
   ROUTES,
   SITE_NAME,
+  type ReadmeFile,
 } from "#shared/config";
 import { ButtonLink, PageHeading } from "#shared/ui";
 import readme from "../../../../../../README.md";
+import api from "../../../../../../docs/api.md";
+import authentication from "../../../../../../docs/authentication.md";
+import bookingAndPayments from "../../../../../../docs/booking-and-payments.md";
+import catalogue from "../../../../../../docs/catalogue.md";
+import deployment from "../../../../../../docs/deployment.md";
+import development from "../../../../../../docs/development.md";
+import frontend from "../../../../../../docs/frontend.md";
+import notifications from "../../../../../../docs/notifications.md";
 import { readmeSections } from "../lib/readme-sections";
 import { ReadmeMarkdown } from "./readme-markdown";
 
@@ -20,8 +29,25 @@ export const metadata: Metadata = {
   alternates: { canonical: ROUTES.readme },
 };
 
-// The README is text of the build, so it is cut once per server and not per request.
-const SECTIONS = readmeSections(readme, README_SECTIONS);
+const TEXTS: Record<ReadmeFile, string> = {
+  "README.md": readme,
+  "docs/api.md": api,
+  "docs/authentication.md": authentication,
+  "docs/booking-and-payments.md": bookingAndPayments,
+  "docs/catalogue.md": catalogue,
+  "docs/deployment.md": deployment,
+  "docs/development.md": development,
+  "docs/frontend.md": frontend,
+  "docs/notifications.md": notifications,
+};
+
+// The files are text of the build, so they are cut once per server and not per request.
+const SECTIONS = README_SOURCES.flatMap(({ file, sections }) =>
+  readmeSections(TEXTS[file], sections).map((section) => ({
+    ...section,
+    file,
+  })),
+);
 const ANCHORS: ReadonlySet<string> = new Set(SECTIONS.map(({ id }) => id));
 
 export const ReadmePage = () => (
@@ -63,7 +89,7 @@ export const ReadmePage = () => (
       </nav>
 
       <article className="flex max-w-4xl min-w-0 flex-col gap-4 text-muted-foreground">
-        {SECTIONS.map(({ id, title, level, body }) => (
+        {SECTIONS.map(({ id, title, level, body, file }) => (
           <section key={id} className="flex flex-col gap-4">
             {level === 2 ? (
               <h2
@@ -80,7 +106,9 @@ export const ReadmePage = () => (
                 {title}
               </h3>
             )}
-            <ReadmeMarkdown anchors={ANCHORS}>{body}</ReadmeMarkdown>
+            <ReadmeMarkdown file={file} anchors={ANCHORS}>
+              {body}
+            </ReadmeMarkdown>
           </section>
         ))}
       </article>

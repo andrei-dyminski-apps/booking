@@ -1,5 +1,6 @@
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import type { ReadmeFile } from "#shared/config";
 import { ExternalLink } from "#shared/ui";
 import { diagramSvg } from "../lib/diagram-svg";
 import { readmeLink } from "../lib/readme-link";
@@ -14,23 +15,29 @@ const SCROLLER_CLASS =
 /** The Markdown of one section: its links resolved for the site, its diagrams drawn. */
 export const ReadmeMarkdown = ({
   children,
+  file,
   anchors,
 }: {
   children: string;
+  /** The file the section is from, which its relative links are resolved against. */
+  file: ReadmeFile;
   /** The headings the page holds, which decide whether an anchor stays on it. */
   anchors: ReadonlySet<string>;
 }) => (
   <Markdown
     remarkPlugins={[remarkGfm]}
-    components={{ ...COMPONENTS, a: linkWithin(anchors) }}
+    components={{ ...COMPONENTS, a: linkWithin(file, anchors) }}
   >
     {children}
   </Markdown>
 );
 
-const linkWithin = (anchors: ReadonlySet<string>): Components["a"] =>
+const linkWithin = (
+  file: ReadmeFile,
+  anchors: ReadonlySet<string>,
+): Components["a"] =>
   function ReadmeAnchorLink({ href = "", children }) {
-    const link = readmeLink(href, anchors);
+    const link = readmeLink(href, file, anchors);
 
     return link.external ? (
       <ExternalLink href={link.href} className={LINK_CLASS}>

@@ -1172,20 +1172,22 @@ penalises, and that drift is what a shared schema exists to prevent.
 
 ## The README on the site
 
-`/readme` (`_pages/readme`) renders sections of the **root `README.md`**, the one text for
-GitHub and the site; nothing of it is copied into the application.
+`/readme` (`_pages/readme`) renders sections of the **root `README.md` and of `docs/`**, the
+one text for GitHub and the site; nothing of it is copied into the application.
 
-- **Which sections** is `README_SECTIONS` in `shared/config/readme.ts`, by GitHub's anchor
-  of the heading. The home page's tiles link through `ROUTES.readmeSection`, typed by the
-  same list, and `readme-sections.spec.ts` holds every anchor to a heading of the real
-  README — so renaming a heading there fails `pnpm test`, and is fixed in that list.
-- **The file is bundled as text** by the `*.md` rule of `next.config.js` and is an input of
+- **Which sections**, of which file and in what order is `README_SOURCES` in
+  `shared/config/readme.ts`, by GitHub's anchor of the heading. The home page's tiles link
+  through `ROUTES.readmeSection`, typed by the same list, and `readme-sections.spec.ts`
+  holds every anchor to a heading of the real file, and each to one appearance on the page —
+  so renaming a heading there fails `pnpm test`, and is fixed in that list.
+- **The files are bundled as text** by the `*.md` rule of `next.config.js` and are inputs of
   `build` and `test` in `turbo.json`: an edit reaches the site with the next deployment.
-- **Links are resolved for the site** (`lib/readme-link.ts`): an anchor on the page scrolls,
+- **Links are resolved for the site** (`lib/readme-link.ts`) against the file they
+  are written in: a section the page holds scrolls, whichever file the link names,
   everything else — another site, a file of the repository, a section the page leaves out —
   opens in a new tab. GitHub strips `target` from Markdown, so the README carries none.
 - **Mermaid is drawn on the server** (`lib/diagram-svg.ts`) by `beautiful-mermaid`, which
-  knows fewer shapes than GitHub (no `[/"…"/]`); the same spec draws the README's diagrams.
+  knows fewer shapes than GitHub (no `[/"…"/]`); the same spec draws the diagrams.
 - **Images are not handled**: the sections have none. One added there needs its file served.
 
 ## Live updates

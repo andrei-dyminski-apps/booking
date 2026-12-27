@@ -135,7 +135,7 @@ rules (HTTP, the webhooks, the BullMQ jobs) and two external worlds (Postgres, S
   and the stay refunds it as before — a window as long as one call to Stripe instead of the
   whole time a payment can land late. A card authorization lapses after seven days, far
   beyond a fifteen-minute hold. The webhook endpoint has to deliver the event (the
-  Dashboard's list in `README.md`, `--events` of the `stripe` service in
+  Dashboard's list in `docs/deployment.md`, `--events` of the `stripe` service in
   `docker-compose.yml`).
 - **A cancellation is final when it is answered, and its refund follows it.**
   `DELETE /bookings/:id` calls no payment provider. A hold can be cancelled at any time, a

@@ -488,7 +488,7 @@ lapsed hold is still `PENDING_PAYMENT` even though its slot is already free.
 
 ## Where the rules are written
 
-- [`README.md`](../README.md) — endpoints, payments, authentication, roles
+- [The API](api.md), [Booking and payments](booking-and-payments.md), [Authentication and roles](authentication.md)
 - [`apps/api/CLAUDE.md`](../apps/api/CLAUDE.md) — backend conventions and the reasoning behind them
 - [`apps/web/CLAUDE.md`](../apps/web/CLAUDE.md) — frontend conventions and FSD
 - [`packages/contracts`](../packages/contracts) — the rules both sides share

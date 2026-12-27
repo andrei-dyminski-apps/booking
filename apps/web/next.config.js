@@ -12,7 +12,7 @@ const nextConfig = {
   // catalogue's hover highlight) re-renders what reads it rather than everything beneath.
   // The React Compiler rules of the ESLint preset keep the code within what it compiles.
   reactCompiler: true,
-  // `/readme` renders sections of the root README: the file is bundled as its text, so the
+  // `/readme` renders sections of the README and of `docs/`, bundled as their text, so the
   // deployed server reads nothing outside its own output.
   turbopack: { rules: { "*.md": { type: "text" } } },
   // `next start` keeps the Data Cache in `.next/cache` across restarts, so a server started

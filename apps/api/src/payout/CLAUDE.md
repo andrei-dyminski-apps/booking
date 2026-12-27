@@ -73,7 +73,7 @@ platform, and the host is paid their share by a transfer once the stay has begun
   is not active, and an Express account's onboarding cannot be finished over the API, so
   whether a transfer reaches a cross-border host is `stripe:probe-transfer`'s, run by hand
   after onboarding in the app — or on a sandbox account opened with `dashboard: "none"`,
-  which takes test data and the terms of service over the API (see `README.md`). Run that
+  which takes test data and the terms of service over the API (see `docs/development.md`). Run that
   way (2026-11-18, platform in Poland), a USD transfer reached DE, GB and CH on one
   `recipient` configuration, converted on the way in. `GET
 /payouts/account/countries` hands the list to the form, and `open` refuses any other country

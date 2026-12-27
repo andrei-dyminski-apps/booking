@@ -9,7 +9,7 @@ import { join } from "node:path";
  * sign-in of the run counts against the same address. No retries for the same reason: a
  * retry would meet the limiter still remembering the first attempt.
  *
- * Two limits matter (`README.md`, "Rate limiting"), and the limiter counts each route apart
+ * Two limits matter (`docs/authentication.md`, "Rate limiting"), and the limiter counts each route apart
  * — its bucket is the handler and the address, so `x-ratelimit-remaining` is what one
  * route has left: ten sign-ins and ten registrations a minute, and 120 requests a minute
  * on every other route. The first is counted here exactly, the two routes together — every

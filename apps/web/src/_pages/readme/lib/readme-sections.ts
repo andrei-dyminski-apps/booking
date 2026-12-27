@@ -1,6 +1,6 @@
 import GithubSlugger from "github-slugger";
 
-/** One heading of the README and the Markdown under it, up to the next heading. */
+/** One heading of a document and the Markdown under it, up to the next heading. */
 export type ReadmeSection = {
   /** The anchor GitHub gives the heading, so one fragment works on both. */
   id: string;
@@ -14,7 +14,7 @@ const HEADING = /^(#{1,6})\s+(.+?)\s*$/;
 const FENCE = /^\s*(`{3,}|~{3,})/;
 
 /**
- * Cuts the asked-for sections out of the README, each with everything nested in it, in the
+ * Cuts the asked-for sections out of a document, each with everything nested in it, in the
  * document's order.
  *
  * Every heading of the document goes through the slugger, the left out ones included:

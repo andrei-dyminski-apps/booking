@@ -7,7 +7,7 @@
  * Read on the server, on demand, and handed to the components that draw a map as a prop,
  * for the reason `stripePublishableKey` is: a `NEXT_PUBLIC_` variable is inlined at build
  * time. It is a browser key by nature — its protection is the restrictions set on it in
- * Google Cloud (referrers, APIs, quotas; README), not secrecy.
+ * Google Cloud (referrers, APIs, quotas; `docs/catalogue.md`), not secrecy.
  */
 export function googleMapsApiKey(): string | null {
   return process.env.GOOGLE_MAPS_API_KEY || null;

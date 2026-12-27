@@ -109,7 +109,7 @@ export async function holdAndPayPicked(
 
 /**
  * Stripe's card form, in the frame Stripe draws it in: the test card it authorizes straight
- * away (README, "Payments"), any future expiry and code, and a billing country — Stripe
+ * away (`docs/booking-and-payments.md`), any future expiry and code, and a billing country — Stripe
  * guesses one from where the browser is, which a machine may not tell it — whose postcode
  * box is the one it asks for. Stripe draws a second, hidden frame under the same title for
  * its own use. A declined card and 3-D Secure are the payment's edge cases and stay out.
