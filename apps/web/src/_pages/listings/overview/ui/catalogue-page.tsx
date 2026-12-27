@@ -115,7 +115,7 @@ export const CataloguePage = async ({
 
       <PageHeading
         title="Stays"
-        description="Every listing on offer. The filters live in the address bar, so a search is a link you can send."
+        description="Every place on offer. A search is a link, so you can send it to somebody."
       />
 
       <CatalogueResults

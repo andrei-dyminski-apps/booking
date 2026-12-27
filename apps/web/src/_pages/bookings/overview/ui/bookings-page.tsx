@@ -53,7 +53,7 @@ type Scope = { title: string; empty: string; lead: string };
 const SCOPE: Record<StayParty, Scope> = {
   [StayParty.GUEST]: {
     title: "Your trips",
-    lead: "Every booking you have taken, with the state the API keeps it in. The filters live in the address bar, so a search is a link you can send.",
+    lead: "Every stay you have booked, and where each one stands.",
     empty: "Nothing booked yet. The catalogue is where a stay starts.",
   },
   [StayParty.HOST]: {
@@ -65,7 +65,7 @@ const SCOPE: Record<StayParty, Scope> = {
 
 const ADMIN_SCOPE: Scope = {
   title: "All bookings",
-  lead: "Every stay on the site, in the state the API keeps it in — a page at a time, newest first.",
+  lead: "Every stay on the site and where it stands, newest first.",
   empty: "There are no bookings at all yet.",
 };
 

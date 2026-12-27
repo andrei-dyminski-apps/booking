@@ -25,8 +25,7 @@ export const NotFoundPage = () => (
       </EmptyMedia>
       <EmptyTitle>There is nothing at this address</EmptyTitle>
       <EmptyDescription>
-        The page may have been retired, or the link may name a row that no
-        longer exists.
+        The page may have been taken down, or the link may be mistyped.
       </EmptyDescription>
     </EmptyHeader>
     <EmptyContent>

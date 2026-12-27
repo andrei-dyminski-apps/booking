@@ -41,8 +41,7 @@ export const ProfilePage = async () => {
       <CardHeader>
         <CardTitle>Profile</CardTitle>
         <CardDescription>
-          Read from `/auth/me` on the server, with the session cookie of this
-          request forwarded straight to the API.
+          Your account, how you sign in and what you are notified about.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
