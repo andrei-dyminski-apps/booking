@@ -10,14 +10,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@repo/ui/components/card";
-import { ListingPlace } from "#entities/listing";
 import { ROUTES } from "#shared/config";
 import { formatMoney } from "#shared/lib";
+import { ListingPlace } from "./listing-place";
 
 /**
- * A row of the catalogue as a stranger sees it. The owner's dashboard and the admin's
- * section share a card of their own (`entities/listing`), and this is deliberately not
- * it: this one leads to the page a guest books from, that one to the form that edits it.
+ * A listing as a stranger sees it, in the catalogue and on the home page. The owner's
+ * dashboard and the admin's section share a card of their own (`ListingCard`), and this is
+ * deliberately not it: this one leads to the page a guest books from, that one to the form
+ * that edits it.
  *
  * The whole card is the link, and it is drawn that way with one anchor stretched over it
  * (`after:absolute`) rather than by wrapping the card in an `<a>`. That keeps one link

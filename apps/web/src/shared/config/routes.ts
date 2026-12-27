@@ -68,6 +68,8 @@ export const ROUTES = {
   adminUsers: "/admin/users",
   notifications: "/notifications",
   readme: "/readme",
+  /** The API's own page (`/docs`), through the BFF: not a route of this application. */
+  apiDocs: "/api/docs",
   readmeSection: (anchor: ReadmeAnchor) => `/readme#${anchor}`,
 } as const;
 

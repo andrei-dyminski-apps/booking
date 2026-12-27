@@ -54,6 +54,9 @@ contract's Vitest suite and the frontend's own specs, so none of them belongs he
       description, price and availability calendar — and, wanting to book or to write to the
       host, is offered to sign in, and once signed in arrives back on that listing.
       _Every target. Cheap._
+- [x] **Search from the home page.** A visitor who has not signed in fills in a city, dates
+      and a number of guests on the home page and lands in the catalogue on the stays that
+      match, the search in its address. _Hermetic only. Cheap._
 - [x] **How it is built.** From a tile of the home page a visitor lands on the section of
       `/readme` it is about, and moves to another one through the page's contents.
       _Hermetic only. Cheap._

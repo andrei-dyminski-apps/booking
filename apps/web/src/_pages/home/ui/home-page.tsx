@@ -1,25 +1,17 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import {
-  ActivityIcon,
   ArrowRightIcon,
-  BanknoteIcon,
-  BellRingIcon,
   BracesIcon,
   CreditCardIcon,
   ExternalLinkIcon,
   FlaskConicalIcon,
-  GaugeIcon,
   KeyRoundIcon,
-  LayersIcon,
-  MapIcon,
-  RadioIcon,
-  RocketIcon,
-  SearchIcon,
   ShieldCheckIcon,
   TimerResetIcon,
   type LucideIcon,
 } from "lucide-react";
-import { ActorKind } from "@repo/contracts";
+import { ActorKind, earliestToday } from "@repo/contracts";
 import {
   Card,
   CardContent,
@@ -37,7 +29,9 @@ import {
 } from "#shared/config";
 import { singleParam } from "#shared/lib";
 import { ButtonLink } from "#shared/ui";
+import { LatestListings, LatestListingsSkeleton } from "./latest-listings";
 import { RetireDevicePush } from "./retire-device-push";
+import { StaySearch } from "./stay-search";
 
 export const HomePage = async ({ searchParams }: PageProps<"/">) => {
   const user = await currentUser();
@@ -69,23 +63,31 @@ export const HomePage = async ({ searchParams }: PageProps<"/">) => {
           </p>
         </div>
 
+        <StaySearch earliest={earliestToday()} />
+
         {user === null && process.env.DEMO_PASSWORD && (
-          <div className="flex w-full gap-3 max-sm:flex-col">
-            <ButtonLink href={ROUTES.demoLogin(ActorKind.GUEST)} size="lg">
-              Sign in as demo guest
-              <ArrowRightIcon />
-            </ButtonLink>
-            <ButtonLink href={ROUTES.demoLogin(ActorKind.HOST)} size="lg">
-              Sign in as demo host
-              <ArrowRightIcon />
-            </ButtonLink>
-            <ButtonLink href={ROUTES.demoLogin(ActorKind.ADMIN)} size="lg">
-              Sign in as demo admin
-              <ArrowRightIcon />
-            </ButtonLink>
+          <div className="flex w-full flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
+            <p className="text-sm text-muted-foreground">
+              Or look around with a demo account:
+            </p>
+            {DEMO_ACCOUNTS.map(({ kind, label }) => (
+              <ButtonLink
+                key={kind}
+                href={ROUTES.demoLogin(kind)}
+                variant="outline"
+              >
+                {label}
+                <ArrowRightIcon />
+              </ButtonLink>
+            ))}
           </div>
         )}
       </section>
+
+      {/* Streamed after the page: the search does not wait for the listings. */}
+      <Suspense fallback={<LatestListingsSkeleton />}>
+        <LatestListings />
+      </Suspense>
 
       <section
         aria-labelledby="highlights-heading"
@@ -96,15 +98,31 @@ export const HomePage = async ({ searchParams }: PageProps<"/">) => {
             id="highlights-heading"
             className="text-xl font-semibold tracking-tight sm:text-2xl"
           >
-            Under the hood, click for details
+            Under the hood
           </h2>
-          <ButtonLink href={REPOSITORY_URL} variant="outline">
-            Source on GitHub
-            <ExternalLinkIcon />
-          </ButtonLink>
+          <div className="flex flex-wrap gap-3">
+            <ButtonLink href={ROUTES.readme} variant="outline">
+              How it is built
+              <ArrowRightIcon />
+            </ButtonLink>
+            <ButtonLink
+              href={ROUTES.apiDocs}
+              target="_blank"
+              prefetch={false}
+              variant="outline"
+            >
+              API docs
+              <ExternalLinkIcon aria-hidden />
+              <span className="sr-only"> (opens in a new tab)</span>
+            </ButtonLink>
+            <ButtonLink href={REPOSITORY_URL} variant="outline">
+              Source on GitHub
+              <ExternalLinkIcon />
+            </ButtonLink>
+          </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {HIGHLIGHTS.map(({ title, description, section, icon: Icon }) => (
             <Link
               key={title}
@@ -133,6 +151,13 @@ export const HomePage = async ({ searchParams }: PageProps<"/">) => {
   );
 };
 
+const DEMO_ACCOUNTS = [
+  { kind: ActorKind.GUEST, label: "Sign in as demo guest" },
+  { kind: ActorKind.HOST, label: "Sign in as demo host" },
+  { kind: ActorKind.ADMIN, label: "Sign in as demo admin" },
+];
+
+/** The few decisions worth a visitor's first minute; the rest are a link away on `/readme`. */
 const HIGHLIGHTS: {
   title: string;
   description: string;
@@ -143,106 +168,43 @@ const HIGHLIGHTS: {
   {
     title: "No double bookings",
     description:
-      "A row lock queues competing holds, an EXCLUDE constraint over the date range makes overlapping stays unwritable, and a BullMQ job releases an unpaid hold on time.",
+      "A row lock queues competing holds, and a Postgres constraint over the dates makes overlapping stays impossible to write.",
     section: "concurrent-booking",
     icon: ShieldCheckIcon,
   },
   {
-    title: "Authorize, then capture",
+    title: "Payments that survive failure",
     description:
-      "The 15-minute hold is a Stripe authorization captured on confirmation; signed webhooks land in an inbox that an idempotent worker drains with backoff.",
+      "Stripe authorizes first and captures on confirmation. Signed webhooks land in an inbox, and hosts are paid through Connect.",
     section: "payments",
     icon: CreditCardIcon,
   },
   {
-    title: "Payouts through Connect",
-    description:
-      "Hosts are paid through Stripe Connect once a stay begins, with the fees they owe withheld, and refunds follow a cancellation policy frozen onto each stay.",
-    section: "payments",
-    icon: BanknoteIcon,
-  },
-  {
     title: "Leases instead of locks",
     description:
-      "Work that calls Stripe holds a per-booking lease on the database clock, renewed every third of its term, so a slow provider never pins a pool connection and a crashed worker cannot hold a stay for good.",
+      "A call to Stripe holds a lease on the booking, not a database connection, so a slow provider or a crashed worker blocks nobody.",
     section: "leases",
     icon: TimerResetIcon,
   },
   {
     title: "One contract, two sides",
     description:
-      "Zod schemas validate requests in Nest, parse responses and forms in Next, hold the price and refund rules both sides compute with, and brand money as whole cents.",
+      "The same Zod schemas validate requests in NestJS, parse responses and forms in Next.js, and hold the price and refund rules.",
     section: "api-contract",
     icon: BracesIcon,
   },
   {
     title: "Rotating sessions",
     description:
-      "argon2id and a JWT pair in httpOnly cookies, re-issued by a same-origin BFF proxy; reusing a burned refresh token revokes its whole family.",
+      "Tokens live in httpOnly cookies behind a same-origin proxy. Reusing a spent refresh token revokes the whole family.",
     section: "authentication",
     icon: KeyRoundIcon,
   },
   {
-    title: "Live notifications",
+    title: "Tested end to end",
     description:
-      "One Server-Sent Events stream per browser, shared between its tabs, fanned out across API instances through Redis pub/sub and self-correcting on every event.",
-    section: "notifications-and-the-event-stream",
-    icon: RadioIcon,
-  },
-  {
-    title: "Push and mail outboxes",
-    description:
-      "Push and email leave through Postgres outboxes with retries; a push shows its text only to the account it was sent to, mail keeps one idempotency key, waits out a Resend quota and takes replies by email, and the site installs as a PWA.",
-    section: "push-notifications-and-the-installed-app",
-    icon: BellRingIcon,
-  },
-  {
-    title: "Feature-sliced frontend",
-    description:
-      "Next.js 16 App Router laid out by Feature-Sliced Design and checked by Steiger, forms on react-hook-form posting to Server Actions, a shadcn design system as its own package.",
-    section: "interface",
-    icon: LayersIcon,
-  },
-  {
-    title: "A catalogue worth linking",
-    description:
-      "Filters live in the URL, pages are keyset rather than offset, server renders are cached and tagged, and JSON-LD with a sitemap is there for crawlers.",
-    section: "the-catalogue",
-    icon: SearchIcon,
-  },
-  {
-    title: "Search by the map",
-    description:
-      "Prices as markers on a Google map that searches as it pans, the area written into the URL on a coarse grid so nearby visitors share a cached answer; a listing shows a circle rather than its address, and the form finds one through Places.",
-    section: "setting-up-the-maps-key",
-    icon: MapIcon,
-  },
-  {
-    title: "100 across Lighthouse",
-    description:
-      "This page and the catalogue score 100 for performance, accessibility, best practices and SEO on mobile and desktop: rendered on the server, system fonts, no layout shift, the map loaded only once it is on the screen.",
-    section: "performance",
-    icon: GaugeIcon,
-  },
-  {
-    title: "Tested on three targets",
-    description:
-      "Unit specs, API e2e on real Postgres and Redis, and a Playwright suite on a hermetic Docker stack run in CI on every push; the same scenarios also run against the Stripe sandbox and, on a schedule, the live demo.",
+      "API specs run on real Postgres and Redis, and Playwright drives the whole site in CI, against Stripe's sandbox and on the live demo.",
     section: "continuous-integration",
     icon: FlaskConicalIcon,
-  },
-  {
-    title: "Shipped as code",
-    description:
-      "The web deploys to Vercel and the API to Railway from a TypeScript config, in neighbouring regions; migrations run before a new instance starts, and a health check keeps the old one serving until Postgres and Redis answer.",
-    section: "deployment",
-    icon: RocketIcon,
-  },
-  {
-    title: "Errors seen, data kept",
-    description:
-      "Sentry on both sides: browser events tunnelled through the site's own origin under its CSP, one request id joining the Vercel and Railway logs, request and user data dropped before sending, source maps uploaded on deploy.",
-    section: "sentry",
-    icon: ActivityIcon,
   },
 ];
