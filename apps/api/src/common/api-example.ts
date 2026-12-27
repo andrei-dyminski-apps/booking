@@ -14,13 +14,42 @@ export const withExample = <Schema extends z.ZodType>(
   example: z.input<Schema>,
 ): Schema => schema.meta({ example });
 
-/**
- * A day `days` from today, so an example stay is always one the API would take. Read when
- * the DTO module loads, which is a process start — a long-running dev server offers the
- * days of its own start until it restarts; /docs exists only in development.
- */
-export const exampleDay = (days: number): string =>
+const dayFromToday = (days: number): string =>
   toIsoDate(addDays(new Date(), days, { in: tz("UTC") }));
+
+/** Every day `exampleDay` handed out, by how far from today it was meant to be. */
+const EXAMPLE_DAYS = new Map<string, number>();
+
+/**
+ * A day `days` from today, so an example stay is one the API would take. Read once, when the
+ * DTO module loads; a process runs for longer than that stays true, so /docs passes its
+ * examples through `withDaysFromToday` before it serves them.
+ */
+export const exampleDay = (days: number): string => {
+  const day = dayFromToday(days);
+
+  EXAMPLE_DAYS.set(day, days);
+
+  return day;
+};
+
+/** An example body with its `exampleDay`s counted from today again, the rest as it is. */
+export const withDaysFromToday = (example: object): object =>
+  Object.fromEntries(
+    Object.entries(example).map(([key, value]: [string, unknown]) => {
+      const days =
+        typeof value === "string" ? EXAMPLE_DAYS.get(value) : undefined;
+
+      return [key, days === undefined ? value : dayFromToday(days)];
+    }),
+  );
+
+/**
+ * The password of the demo accounts, for an example that signs in as one: the value the seed
+ * gives them here, which the site's own demo sign-in shows as well. Without one set it is
+ * that of `.env.example`.
+ */
+export const EXAMPLE_DEMO_PASSWORD = process.env.DEMO_PASSWORD || "password123";
 
 /** Ids in an example name no row; "Try it out" answers `404` until a real one is pasted. */
 export const EXAMPLE_ID = {

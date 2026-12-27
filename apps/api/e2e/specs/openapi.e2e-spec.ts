@@ -37,6 +37,7 @@ type Operation = {
  */
 type SecurityView = {
   security?: unknown[];
+  servers?: { url: string }[];
   tags?: { name: string }[];
   paths: Record<string, Record<string, Operation>>;
   components?: { schemas?: Record<string, { example?: unknown }> };
@@ -342,6 +343,10 @@ describe("OpenAPI document (e2e)", () => {
     expect(
       operation("/payment-events/{id}/retry", "post").responses?.["400"],
     ).toBeUndefined();
+  });
+
+  it("names a server relative to the page, so it can be tried through the site's proxy", () => {
+    expect(document.servers).toEqual([expect.objectContaining({ url: "." })]);
   });
 
   it("offers an example on every request body", () => {

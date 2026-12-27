@@ -13,7 +13,7 @@ import {
   passwordResetTokenSchema,
   userSchema,
 } from "@repo/contracts";
-import { withExample } from "../../common/api-example";
+import { EXAMPLE_DEMO_PASSWORD, withExample } from "../../common/api-example";
 
 /**
  * Nest needs a class as the runtime metatype of the parameter — the schemas themselves
@@ -61,7 +61,7 @@ export class ResetPasswordDto extends createZodDto(
 export class RequestEmailChangeDto extends createZodDto(
   withExample(requestEmailChangeSchema, {
     email: "ada@example.net",
-    password: "password123",
+    password: EXAMPLE_DEMO_PASSWORD,
   }),
 ) {}
 export class ConfirmEmailChangeDto extends createZodDto(
@@ -72,7 +72,7 @@ export class LoginDto extends createZodDto(
   // A demo login the seed writes, so "Try it out" signs in on a seeded database.
   withExample(loginSchema, {
     email: "guest@example.com",
-    password: "password123",
+    password: EXAMPLE_DEMO_PASSWORD,
   }),
 ) {}
 

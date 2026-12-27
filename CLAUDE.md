@@ -104,7 +104,7 @@ The root scripts start turbo through `node --env-file-if-exists=.env`, so the va
 
 `.env` is in `.gitignore` — do not commit it and do not read its contents without being asked.
 
-The seed requires `DEMO_PASSWORD`. The web server reads the same value to prefill the public demo login and hides the shortcuts when it is empty. The browser suite supplies its own value to both.
+The seed requires `DEMO_PASSWORD`. The web server reads the same value to prefill the public demo login and hides the shortcuts when it is empty; the API shows it in the login example of `/docs`. The browser suite supplies its own value to both.
 
 Set real Sentry DSNs only for deployments or explicit local verification. See "Sentry" in the root README for deployment variables and source maps.
 

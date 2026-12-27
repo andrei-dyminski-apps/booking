@@ -2,15 +2,14 @@ import "./instrument";
 import * as Sentry from "@sentry/nestjs";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import { SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
+import { useApiDocs } from "./common/api-docs";
 import { useBodyParsers } from "./common/body-parsers";
 import {
   assertConnectionUrlsMatchCompose,
   ConnectionEnvironmentError,
 } from "./common/env-consistency";
 import { nestLogger, theLogger, useRequestLog } from "./common/logging";
-import { createOpenApiDocument } from "./common/openapi";
 import { useSecurityHeaders } from "./common/security-headers";
 
 async function bootstrap() {
@@ -51,10 +50,7 @@ async function bootstrap() {
     app.set("trust proxy", trustedProxies);
   }
 
-  // /docs describes the whole API surface, so it stays out of production.
-  if (process.env.NODE_ENV !== "production") {
-    SwaggerModule.setup("docs", app, createOpenApiDocument(app));
-  }
+  useApiDocs(app);
 
   const origins = (
     process.env.WEB_ORIGIN ?? `http://localhost:${process.env.WEB_PORT ?? 3000}`
