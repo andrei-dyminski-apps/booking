@@ -37,7 +37,7 @@ The database is PostgreSQL from `docker-compose.yml` in the root (`docker compos
 ```sh
 pnpm --filter @repo/api db:migrate    # prisma migrate dev — schema only
 pnpm db:seed                          # demo data (Prisma 7 never seeds automatically); wipes the demo tables first
-pnpm photos:seed                      # the demo's pictures into the bucket of STORAGE_*, once per bucket, before db:seed
+pnpm photos:seed <folder>             # the demo's pictures into the bucket of STORAGE_*, once per bucket, before db:seed
 pnpm --filter @repo/api db:deploy     # prisma migrate deploy — production only, applies committed migrations
 ```
 
@@ -110,7 +110,7 @@ The root scripts start turbo through `node --env-file-if-exists=.env`, so the va
 
 The seed requires `DEMO_PASSWORD`. The web server reads the same value to prefill the public demo login and hides the shortcuts when it is empty; the API shows it in the login example of `/docs`. The browser suite supplies its own value to both.
 
-The photos of listings live in the bucket the `STORAGE_*` variables name — locally the `storage` container of `docker-compose.yml`, deployed a private S3 bucket ("The bucket for photos" in `docs/deployment.md`). All four empty means no photos anywhere. `pnpm photos:seed` writes to that bucket and downloads from Wikimedia Commons, so against anything but the local container it is run only when the user asks.
+The photos of listings live in the bucket the `STORAGE_*` variables name — locally the `storage` container of `docker-compose.yml`, deployed a private S3 bucket ("The bucket for photos" in `docs/deployment.md`). All four empty means no photos anywhere. `pnpm photos:seed` reads the pictures from a folder it is given and writes to that bucket, so against anything but the local container it is run only when the user asks.
 
 Set real Sentry DSNs only for deployments or explicit local verification. See "Sentry" in `docs/deployment.md` for deployment variables and source maps.
 

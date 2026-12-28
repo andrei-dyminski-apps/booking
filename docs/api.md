@@ -65,7 +65,7 @@ of the catalogue and a listing's reviews is behind the global `JwtAuthGuard` and
 | `PATCH`  | `/listings/:id/photos/order`       | the photos' ids in their new order; owner or ADMIN, `409` — not the photos the listing has                      |
 | `POST`   | `/photos/:id/uploaded`             | the file is in the bucket, prepare it, `204`; owner or ADMIN                                                    |
 | `DELETE` | `/photos/:id`                      | remove a photo, `204`; owner or ADMIN                                                                           |
-| `GET`    | `/photos/:id/:file`                | a prepared photo, `480`, `960` or `1600` wide, `.avif` or `.webp`; `404` until it is ready; public              |
+| `GET`    | `/photos/:id/:file`                | a prepared photo, `480`, `960`, `1600` or `2880` wide, `.avif` or `.webp`; `404` until it is ready; public      |
 | `GET`    | `/bookings`                        | one page of the stays the caller may see: `side`, filters, an ordering and a cursor                             |
 | `GET`    | `/bookings/stuck`                  | the stays whose owed refund or payout stopped retrying, by `kind` (`refund` or `payout`), a cursor; ADMIN only  |
 | `GET`    | `/bookings/:id`                    | a single booking; the guest, the host or an admin; the check-in address to the guest once confirmed             |

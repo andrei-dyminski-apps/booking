@@ -509,6 +509,16 @@ other browsers are following. Behind the proxy the question does not arise.
   save past `LISTING_CHANGED`.
 - **Cards show covers together or not at all** (`coversOf`): one cover in the list gives every
   card the box, and a deployment without photos keeps the cards it had.
+- **The viewer of a listing's photos is a carousel, the page around it is not.** The row a
+  phone swipes and the grid of a wide screen are CSS; `photo-carousel.tsx` is the one user of
+  `@repo/ui/components/carousel` (Embla), and its script is asked for once the pointer or the
+  focus reaches the photos. The viewer around it is in the page's bundle and works without it,
+  a photo at a time by the buttons and the arrow keys, so a slow or failed load costs only the
+  swipe. That is why it is a plain `import()` and not `next/dynamic`, which throws a failed
+  load at the error boundary and never tries it again. Every slide is in the document, and `preload` of `ListingPhoto` fetches the
+  two beside the current one: a lazy picture outside the frame is not loaded until it is
+  turned to. While the page is pinched in, `watchDrag` refuses the drag and `touch-action` lets
+  one finger move across the photo: either alone leaves the zoomed photo stuck.
 
 ## The session
 
@@ -1924,7 +1934,7 @@ The lint is two tools in one script, and both have to pass:
   rejects duplicates, conflicts, unknown classes and deprecated or non-canonical spellings,
   and `pnpm lint:fix` repairs the ordering and spelling. Generated shadcn files are subject to
   it too, so run `pnpm lint:fix` after `shadcn add`. A class that is a hook rather than a
-  utility (Sonner's `toaster`) goes into the `ignore` of `no-unknown-classes` there, not
+  utility (Sonner's `toaster`, `dark`) goes into the `ignore` of `no-unknown-classes` there, not
   into an inline disable. Line wrapping of class lists is off on purpose.
 - **Steiger** (`steiger.config.js`) owns the architecture entirely: the layer boundaries
   above, cross-imports between sibling slices, sidesteps of a public API, and the shape of

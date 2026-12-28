@@ -8,14 +8,16 @@ import { photoSrcSet } from "../lib/photo-sources";
  * behind, which the page already holds.
  *
  * `sizes` is how wide the box is drawn, screen by screen — what the browser picks one of
- * the widths by. `priority` is for the one picture a screen opens on; every other waits
- * until it is scrolled to. Not `next/image`: the widths are made already, once, by the API.
+ * the widths by. `priority` is for the one picture a screen opens on, `preload` for one
+ * about to be turned to; every other waits until it is scrolled to. Not `next/image`: the
+ * widths are made already, once, by the API.
  */
 export const ListingPhoto = ({
   photo,
   alt,
   sizes,
   priority = false,
+  preload = false,
   fit = "cover",
   draggable,
   className,
@@ -24,7 +26,8 @@ export const ListingPhoto = ({
   alt: string;
   sizes: string;
   priority?: boolean;
-  /** `contain` shows the whole of it, where the box is not the photo's shape. */
+  preload?: boolean;
+  /** `contain` shows the whole of it in a box of another shape, and never larger than it is. */
   fit?: "cover" | "contain";
   /** `false` where the box itself is dragged: a picture dragged by itself carries its file. */
   draggable?: boolean;
@@ -46,7 +49,7 @@ export const ListingPhoto = ({
       width={photo.width}
       height={photo.height}
       // Before `src`, which starts the download as soon as it is set.
-      loading={priority ? "eager" : "lazy"}
+      loading={priority || preload ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : undefined}
       decoding="async"
       draggable={draggable}
@@ -54,7 +57,7 @@ export const ListingPhoto = ({
       style={
         fit === "cover"
           ? { backgroundImage: `url(${photo.placeholder})` }
-          : undefined
+          : { maxWidth: photo.width, maxHeight: photo.height }
       }
       className={cn(
         "size-full bg-cover bg-center",

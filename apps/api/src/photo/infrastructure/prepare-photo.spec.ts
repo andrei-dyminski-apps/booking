@@ -159,10 +159,10 @@ describe("preparePhoto", () => {
   });
 
   it("refuses an interlaced picture whose 16 bits a channel unpack into twice the memory", async () => {
-    // 27 megapixels, well under the limit.
+    // 13.5 megapixels, well under the limit.
     const picture = (progressive: boolean): Promise<Buffer> =>
       sharp({
-        create: { width: 6_000, height: 4_500, channels: 4, background: "red" },
+        create: { width: 4_500, height: 3_000, channels: 4, background: "red" },
       })
         .toColourspace("rgb16")
         .png({ progressive })
@@ -173,8 +173,8 @@ describe("preparePhoto", () => {
     );
     // Not interlaced, it is decoded row by row, and its depth costs nothing.
     await expect(preparePhoto(await picture(false))).resolves.toMatchObject({
-      width: 6_000,
-      height: 4_500,
+      width: 4_500,
+      height: 3_000,
     });
   }, 30_000);
 
@@ -182,7 +182,7 @@ describe("preparePhoto", () => {
     // Both encoders refuse a side past 16,383 pixels.
     { width: 1_000, height: 20_000, served: { width: 200, height: 4_000 } },
     // Neither refuses this one, which takes them half a gigabyte.
-    { width: 1_600, height: 16_000, served: { width: 400, height: 4_000 } },
+    { width: 1_500, height: 16_000, served: { width: 375, height: 4_000 } },
     { width: 10, height: 12_000, served: { width: 3, height: 4_000 } },
   ])(
     "shrinks a strip of $width by $height to a height it can be served at",
@@ -206,14 +206,36 @@ describe("preparePhoto", () => {
 
   it("states the size of a photo as tall as a phone's screen as it was", async () => {
     const portrait = await sharp({
-      create: { width: 3_000, height: 4_500, channels: 3, background: "red" },
+      create: { width: 1_290, height: 2_796, channels: 3, background: "red" },
     })
       .jpeg()
       .toBuffer();
 
     await expect(preparePhoto(portrait)).resolves.toMatchObject({
-      width: 3_000,
-      height: 4_500,
+      width: 1_290,
+      height: 2_796,
     });
   });
+
+  it.each([
+    // The widest variant is served whole, so the photo keeps the size it came in.
+    { width: 4_000, height: 3_000, stated: 4_000, widest: 2_880 },
+    // Upright it would hold twice the pixels: narrower, and stated as narrow as it is.
+    { width: 3_000, height: 4_500, stated: 2_065, widest: 2_065 },
+  ])(
+    "keeps the largest variant of $width by $height within its pixels",
+    async ({ width, height, stated, widest }) => {
+      const photo = await preparePhoto(
+        await sharp({
+          create: { width, height, channels: 3, background: "red" },
+        })
+          .jpeg()
+          .toBuffer(),
+      );
+      const largest = photo.variants.at(-1);
+
+      expect(photo.width).toBe(stated);
+      expect((await sharp(largest?.body).metadata()).width).toBe(widest);
+    },
+  );
 });

@@ -141,7 +141,17 @@ Turning photos on takes three steps after a release that has them:
 
 1. On the Railway API service set `STORAGE_BUCKET`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY` — all four, or the API does not start.
 2. On Vercel set `STORAGE_UPLOAD_ORIGIN` to `https://<bucket>.s3.us-east-1.amazonaws.com`, for the previews too, and redeploy. Without it the form offers no upload, since the browser would refuse to send one.
-3. Put the demo's pictures into the bucket once, with the four `STORAGE_*` variables of the deployment in the environment and `STORAGE_ENDPOINT` empty: `pnpm photos:seed`. Then `pnpm db:seed:railway` (below) writes the rows that show them.
+3. Put the demo's pictures into the bucket once, with the four `STORAGE_*` variables of the deployment in the environment and `STORAGE_ENDPOINT` empty: `pnpm photos:seed <folder>`. Then `pnpm db:seed:railway` (below) writes the rows that show them.
+
+### A release that adds a photo width
+
+A photo's files are made once, from an original that is then deleted, so a width added to `PHOTO_WIDTHS` is missing for every photo already prepared, and such a photo shows as broken wherever a browser picks that width. The release that adds 2880 is the first of that kind. Since the deployment holds demo data only, the photos are replaced rather than converted:
+
+1. From the release's checkout, run `pnpm photos:seed <folder>` as in step 3 above. It may be done before the deploy. It skips the pictures the bucket's `photos/seed-index.json` names: the release that adds 2880 changes every picture of the demo, so all of them are put, but a width added over the same pictures needs that file deleted from the bucket first.
+2. Deploy the release.
+3. Run `pnpm db:seed:railway` (below). It deletes every listing with its photos, visitors' uploads included, and writes rows for the new pictures.
+
+Between steps 2 and 3 the old photos are broken on wide and retina screens. A local bucket and database need steps 1 and 3 too, the last as `pnpm db:seed`.
 
 ### Seeding the deployed database
 

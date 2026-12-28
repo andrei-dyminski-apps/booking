@@ -30,7 +30,7 @@ On a phone the list and the map take turns behind one button, and a listing read
 ## What it does
 
 - **Catalogue and listings.** A keyset-paged, filtered and ordered catalogue; a nightly price that is a default plus weekday and date exceptions; a calendar of the nights already held; JSON-LD, a sitemap and `noindex` rules so a crawler reads it the way a person does.
-- **Photos.** Uploaded from the browser straight to a private bucket, re-encoded by a worker into three widths without the metadata a phone writes, served from the site's own address.
+- **Photos.** Uploaded from the browser straight to a private bucket, re-encoded by a worker into four widths without the metadata a phone writes, served from the site's own address.
 - **Booking and payment.** A fifteen-minute hold, paid through Stripe Elements; the hold is an authorization and the stay is captured when it is confirmed. A waitlist for nights somebody else holds.
 - **Cancellation and refunds.** A policy frozen onto each stay, host cancellations with a fee, ending a stay early for the unused nights, a partial refund by an admin, a non-refundable rate for a discount.
 - **Hosts.** Payouts through Stripe Connect once the stay has begun, with the fees a host owes withheld from them.

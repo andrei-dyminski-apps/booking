@@ -37,7 +37,7 @@ Database (`apps/api`, Prisma 7; the CLI picks up the root `.env` itself through 
 ```sh
 pnpm --filter @repo/api db:migrate    # create/apply migrations (dev)
 pnpm db:seed                          # load demo data (shortcut for `pnpm --filter @repo/api db:seed`, run from the root)
-pnpm photos:seed                      # put the demo's pictures into the bucket, once per bucket, before db:seed
+pnpm photos:seed <folder>             # put the demo's pictures into the bucket, once per bucket, before db:seed
 pnpm --filter @repo/api db:generate   # regenerate the client (also runs in postinstall)
 pnpm --filter @repo/api db:deploy     # apply committed migrations (production; never `migrate dev`)
 ```
@@ -93,17 +93,17 @@ In `apps/web` the same script runs [Steiger](https://github.com/feature-sliced/s
 
 Locally the bucket is a container, `storage` of `docker-compose.yml`: [RustFS](https://rustfs.com), which speaks S3's API on port 9000 and creates its two buckets at start — `staydesk-photos-local` for the running application and `staydesk-photos-test` for the e2e specs. The values of `.env.example` name it. How a photo travels is in [Photos of listings](catalogue.md#photos-of-listings).
 
-A photo is prepared inside the API's own process, one at a time, with libvips held to one thread. What that takes, measured on 2026-12-27 on files at both limits of the contract (about 50 megapixels, the process at about 154 MB before the first):
+A photo is prepared inside the API's own process, one at a time, with libvips held to one thread. What that takes, measured on 2026-12-28 on files of about 25 megapixels, each in a process of its own at about 95 MB before it:
 
-| File                     | Peak memory | Time      |
-| ------------------------ | ----------- | --------- |
-| JPEG                     | 263 MB      | 0.5–1.0 s |
-| JPEG, turned by its EXIF | 294 MB      | 0.5–1.0 s |
-| Progressive JPEG         | 323 MB      | 0.5–1.0 s |
-| PNG                      | 344 MB      | 0.5–1.0 s |
-| Interlaced PNG           | 406 MB      | 0.5–1.0 s |
+| File                     | Peak memory | Time  |
+| ------------------------ | ----------- | ----- |
+| JPEG                     | 364 MB      | 3.6 s |
+| JPEG, turned by its EXIF | 372 MB      | 4.6 s |
+| Progressive JPEG         | 369 MB      | 3.7 s |
+| PNG                      | 426 MB      | 3.7 s |
+| Interlaced PNG           | 456 MB      | 3.8 s |
 
-So the worst file adds about 250 MB for a second, over the 190 MB the deployed API runs in. Three bounds hold that figure: `MAX_PHOTO_PIXELS`; what an interlaced picture may unpack into, since 16 bits a channel double it (refused past about 25 megapixels with four channels, where it adds the same 250 MB, and not refused it added 470 MB); and the height of the largest variant, 4,000 pixels, since encoding takes as much as the variant is large (a strip of 1600 × 16000 adds about 120 MB, and took about 590 MB unbounded). Raising any of them, or the queue's concurrency of one, means measuring again.
+So the worst file adds about 360 MB for a few seconds, over the 190 MB the deployed API runs in. Four bounds hold that figure: `MAX_PHOTO_PIXELS`; what an interlaced picture may unpack into, since 16 bits a channel double it (refused past about 12 megapixels with four channels); and the height and the area of the largest variant, 4,000 pixels and 6.4 megapixels, since encoding takes as much as the variant is large. Raising any of them, or the queue's concurrency of one, means measuring again.
 
 ## Load test
 
@@ -143,7 +143,7 @@ The 60 active listings cover 41 cities across mainland Europe, from Porto and Ma
 
 The guest and host accounts have upcoming and finished stays, reviews to read and write, conversations with read and unread messages, and waitlist entries. The catalogue has reviews with different ratings on the same listing. Cancelled and expired stays free their nights and include examples in the notification inbox. A retired Warsaw guesthouse is still visible in the guest's booking history.
 
-The pictures of the listings are not in the repository. `pnpm photos:seed` downloads them from Wikimedia Commons, puts them through the worker's own code and writes the result into the bucket under `photos/seed-…`, with an index of what is there; it is needed once per bucket and skips what it finds. `pnpm db:seed` reads that index and writes a row for every picture in it, so a reseed uploads nothing, and over a bucket without them the listings simply have no photos. Who took each one is in [Photo credits](photo-credits.md).
+The pictures of the listings are not in the repository. They come from Unsplash, whose terms let no script download them, so `pnpm photos:seed <folder>` reads them from a folder on the disk, under the file names Unsplash gives (a number before the name and folders inside are ignored), and stops before the first one if any is missing. Crop each to 3:2 at 2880 × 1920 first: the run stops at a file over the 25 megapixels a photo may hold, and names it. It puts them through the worker's own code and writes the result into the bucket under `photos/seed-…`, with an index of what is there; it is needed once per bucket and skips what it finds. `pnpm db:seed` reads that index and writes a row for every picture in it, so a reseed uploads nothing, and over a bucket without them the listings simply have no photos. Who took each one is in [Photo credits](photo-credits.md).
 
 Stay dates are relative to each run. The seed stores the price breakdown for every booking. Notifications stay in the app, and the seed makes no payment or delivery requests.
 
