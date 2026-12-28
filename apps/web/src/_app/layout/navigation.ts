@@ -2,6 +2,7 @@ import {
   BanknoteIcon,
   BuildingIcon,
   CalendarCheckIcon,
+  CodeXmlIcon,
   HomeIcon,
   HourglassIcon,
   LayoutDashboardIcon,
@@ -49,7 +50,15 @@ export function navigationFor(user: User | null): NavItem[] {
     },
   ];
 
-  if (user === null) return items;
+  // Last in everybody's list: it is about the project, not a section of the marketplace.
+  const underTheHood: NavItem = {
+    href: ROUTES.readme,
+    label: "Under the hood",
+    hint: "How it is built",
+    icon: CodeXmlIcon,
+  };
+
+  if (user === null) return [...items, underTheHood];
 
   // Every signed-in role has a scope on `GET /bookings` — a user the stays they took and
   // the stays taken against their listings, an admin all of them — so every one of them
@@ -126,12 +135,15 @@ export function navigationFor(user: User | null): NavItem[] {
     );
   }
 
-  items.push({
-    href: ROUTES.profile,
-    label: "Profile",
-    hint: "Your account",
-    icon: UserIcon,
-  });
+  items.push(
+    {
+      href: ROUTES.profile,
+      label: "Profile",
+      hint: "Your account",
+      icon: UserIcon,
+    },
+    underTheHood,
+  );
 
   return items;
 }

@@ -14,7 +14,7 @@ test("a new visitor registers and lands signed in under their own name", async (
 
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Book a stay on StayDesk" }),
+    page.getByRole("heading", { level: 1, name: /^StayDesk/ }),
   ).toBeVisible();
   await pages.check();
 

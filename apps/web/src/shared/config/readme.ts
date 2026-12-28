@@ -30,5 +30,10 @@ export const README_SOURCES = [
 
 export type ReadmeFile = (typeof README_SOURCES)[number]["file"];
 
+/** Headings nested in those sections that the site links to as well. */
+export const README_SUBSECTIONS = ["performance", "sentry"] as const;
+
 /** An anchor of `/readme` the site may link to; the page's spec holds each to a heading. */
-export type ReadmeAnchor = (typeof README_SOURCES)[number]["sections"][number];
+export type ReadmeAnchor =
+  | (typeof README_SOURCES)[number]["sections"][number]
+  | (typeof README_SUBSECTIONS)[number];
