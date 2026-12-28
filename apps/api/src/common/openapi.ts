@@ -60,6 +60,7 @@ a \`429\` carries \`Retry-After\`.
 const TAGS: [name: string, description: string][] = [
   ["Auth", "Registration, the session cookies and the signed-in account"],
   ["Listings", "The catalogue, a listing's calendar and a host's own listings"],
+  ["Photos", "Uploading a listing's photos, ordering and reading them"],
   ["Bookings", "Holding, paying for, cancelling and ending a stay"],
   ["Reviews", "What guests say about a stay and hosts about a guest"],
   ["Waitlist", "Asking to be told when booked dates come free"],

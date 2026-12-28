@@ -30,6 +30,7 @@ On a phone the list and the map take turns behind one button, and a listing read
 ## What it does
 
 - **Catalogue and listings.** A keyset-paged, filtered and ordered catalogue; a nightly price that is a default plus weekday and date exceptions; a calendar of the nights already held; JSON-LD, a sitemap and `noindex` rules so a crawler reads it the way a person does.
+- **Photos.** Uploaded from the browser straight to a private bucket, re-encoded by a worker into three widths without the metadata a phone writes, served from the site's own address.
 - **Booking and payment.** A fifteen-minute hold, paid through Stripe Elements; the hold is an authorization and the stay is captured when it is confirmed. A waitlist for nights somebody else holds.
 - **Cancellation and refunds.** A policy frozen onto each stay, host cancellations with a fee, ending a stay early for the unused nights, a partial refund by an admin, a non-refundable rate for a discount.
 - **Hosts.** Payouts through Stripe Connect once the stay has begun, with the fees a host owes withheld from them.
@@ -124,12 +125,13 @@ The applications never import each other: `web` talks to `api` over HTTP at the 
 | [Booking and payments](docs/booking-and-payments.md)   | How nights are held, paid for, refunded and paid out; leases; the waitlist |
 | [The API](docs/api.md)                                 | The shared contract and every endpoint                                     |
 | [Authentication and roles](docs/authentication.md)     | Sessions, rate limits, who may do what                                     |
-| [Catalogue and lists](docs/catalogue.md)               | Filters, paging and caching; the map and its key                           |
+| [Catalogue and lists](docs/catalogue.md)               | Filters, paging and caching; photos of listings; the map and its key       |
 | [Notifications, push and email](docs/notifications.md) | The event stream and the two outboxes                                      |
 | [The frontend](docs/frontend.md)                       | How the interface is built, every screen, the Lighthouse figures           |
 | [Development](docs/development.md)                     | Commands, tests, the load test, CI, the demo data                          |
 | [Configuration](docs/configuration.md)                 | Every environment variable                                                 |
 | [Deployment](docs/deployment.md)                       | Vercel, Railway, Sentry, resetting the database before a release           |
+| [Photo credits](docs/photo-credits.md)                 | Who took the pictures of the demo listings, and their licences             |
 | [Glossary](docs/glossary.md)                           | The domain in plain words                                                  |
 | [Roadmap](docs/plan.md)                                | The project phase by phase, with the decisions taken and refused           |
 

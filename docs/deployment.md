@@ -77,6 +77,72 @@ Set `SENTRY_DSN` for `booking-api` and `SENTRY_ENVIRONMENT=production` on Railwa
 
 With a DSN set, the Next.js server samples all traces when its Sentry environment is `development` and 10% otherwise. The API samples 10% in `NODE_ENV=production` and all traces otherwise. The browser SDK reports errors through `/api/monitoring`. Browser tracing is disabled. Use the `correlation.request_id` field on a captured HTTP error to find its Vercel or Railway log. Keep real DSNs empty in regular local runs and CI.
 
+### The bucket for photos
+
+The photos of listings live in a private S3 bucket in `us-east-1`, beside the API and the functions. Everything it needs is set once with the AWS CLI, under an administrator's profile; with the `STORAGE_*` variables empty the deployment simply has no photos.
+
+```sh
+BUCKET=<name>
+SITE=https://staydesk.dev
+
+aws s3api create-bucket --bucket "$BUCKET" --region us-east-1
+
+# Nothing in it is public by address: the site serves the photos.
+aws s3api put-public-access-block --bucket "$BUCKET" --public-access-block-configuration \
+  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+
+# Where a browser may upload from: the site, the previews, a local frontend.
+aws s3api put-bucket-cors --bucket "$BUCKET" --cors-configuration '{
+  "CORSRules": [{
+    "AllowedOrigins": ["'"$SITE"'", "https://*.vercel.app", "http://localhost:3100"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["content-type"],
+    "MaxAgeSeconds": 3600
+  }]
+}'
+
+# A net under the API's own sweep: an upload nobody finished is gone after a week.
+aws s3api put-bucket-lifecycle-configuration --bucket "$BUCKET" --lifecycle-configuration '{
+  "Rules": [{
+    "ID": "expire-uploads",
+    "Status": "Enabled",
+    "Filter": { "Prefix": "uploads/" },
+    "Expiration": { "Days": 7 },
+    "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+  }]
+}'
+```
+
+`https://*.vercel.app` is anybody's Vercel project, not only this one's. That is enough: CORS decides which pages may read an answer, while what lets a file in is the address the API signed for one object, one type and one length, five minutes long.
+
+The API has an IAM user of its own, which can do nothing but work with the objects of this bucket. `s3:ListBucket` is there for one reason: without it S3 answers `403` for an object that is missing, and the API could not tell that from a bucket it may not read.
+
+```sh
+aws iam create-user --user-name staydesk-api
+aws iam put-user-policy --user-name staydesk-api --policy-name photos --policy-document '{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::'"$BUCKET"'/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::'"$BUCKET"'"
+    }
+  ]
+}'
+aws iam create-access-key --user-name staydesk-api
+```
+
+Turning photos on takes three steps after a release that has them:
+
+1. On the Railway API service set `STORAGE_BUCKET`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY` — all four, or the API does not start.
+2. On Vercel set `STORAGE_UPLOAD_ORIGIN` to `https://<bucket>.s3.us-east-1.amazonaws.com`, for the previews too, and redeploy. Without it the form offers no upload, since the browser would refuse to send one.
+3. Put the demo's pictures into the bucket once, with the four `STORAGE_*` variables of the deployment in the environment and `STORAGE_ENDPOINT` empty: `pnpm photos:seed`. Then `pnpm db:seed:railway` (below) writes the rows that show them.
+
 ### Seeding the deployed database
 
 The deployment is a portfolio demo, so its database can be reset to the demo data. Migrations are applied by the API's `preDeploy` step; the seed is not, and runs inside the API's container, where the private `DATABASE_URL` works and the database needs no public address:

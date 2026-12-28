@@ -4,6 +4,7 @@
   "testEnvironment": "node",
   "testMatch": ["<rootDir>/specs/**/*.e2e-spec.ts"],
   "maxWorkers": 1,
+  "setupFiles": ["<rootDir>/support/storage.ts"],
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
   }

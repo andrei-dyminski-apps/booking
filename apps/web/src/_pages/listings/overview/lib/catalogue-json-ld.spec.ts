@@ -17,6 +17,7 @@ const listing = (id: string, title: string): Listing =>
     timeZone: "Europe/Berlin",
     checkInTime: "15:00",
     location: { latitude: 38.71, longitude: -9.13 },
+    cover: null,
     createdAt: "2030-01-01T00:00:00.000Z",
     updatedAt: "2030-01-01T00:00:00.000Z",
   });

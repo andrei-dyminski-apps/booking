@@ -18,7 +18,7 @@ pnpm format         # Prettier over **/*.{ts,tsx,md}
 pnpm --filter @repo/api push:keys   # a VAPID key pair for Web Push (prints both keys)
 ```
 
-`pnpm dev` first runs `docker compose up -d` (Postgres, Redis, Mailpit — the `stripe` profile stays opt-in, and Ctrl+C leaves the containers running; `docker compose down` stops them), then `turbo watch dev`, so it is dependency-aware: edit a schema in `packages/contracts` and turbo rebuilds it and restarts `apps/api`, while `apps/web` picks the change up with its own watcher.
+`pnpm dev` first runs `docker compose up -d` (Postgres, Redis, Mailpit and an S3-compatible store for photos — the `stripe` profile stays opt-in, and Ctrl+C leaves the containers running; `docker compose down` stops them), then `turbo watch dev`, so it is dependency-aware: edit a schema in `packages/contracts` and turbo rebuilds it and restarts `apps/api`, while `apps/web` picks the change up with its own watcher.
 
 `pnpm preview` runs `next start` and the compiled Nest API together using the root `.env`. Run `pnpm build` first and keep the local Compose services running with the database schema already migrated. Open the frontend at the port set by `WEB_PORT` (`http://localhost:3100` with `.env.example`).
 
@@ -37,6 +37,7 @@ Database (`apps/api`, Prisma 7; the CLI picks up the root `.env` itself through 
 ```sh
 pnpm --filter @repo/api db:migrate    # create/apply migrations (dev)
 pnpm db:seed                          # load demo data (shortcut for `pnpm --filter @repo/api db:seed`, run from the root)
+pnpm photos:seed                      # put the demo's pictures into the bucket, once per bucket, before db:seed
 pnpm --filter @repo/api db:generate   # regenerate the client (also runs in postinstall)
 pnpm --filter @repo/api db:deploy     # apply committed migrations (production; never `migrate dev`)
 ```
@@ -74,7 +75,7 @@ pnpm test:load      # 200 guests racing for the same nights, k6 in Docker
 
 All of them run through turbo, which builds `@repo/contracts` first — the specs import its schemas as values, and unlike `lint` and `check-types` they need the compiled `dist/`, not the sources.
 
-The e2e tests wipe the tables before every test — do not run them against a database whose data you care about.
+The e2e tests wipe the tables before every test — do not run them against a database whose data you care about. Photos they put into a bucket of their own in the Compose store (`apps/api/e2e/support/storage.ts`), whatever bucket the root `.env` names.
 
 `pnpm test:browser` is the browser suite of [`apps/web/e2e`](../apps/web/e2e): Playwright, Chromium, the scenarios of [`docs/e2e-scenarios.md`](e2e-scenarios.md). It needs no running stack and touches none — it builds both applications and starts a hermetic stack of its own ([`apps/web/e2e/stack.ts`](../apps/web/e2e/stack.ts)): a Postgres and a Redis in the Docker Compose project `booking-e2e` on ports 5433 and 6380, recreated empty on every run and seeded with the demo data, a stand-in for Stripe on 3202 ([`apps/web/e2e/stripe`](../apps/web/e2e/stripe)), the API's production build on 3201 sending its Stripe calls there (`STRIPE_STAND_IN_URL`), and `next start` on 3200 with its Data Cache in memory (`DATA_CACHE_IN_MEMORY`). So it runs beside `pnpm dev` and never reaches the development database. The first run needs the browser: `pnpm --filter @repo/web exec playwright install chromium`. The report lands in `apps/web/playwright-report` (`pnpm --filter @repo/web exec playwright show-report`), and a failure leaves its trace, screenshot and video in `apps/web/test-results`, beside the output of the three servers (`test-results/servers/api.log`, `web.log`, `stripe.log`), which goes there rather than into the reporter's. The containers stay up after a run; `docker compose -p booking-e2e down` stops them.
 
@@ -87,6 +88,22 @@ Linting is strict: `--max-warnings 0` combined with `eslint-plugin-only-warn` me
 The shared presets also lint Tailwind class lists with [`eslint-plugin-better-tailwindcss`](https://github.com/schoero/eslint-plugin-better-tailwindcss) (`packages/eslint-config/tailwind.js`, in `apps/web` and `packages/ui`): class order, duplicate or conflicting classes, unknown classes and deprecated or non-canonical spellings (`break-words` → `wrap-break-word`) are remarks, and `pnpm lint:fix` repairs all but the unknown and conflicting ones. The plugin reads the design tokens and `@source` directives from `packages/ui/src/styles/globals.css`, so a class from a custom `@theme` token is known to it. Line wrapping of class lists is off: Prettier does not wrap strings, and re-wrapping would rewrite every shadcn primitive on each `shadcn add`.
 
 In `apps/web` the same script runs [Steiger](https://github.com/feature-sliced/steiger) after ESLint: the frontend is organized by Feature-Sliced Design, and Steiger owns that half of the checks entirely — layer boundaries, cross-imports between slices, sidesteps of a public API and the shape of the tree. ESLint keeps only the ordinary rules; it resolves nothing, and duplicating architecture rules there would just give them a second place to drift. The layout is described in [apps/web/README.md](../apps/web/README.md).
+
+## Photos
+
+Locally the bucket is a container, `storage` of `docker-compose.yml`: [RustFS](https://rustfs.com), which speaks S3's API on port 9000 and creates its two buckets at start — `staydesk-photos-local` for the running application and `staydesk-photos-test` for the e2e specs. The values of `.env.example` name it. How a photo travels is in [Photos of listings](catalogue.md#photos-of-listings).
+
+A photo is prepared inside the API's own process, one at a time, with libvips held to one thread. What that takes, measured on 2026-12-27 on files at both limits of the contract (about 50 megapixels, the process at about 154 MB before the first):
+
+| File                     | Peak memory | Time      |
+| ------------------------ | ----------- | --------- |
+| JPEG                     | 263 MB      | 0.5–1.0 s |
+| JPEG, turned by its EXIF | 294 MB      | 0.5–1.0 s |
+| Progressive JPEG         | 323 MB      | 0.5–1.0 s |
+| PNG                      | 344 MB      | 0.5–1.0 s |
+| Interlaced PNG           | 406 MB      | 0.5–1.0 s |
+
+So the worst file adds about 250 MB for a second, over the 190 MB the deployed API runs in. Three bounds hold that figure: `MAX_PHOTO_PIXELS`; what an interlaced picture may unpack into, since 16 bits a channel double it (refused past about 25 megapixels with four channels, where it adds the same 250 MB, and not refused it added 470 MB); and the height of the largest variant, 4,000 pixels, since encoding takes as much as the variant is large (a strip of 1600 × 16000 adds about 120 MB, and took about 590 MB unbounded). Raising any of them, or the queue's concurrency of one, means measuring again.
 
 ## Load test
 
@@ -109,7 +126,7 @@ The times are what a queue looks like from inside: every request of a round wait
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every pull request and on every push to `main`, as three jobs:
 
 - **checks** — `pnpm lint`, `pnpm check-types`, `pnpm test`, `pnpm build`, the same commands as locally, over a root `.env` copied from `.env.example`. The build needs no running API: every page of `apps/web` that reads it is dynamic. A second web build uses a loopback Sentry DSN with source map upload disabled and checks that the client bundles include the DSN without `BrowserTracing`.
-- **e2e** — Postgres 17 and Redis 7 as service containers with the credentials `docker-compose.yml` uses, the committed migrations applied by `db:deploy`, then `pnpm test:e2e`. `STRIPE_SECRET_KEY` and `STRIPE_PAYMENT_WEBHOOK_SECRET` are placeholders set on the job: every spec that boots the whole application needs them to start, and no spec depends on Stripe accepting them — the payment spec swaps the gateways for offline ones. A background job may still reach Stripe (the payout sweep finds the payable stay `payout.repository.e2e-spec.ts` writes); Stripe refuses the placeholder key, and the job only logs it.
+- **e2e** — Postgres 17 and Redis 7 as service containers with the credentials `docker-compose.yml` uses, the photo store from that file itself, the committed migrations applied by `db:deploy`, then `pnpm test:e2e`. `STRIPE_SECRET_KEY` and `STRIPE_PAYMENT_WEBHOOK_SECRET` are placeholders set on the job: every spec that boots the whole application needs them to start, and no spec depends on Stripe accepting them — the payment spec swaps the gateways for offline ones. A background job may still reach Stripe (the payout sweep finds the payable stay `payout.repository.e2e-spec.ts` writes); Stripe refuses the placeholder key, and the job only logs it.
 - **browser** — `pnpm test:browser` in two shards (`--shard`), each a job on a runner of its own that builds both applications and starts its hermetic stack in Docker there, as it does locally; a `browser` job that passes only when both did keeps the required check's name. Chromium comes from a cache keyed by the Playwright version, and the builds replay from the **checks** job's Turbo cache, read and never written back — an earlier run's, since the jobs run side by side, so a package this change touched is built here; the suite's own files are not inputs of the frontend's build, so a change to a test alone replays it. One retry, and a test that passed only on it is reported as flaky; one worker per shard. Each shard's HTML report, which holds a failure's traces, screenshots and videos, is kept on every run, and the servers' output beside it when the shard fails, as artifacts; a shard stops itself after eight minutes, so a hang still leaves both rather than a cancelled job. It has no path filter, since a change to `@repo/contracts` or `@repo/ui` reaches a screen without touching `apps/web`, and a shard's budget is ten minutes — one that nears it is the signal to add another.
 
 The **checks** job carries Turbo's local cache (`.turbo/cache`) between runs with `actions/cache`, so a package whose inputs did not change replays its result instead of running again. `TURBO_CACHE_MAX_AGE` and `TURBO_CACHE_MAX_SIZE` on the job keep it from growing with every run: Turbo evicts entries older than a week, then the oldest ones until the cache fits in 1 GB. The e2e job has no cache to carry, since `test:e2e` is never cached. A newer push to a pull request cancels its run in progress — on `main` every commit's run finishes, so each merge keeps a status of its own — and a job that runs past 20 minutes is stopped (a shard of the browser suite past ten).
@@ -125,6 +142,8 @@ What ships afterwards is in [Deployment](deployment.md#deployment): the frontend
 The 60 active listings cover 41 cities across mainland Europe, from Porto and Madrid to Oulu, Athens and Kyiv. Istanbul listings are in European districts. The listings span multiple price ranges, capacities, time zones and cancellation policies. Some have upcoming bookings. Others keep an open calendar. Several have weekday rates, date overrides or a discounted non-refundable rate.
 
 The guest and host accounts have upcoming and finished stays, reviews to read and write, conversations with read and unread messages, and waitlist entries. The catalogue has reviews with different ratings on the same listing. Cancelled and expired stays free their nights and include examples in the notification inbox. A retired Warsaw guesthouse is still visible in the guest's booking history.
+
+The pictures of the listings are not in the repository. `pnpm photos:seed` downloads them from Wikimedia Commons, puts them through the worker's own code and writes the result into the bucket under `photos/seed-…`, with an index of what is there; it is needed once per bucket and skips what it finds. `pnpm db:seed` reads that index and writes a row for every picture in it, so a reseed uploads nothing, and over a bucket without them the listings simply have no photos. Who took each one is in [Photo credits](photo-credits.md).
 
 Stay dates are relative to each run. The seed stores the price breakdown for every booking. Notifications stay in the app, and the seed makes no payment or delivery requests.
 

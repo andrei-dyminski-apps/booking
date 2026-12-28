@@ -34,7 +34,8 @@ const VERCEL_LIVE = "https://vercel.live";
  * a production bundle does not. Google's hosts are there only with a maps key, and on every
  * page rather than the ones that draw a map: a soft navigation keeps the policy of the
  * document it started from, so a listing reached from the catalogue would find its map
- * refused. Vercel's toolbar is allowed on a preview deployment only, the one place it is
+ * refused. The bucket a host's photos are uploaded to is there on every page for the same
+ * reason; it is only ever sent to, since the photos are read from this origin. Vercel's toolbar is allowed on a preview deployment only, the one place it is
  * drawn; production stays closed to it.
  */
 export function contentSecurityPolicy(
@@ -43,7 +44,14 @@ export function contentSecurityPolicy(
     development,
     preview,
     maps,
-  }: { development: boolean; preview: boolean; maps: boolean },
+    uploads,
+  }: {
+    development: boolean;
+    preview: boolean;
+    maps: boolean;
+    /** The bucket's origin, `null` where photos are not uploaded. */
+    uploads: string | null;
+  },
 ): string {
   const toolbar = (sources: string): string => (preview ? ` ${sources}` : "");
 
@@ -54,7 +62,7 @@ export function contentSecurityPolicy(
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}'${development ? " 'unsafe-eval'" : ""} https://js.stripe.com https://*.js.stripe.com https://connect-js.stripe.com${google("script")}${toolbar(VERCEL_LIVE)}`,
     `frame-src https://js.stripe.com https://connect-js.stripe.com ${STRIPE} ${LINK}${google("frame")}${toolbar(VERCEL_LIVE)}`,
-    `connect-src 'self' ${STRIPE} ${LINK}${google("connect")}${toolbar(`${VERCEL_LIVE} wss://ws-us3.pusher.com`)}`,
+    `connect-src 'self' ${STRIPE} ${LINK}${uploads === null ? "" : ` ${uploads}`}${google("connect")}${toolbar(`${VERCEL_LIVE} wss://ws-us3.pusher.com`)}`,
     `img-src 'self' data: blob: ${STRIPE} https://*.link.com${google("img")}${toolbar(`${VERCEL_LIVE} https://vercel.com`)}`,
     // Next.js, Stripe, the maps and the theme switch all set inline styles; a style cannot
     // run code.

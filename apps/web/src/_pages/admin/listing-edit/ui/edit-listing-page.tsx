@@ -1,12 +1,13 @@
 import { earliestToday, Role } from "@repo/contracts";
 import { DeleteListingButton } from "#features/delete-listing";
+import { PhotosCard } from "#features/listing-photos";
 import {
   ListingForm,
   ListingFormCard,
   RetiredAddressForm,
 } from "#features/save-listing";
 import { requireRole } from "#shared/api";
-import { googleMaps, ROUTES } from "#shared/config";
+import { googleMaps, ROUTES, storageUploadOrigin } from "#shared/config";
 import { countryOptions, requireId } from "#shared/lib";
 import { anyListing } from "../api/any-listing";
 import { EditListingCard } from "./edit-listing-card";
@@ -42,16 +43,27 @@ export const EditListingPage = async ({
   }
 
   return (
-    <EditListingCard>
-      <ListingForm
-        listing={listing}
-        canCorrectBookedAddress
-        earliest={earliestToday()}
-        countries={countryOptions()}
-        maps={googleMaps()}
-        cancelHref={ROUTES.admin}
-        extraAction={<DeleteListingButton listingId={listing.id} />}
-      />
-    </EditListingCard>
+    <div className="flex flex-col gap-6">
+      {listing.photoUploads && storageUploadOrigin() !== null && (
+        <PhotosCard
+          listing={{
+            id: listing.id,
+            title: listing.title,
+            photos: listing.photos,
+          }}
+        />
+      )}
+      <EditListingCard>
+        <ListingForm
+          listing={listing}
+          canCorrectBookedAddress
+          earliest={earliestToday()}
+          countries={countryOptions()}
+          maps={googleMaps()}
+          cancelHref={ROUTES.admin}
+          extraAction={<DeleteListingButton listingId={listing.id} />}
+        />
+      </EditListingCard>
+    </div>
   );
 };

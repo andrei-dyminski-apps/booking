@@ -22,6 +22,7 @@
     "railway:start": "scripts/railway-power.sh start",
     "railway:status": "scripts/railway-power.sh status",
     "db:seed": "pnpm --filter @repo/api db:seed",
+    "photos:seed": "pnpm --filter @repo/api photos:seed",
     "db:seed:railway": "railway ssh --service @repo/api -- pnpm --filter @repo/api db:seed"
   },
   "devDependencies": {

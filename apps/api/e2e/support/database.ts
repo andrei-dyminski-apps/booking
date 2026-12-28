@@ -26,6 +26,8 @@ export async function resetDatabase(app: INestApplication<App>): Promise<void> {
   await prismaService.mailEvent.deleteMany();
   await prismaService.accountMail.deleteMany();
   await prismaService.mailOutbox.deleteMany();
+  // The photos went with their listing; what a spec left to delete names no row either.
+  await prismaService.photoDeletion.deleteMany();
   // No foreign key to `users`, as the mail outbox; the deliveries go with their task.
   await prismaService.pushTask.deleteMany();
   await prismaService.pushEndpointHold.deleteMany();

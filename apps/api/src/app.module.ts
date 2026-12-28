@@ -25,6 +25,7 @@ import { LookupModule } from "./lookup/lookup.module";
 import { NotificationModule } from "./notification/notification.module";
 import { PaymentModule } from "./payment/payment.module";
 import { PayoutModule } from "./payout/payout.module";
+import { PhotoModule } from "./photo/photo.module";
 import { PushModule } from "./push/push.module";
 import { ReviewModule } from "./review/review.module";
 import { UserModule } from "./user/user.module";
@@ -63,6 +64,7 @@ import { WaitlistModule } from "./waitlist/waitlist.module";
     NotificationModule,
     PaymentModule,
     PayoutModule,
+    PhotoModule,
     PushModule,
     ReviewModule,
     UserModule,

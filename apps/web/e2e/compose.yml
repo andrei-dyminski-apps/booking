@@ -46,3 +46,48 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
+
+  # The bucket of the photos, set up as the root docker-compose.yml explains; the frontend
+  # of the stack is the one origin allowed to upload to it.
+  storage:
+    image: rustfs/rustfs:1.1.0
+    environment:
+      RUSTFS_ACCESS_KEY: staydesk-e2e
+      RUSTFS_SECRET_KEY: staydesk-e2e-secret
+      RUSTFS_CONSOLE_ENABLE: "false"
+      RUSTFS_OBS_LOG_DIRECTORY: ""
+      RUSTFS_BOOTSTRAP_ENDPOINT: http://127.0.0.1:9000
+    configs:
+      - source: storage-buckets
+        target: /etc/rustfs/bootstrap/buckets.json
+      - source: storage-cors
+        target: /etc/rustfs/bootstrap/cors/staydesk-photos-e2e.json
+    ports:
+      - "127.0.0.1:9001:9000"
+    tmpfs:
+      - /data:mode=1777
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -si -X OPTIONS -H 'Origin: http://localhost:3200' -H 'Access-Control-Request-Method: PUT' http://127.0.0.1:9000/staydesk-photos-e2e/x | grep -qi access-control-allow-origin",
+        ]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+configs:
+  storage-buckets:
+    content: '["staydesk-photos-e2e"]'
+  storage-cors:
+    content: |
+      {
+        "rules": [
+          {
+            "allowedOrigins": ["http://localhost:3200"],
+            "allowedMethods": ["PUT"],
+            "allowedHeaders": ["content-type"],
+            "maxAgeSeconds": 3600
+          }
+        ]
+      }

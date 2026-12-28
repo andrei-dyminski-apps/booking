@@ -10,8 +10,9 @@ root to run them in Chromium against the hermetic stack started by the Playwrigh
 - **A scenario's main path, never an edge case.** A test is a goal a visitor reaches when
   things go right; a refusal, a limit, a malformed input belongs to the API's e2e specs,
   the contract's Vitest suite or a spec here in `src/`, which prove it on every pull
-  request at a fraction of the cost. The one refusal in the list (the role gates) is there
-  because only a browser sees a page flash content it should not.
+  request at a fraction of the cost. Two refusals are in the
+  list because only a browser sees them: the role gates, where a page could flash content it
+  should not, and a listing edited by two, where the page is drawn again under an open form.
 - **Written as a visitor reads the page**: roles, labels, the visible English text
   (`getByRole`, `getByLabel`), never a class, a test id or how the page is rendered, so a
   rewrite of caching or rendering leaves the suite standing.

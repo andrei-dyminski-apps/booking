@@ -10,8 +10,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@repo/ui/components/card";
+import { cn } from "@repo/ui/lib/utils";
 import { ROUTES } from "#shared/config";
 import { formatMoney } from "#shared/lib";
+import { ListingCover, type CoverProps } from "./listing-cover";
 import { ListingPlace } from "./listing-place";
 
 /**
@@ -25,8 +27,21 @@ import { ListingPlace } from "./listing-place";
  * per card in the accessibility tree, with the title as its name — a card wrapped whole
  * announces its price and description as part of the link text.
  */
-export const CatalogueCard = ({ listing }: { listing: Listing }) => (
-  <Card className="relative h-full transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-accent/40">
+export const CatalogueCard = ({
+  listing,
+  cover,
+}: {
+  listing: Listing;
+  /** `undefined` where no listing of the list has a photo: `coversOf` decides. */
+  cover?: CoverProps;
+}) => (
+  <Card
+    className={cn(
+      "relative h-full transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-accent/40",
+      cover !== undefined && "pt-0",
+    )}
+  >
+    {cover !== undefined && <ListingCover photo={listing.cover} {...cover} />}
     <CardHeader>
       <CardTitle>
         <Link

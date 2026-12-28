@@ -30,3 +30,17 @@ export const API_WIDE = { ttl: minutes(1), limit: 120 };
  * again, and the default is the right ceiling for that.
  */
 export const CATALOGUE_READS = { default: { ttl: minutes(1), limit: 600 } };
+
+/**
+ * A listing's photos, asked for by the frontend's `/photos/…` on a visitor's behalf and
+ * counted by that visitor: only what the CDN in front of it has not kept yet arrives here,
+ * and a first look at the catalogue is a card's worth of those per listing.
+ */
+export const PHOTO_READS = { default: { ttl: minutes(1), limit: 600 } };
+
+/**
+ * Addresses to upload a photo to. Each lets its holder put up to 15 MB in the bucket, so it
+ * is counted tighter than an ordinary write: two listings' worth of photos a minute, with
+ * some left for trying one again.
+ */
+export const PHOTO_UPLOADS = { default: { ttl: minutes(1), limit: 30 } };

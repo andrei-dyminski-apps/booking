@@ -386,6 +386,7 @@ model Listing {
   /// `nightlyPrice` in `@repo/contracts`, not by the database.
   weekdayPrices ListingWeekdayPrice[]
   datePrices    ListingDatePrice[]
+  photos        ListingPhoto[]
 
   @@index([ownerId])
   /// What the catalogue's map narrows by: the public point inside the box on the screen.
@@ -458,6 +459,70 @@ model ListingDatePrice {
 
   @@id([listingId, date])
   @@map("listing_date_prices")
+}
+
+/// How far a photo is on its way to a visitor — `listingPhotoSchema` in `@repo/contracts`.
+enum PhotoStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+/// Why nothing could be made of an uploaded photo — `PhotoFailure` in `@repo/contracts`.
+enum PhotoFailure {
+  NOT_A_PICTURE
+  TOO_MANY_PIXELS
+  UPLOAD_MISSING
+  PROCESSING_FAILED
+}
+
+/// A photo of a listing: a row before it is a file. The objects it names are in the bucket
+/// under `objectPrefix`, and no transaction covers both — see `PhotoDeletion`.
+model ListingPhoto {
+  id           String        @id @default(uuid()) @db.Uuid
+  listingId    String        @map("listing_id") @db.Uuid
+  /// Where the photo stands among the listing's, the lowest the cover. Gaps are fine. The
+  /// constraint is `DEFERRABLE` (raw SQL), so one statement can rewrite an order.
+  position     Int
+  status       PhotoStatus   @default(PENDING)
+  failure      PhotoFailure?
+  /// Where its variants are: `photos/<id>`, or `photos/seed-…` for a picture of the demo,
+  /// which outlives the row.
+  objectPrefix String        @map("object_prefix")
+  /// The photo's own size, turned the way it is looked at, and a picture of 16 pixels to draw
+  /// until it loads. All three are written as it becomes `READY`
+  /// (`listing_photos_ready_is_complete`, raw SQL).
+  width        Int?
+  height       Int?
+  placeholder  String?
+  /// How many runs of the worker began and did not end — a run that only found the bucket
+  /// away gives its count back, so what is left are the ones that took the process with them.
+  attempts     Int           @default(0)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, position], map: "listing_photos_position_key")
+  /// What the sweep looks for is `listing_photos_unfinished_idx`: `updated_at`, partial on
+  /// `PENDING` and `PROCESSING`, in the raw SQL of the migration.
+  @@map("listing_photos")
+}
+
+/// The objects a removed photo left in the bucket, written in the transaction that removes
+/// its row; the sweep deletes them and then this. No key names the photo: its row is gone.
+model PhotoDeletion {
+  key         String   @id
+  /// Not before this moment: a retry's pause, or the end of an upload address that could
+  /// still write the object after it was deleted.
+  availableAt DateTime @default(now()) @map("available_at")
+  attempts    Int      @default(0)
+  lastError   String?  @map("last_error")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([availableAt])
+  @@map("photo_deletions")
 }
 
 enum Role {

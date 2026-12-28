@@ -2,7 +2,8 @@ import {
   CURRENCY,
   MAX_RATING,
   MIN_RATING,
-  type Listing,
+  photoPath,
+  type ListingDetail,
   type ReviewSummary,
 } from "@repo/contracts";
 import { ROUTES, SITE_NAME, siteUrl } from "#shared/config";
@@ -26,12 +27,12 @@ import { breadcrumbJsonLd, inputOfCents, type JsonLdNode } from "#shared/lib";
  * which `addressCountry` takes as it is.
  *
  * It is what a crawler reads the page by, not a rich result: Google's vacation-rental
- * result is a partner programme that also wants photos, a street address and coordinates
- * the contract does not hold, and a rating a business states on its own site is one Google
+ * result is a partner programme that also wants a street address and coordinates
+ * the page does not state, and a rating a business states on its own site is one Google
  * draws no stars for.
  */
 export function listingJsonLd(
-  listing: Listing,
+  listing: ListingDetail,
   reviews: ReviewSummary | null,
 ): JsonLdNode[] {
   const url = siteUrl(ROUTES.listing(listing.id));
@@ -44,6 +45,10 @@ export function listingJsonLd(
       url,
       name: listing.title,
       description: listing.description,
+      image:
+        listing.photos.length > 0
+          ? listing.photos.map(({ id }) => siteUrl(photoPath(id, "1600.webp")))
+          : undefined,
       address: {
         "@type": "PostalAddress",
         addressLocality: listing.city,

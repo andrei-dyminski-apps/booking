@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { messageSchema } from "./conversation.js";
+import { listingPhotoSchema } from "./photo.js";
 import { notificationSchema, unreadRevisionSchema } from "./notification.js";
 
 /**
@@ -36,6 +37,8 @@ const UNREAD = {
  *   sides: the other one has news, and the sender's other tabs have a thread to redraw.
  *   The first message of a new thread is one too.
  * - `conversation.read` — this account opened a thread, possibly in another tab.
+ * - `listing.photo` — a photo of this account's listing is ready, or nothing could be made
+ *   of it.
  */
 export const serverEventSchema = z.discriminatedUnion("type", [
   z.object({
@@ -61,6 +64,12 @@ export const serverEventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("conversation.read"),
     conversationId: z.uuid(),
+    ...UNREAD,
+  }),
+  z.object({
+    type: z.literal("listing.photo"),
+    listingId: z.uuid(),
+    photo: listingPhotoSchema,
     ...UNREAD,
   }),
 ]);

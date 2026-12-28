@@ -41,6 +41,7 @@ import { AskHost, AskHostCard, AskHostSkeleton } from "./ask-host";
 import { AvailabilityCalendar } from "./availability-calendar";
 import { BookingForm } from "./booking-form";
 import { ListingArea } from "./listing-area";
+import { ListingGallery } from "./listing-gallery";
 import { ListingReviews } from "./listing-reviews";
 
 /**
@@ -167,6 +168,10 @@ export const ListingPage = async ({ params }: PageProps<"/listings/[id]">) => {
             {listing.description}
           </p>
         </div>
+
+        {listing.photos.length > 0 && (
+          <ListingGallery title={listing.title} photos={listing.photos} />
+        )}
       </div>
 
       <Separator />

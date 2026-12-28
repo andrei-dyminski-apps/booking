@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import type { ListingPage, ListingQuery, MapBounds } from "@repo/contracts";
 import { Button } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
-import { CatalogueCard } from "#entities/listing";
+import { CatalogueCard, coversOf } from "#entities/listing";
 import type { GoogleMaps } from "#shared/config";
 import { ButtonLink } from "#shared/ui";
 import { catalogueHref, type FilterValues } from "../lib/catalogue-search";
@@ -14,6 +14,15 @@ import type { StaticMap } from "../lib/static-map-url";
 import { useCataloguePages } from "../lib/use-catalogue-pages";
 import { CatalogueItem } from "./catalogue-highlight";
 import { CatalogueLayout } from "./catalogue-layout";
+
+/**
+ * The width of a card: the window less the shell's sidebar, padding and gaps, in two
+ * columns — or, beside the map, in one column of a third of what is left.
+ */
+const TWO_COLUMNS =
+  "(min-width: 40rem) calc((100vw - 4rem) / 2), calc(100vw - 2rem)";
+const GRID_COVER = `(min-width: 80rem) calc((100vw - 20rem) / 2), ${TWO_COLUMNS}`;
+const MAP_COVER = `(min-width: 80rem) calc((100vw - 20.25rem) / 3), (min-width: 64rem) calc((100vw - 4.25rem) / 3), ${TWO_COLUMNS}`;
 
 export const CatalogueResults = ({
   maps,
@@ -49,6 +58,7 @@ export const CatalogueResults = ({
     [firstPage, maps],
   );
   const items = [...(firstPage?.items ?? []), ...appended];
+  const coverOf = coversOf(items, maps === null ? GRID_COVER : MAP_COVER);
   const list = useRef<HTMLUListElement>(null);
   const more = useRef<HTMLButtonElement>(null);
 
@@ -79,14 +89,14 @@ export const CatalogueResults = ({
             maps !== null && "lg:grid-cols-1",
           )}
         >
-          {items.map((listing) =>
+          {items.map((listing, index) =>
             maps === null ? (
               <li key={listing.id}>
-                <CatalogueCard listing={listing} />
+                <CatalogueCard listing={listing} cover={coverOf(index)} />
               </li>
             ) : (
               <CatalogueItem key={listing.id} id={listing.id}>
-                <CatalogueCard listing={listing} />
+                <CatalogueCard listing={listing} cover={coverOf(index)} />
               </CatalogueItem>
             ),
           )}

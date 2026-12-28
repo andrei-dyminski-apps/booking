@@ -29,6 +29,7 @@ const STRIPE_STAND_IN_PORT = 3202;
 /** The ports `compose.yml` publishes. */
 const POSTGRES_PORT = 5433;
 const REDIS_PORT = 6380;
+const STORAGE_PORT = 9001;
 
 /** The stack's frontend, where `next start` listens. */
 export const LOCAL_WEB_ORIGIN = `http://localhost:${WEB_PORT}`;
@@ -40,6 +41,9 @@ export const LOCAL_WEB_ORIGIN = `http://localhost:${WEB_PORT}`;
 export const WEB_ORIGIN = TARGET === "live" ? LIVE_ORIGIN : LOCAL_WEB_ORIGIN;
 export const API_ORIGIN = `http://127.0.0.1:${API_PORT}`;
 export const STRIPE_STAND_IN_ORIGIN = `http://127.0.0.1:${STRIPE_STAND_IN_PORT}`;
+
+/** The bucket of `compose.yml`, where the browser uploads a photo to. */
+const STORAGE_ORIGIN = `http://localhost:${STORAGE_PORT}`;
 
 const POSTGRES = { user: "booking", password: "booking", db: "booking_e2e" };
 
@@ -156,6 +160,13 @@ const STACK_ENV: Record<string, string> = {
   ...vapidKeys(),
 
   ...(TARGET === "stripe" ? realStripeEnv() : STAND_IN_STRIPE_ENV),
+
+  STORAGE_BUCKET: "staydesk-photos-e2e",
+  STORAGE_REGION: "us-east-1",
+  STORAGE_ACCESS_KEY_ID: "staydesk-e2e",
+  STORAGE_SECRET_ACCESS_KEY: "staydesk-e2e-secret",
+  STORAGE_ENDPOINT: STORAGE_ORIGIN,
+  STORAGE_UPLOAD_ORIGIN: STORAGE_ORIGIN,
 
   // No maps: Google cannot be stood in for, so the stack draws every page as it is without a
   // key, whatever the root .env holds.

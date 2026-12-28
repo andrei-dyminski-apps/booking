@@ -105,6 +105,16 @@ export const ERROR_CODES = [
   "LISTING_CHANGED",
   "LISTING_VERSION_MALFORMED",
 
+  // Photos of a listing: the service's refusals, then the schema's.
+  "PHOTO_NOT_FOUND",
+  "PHOTO_LIMIT_REACHED",
+  "PHOTO_ORDER_OUTDATED",
+  "PHOTOS_NOT_CONFIGURED",
+  "PHOTO_TYPE_UNSUPPORTED",
+  "PHOTO_SIZE_INVALID",
+  "PHOTO_TOO_LARGE",
+  "PHOTO_ORDER_DUPLICATED",
+
   // Listing schema rules. A price is the same rule on the default, a weekday and a date.
   "TITLE_TOO_SHORT",
   "TITLE_TOO_LONG",

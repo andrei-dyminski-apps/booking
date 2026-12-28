@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh, revalidateTag, updateTag } from "next/cache";
+import { redirect } from "next/navigation";
 import {
   createListingSchema,
   updateListingSchema,
@@ -8,7 +9,12 @@ import {
   type ListingAddress,
 } from "@repo/contracts";
 import { listingsApi, redirectToListingsSection } from "#shared/api";
-import { CATALOGUE_TAG, listingTag } from "#shared/config";
+import {
+  CATALOGUE_TAG,
+  listingTag,
+  ROUTES,
+  storageUploadOrigin,
+} from "#shared/config";
 import { toFieldErrors, toFormErrors, type FormErrors } from "#shared/lib";
 
 /**
@@ -38,6 +44,7 @@ export async function saveListingAction(
 ): Promise<FormErrors> {
   const listingId = edited?.id ?? null;
   const parsed = createListingSchema.safeParse(values);
+  let publishedId: string | null = null;
 
   if (!parsed.success) {
     return { message: null, fields: toFieldErrors(parsed.error.issues) };
@@ -45,7 +52,7 @@ export async function saveListingAction(
 
   try {
     if (edited === null) {
-      await listingsApi.create(parsed.data);
+      publishedId = (await listingsApi.create(parsed.data)).id;
     } else {
       const { address, ...fields } = parsed.data;
 
@@ -79,6 +86,11 @@ export async function saveListingAction(
   // cached on the server; what this clears is the client's router cache, which would
   // otherwise show the visitor the list as it was before they changed it.
   refresh();
+
+  // A photo needs a listing to belong to, so publishing one leads to where they are added.
+  if (publishedId !== null && storageUploadOrigin() !== null) {
+    redirect(ROUTES.publishedListing(publishedId));
+  }
 
   // Back to the section the author works from — an owner's dashboard, or the admin's list
   // of every listing.

@@ -14,6 +14,7 @@ import { COUNTRY_CODES } from "./country.js";
 import { dayMessage, earliestToday, isDay } from "./day.js";
 import { rule } from "./error-code.js";
 import { BASIS_POINTS, MAX_CHARGE } from "./money.js";
+import { listingPhotoListSchema, readyPhotoSchema } from "./photo.js";
 import { blank, PAGING } from "./query.js";
 
 /**
@@ -337,6 +338,8 @@ export const listingSchema = z.object({
    * the true place is always inside it and reads cannot average it out.
    */
   location: z.object({ latitude: latitudeSchema, longitude: longitudeSchema }),
+  /** The first of the listing's photos a visitor can be shown, `null` while there is none. */
+  cover: readyPhotoSchema.nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -498,6 +501,8 @@ export const listingSummarySchema = listingSchema.pick({
  */
 export const listingDetailSchema = listingSchema.extend({
   pricing: listingPricingSchema,
+  /** Every photo a visitor can be shown, in the host's order; the first is the `cover`. */
+  photos: z.array(readyPhotoSchema),
 });
 
 const addressText = z
@@ -554,9 +559,14 @@ export const listingAddressSchema = addressFields;
  * stay still ahead (a pending request, or a confirmed stay whose check-out day has not
  * passed and that was not ended early) is due at the stored address, so only an admin may
  * correct it.
+ *
+ * `photos` are all of them here, the ones not ready included. `photoUploads` says whether
+ * this deployment has a bucket to upload to; without one the form offers no upload.
  */
 export const editableListingSchema = listingDetailSchema.extend({
   address: listingAddressSchema,
+  photos: listingPhotoListSchema,
+  photoUploads: z.boolean(),
   locationLocked: z.boolean(),
   addressLocked: z.boolean(),
   retired: z.boolean(),
@@ -617,6 +627,7 @@ const listingInputFields = listingSchema
     id: true,
     ownerId: true,
     location: true,
+    cover: true,
     createdAt: true,
     updatedAt: true,
   })

@@ -1701,11 +1701,15 @@ shows. It is also the first file the project takes from a visitor, with what tha
 upload that never passes through the API, untrusted bytes, work done off the request, and
 objects no database row points at.
 
-**Where the files live.** A Railway storage bucket: S3-compatible, in the project the API
-already runs in, with free egress and $0.015 per GB a month, so the demo's few hundred
-megabytes cost cents. Cloudflare R2 was weighed first and has a free tier, but it is one more
-account to keep. Railway's buckets are private: nothing is public by address, and what serves
-the photos is ours to build (below).
+**Where the files live.** A private AWS S3 bucket in `us-east-1`, next to the API on Railway
+and the functions on Vercel, both in Virginia. S3 Standard is about $0.023 per GB a month and
+$0.005 per 1,000 writes, and the first 100 GB a month out to the internet are free, so the
+demo's few hundred megabytes cost cents. What grows with traffic is egress, $0.09 per GB past
+that, and Railway's own $0.05 per GB for what the API sends to Vercel; the CDN in front (below)
+is what keeps both small. A Railway bucket is a little cheaper and needs no new account, and
+Cloudflare R2 charges no egress; S3 was chosen as the storage the industry knows best, and the
+adapter speaks the same API to all three. Block Public Access stays on: nothing is public by
+address, and what serves the photos is ours to build.
 
 **Decisions that hold for every step:**
 
@@ -1722,12 +1726,14 @@ the photos is ours to build (below).
   private.
 - **An object's address never changes its content.** A variant is
   `photos/<photo id>/<width>.<format>`: another photo is another id, so every answer is
-  `immutable` for a year and nothing is ever purged.
+  `immutable` for a year in a browser. The CDN keeps it for a day: nothing purges it, and a
+  photo removed for being private must not outlive that there.
 - **The site serves them.** `/photos/…` on the frontend's own origin, a route handler that
   streams the variant from the API's public read and lets Vercel's CDN keep it. The bucket's
-  credentials stay in the API alone, the CSP needs no new image host, and the second visitor
-  never reaches Railway. `next/image` is not used: the widths are already made, and its
-  optimizer would be a second quota for the same work.
+  credentials stay in the API alone, the CSP needs no new image host (only the upload's address
+  in `connect-src`, 17.3), and a visitor the CDN can answer never reaches Railway or S3.
+  `next/image` is not used: the widths are already made, and its optimizer would be a second
+  quota for the same work.
 - **A photo is a row before it is a file**, `PENDING → PROCESSING → READY`, or `FAILED` with a
   code the form can put into words. Only `READY` ones leave the API to anybody but the host.
 - **Deleting is an outbox.** A row and its objects cannot go in one transaction, so removing a
@@ -1739,94 +1745,116 @@ the photos is ours to build (below).
 
 ### 17.1 — The bucket, the upload and its rules
 
-- [ ] **A spike first**, against a real bucket, since the rest leans on it: that a presigned
-      `PUT` with a signed `Content-Length` refuses a longer body, and that the bucket's CORS
-      rule admits the site's origin and the previews'. Railway documents both the presigned
-      upload and `put-bucket-cors`; forum posts of its beta say CORS was incomplete. If either
-      fails, the upload goes to R2 with the same code — only the endpoint and the keys differ.
-- [ ] **Local storage.** An S3-compatible container in `docker-compose.yml` and in the browser
-      suite's own Compose file. Not MinIO, which stopped publishing community images; RustFS
-      is the first to try. Pinned to a version, the bucket created at start.
-- [ ] **Contract.** `listingPhotoSchema` (`id`, `status`, `width`, `height`, `placeholder`),
+- [x] **A spike first**, against the real bucket, since the rest leans on it. A presigned `PUT`
+      with `content-type` and `content-length` in `signableHeaders` refuses a longer body, a
+      shorter one and another type (403 `SignatureDoesNotMatch`) and takes the exact one; the
+      CORS rule admits the site, a preview and localhost and refuses a stranger. The client is
+      made with `requestChecksumCalculation: "WHEN_REQUIRED"`, or the SDK adds a checksum of
+      its own to the address. Run from Node: a real browser is first tried in 17.3.
+- [x] **The bucket's rules**, written down in `docs/deployment.md` as AWS CLI commands: Block
+      Public Access; CORS for `PUT` from the site, the previews and localhost; a lifecycle rule
+      that expires `uploads/` after 7 days, a net under the sweep of 17.2 and not a replacement
+      for it. An IAM user for the API alone, allowed to get, put and delete the objects of this
+      bucket and to list it — without `s3:ListBucket` a missing object answers 403, not 404.
+- [x] **Local storage.** An S3-compatible container in `docker-compose.yml` and in the browser
+      suite's own Compose file. Not MinIO, which stopped publishing community images, but
+      RustFS, pinned to a version, the buckets created at start.
+- [x] **Contract.** `listingPhotoSchema` (`id`, `status`, `width`, `height`, `placeholder`),
       `createPhotoSchema` (`contentType`, `sizeBytes`), `photoOrderSchema` (the ids in their
       new order); `MAX_LISTING_PHOTOS` (12), `MAX_PHOTO_BYTES` (15 MB) and the error codes.
       `listingSchema` gains `cover`, `listingDetailSchema` gains `photos`.
-- [ ] **Schema.** `listing_photos` with `position`, unique per listing and deferrable, so an
+- [x] **Schema.** `listing_photos` with `position`, unique per listing and deferrable, so an
       order can be rewritten in one statement; `photo_deletions`.
-- [ ] **API**, a `photo` module with a storage port and its S3 adapter:
+- [x] **Configuration.** `STORAGE_BUCKET`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY_ID` and
+      `STORAGE_SECRET_ACCESS_KEY` for the API, all or none; `STORAGE_ENDPOINT`, empty for AWS
+      and the container's address locally, where the bucket is addressed by path. In
+      `.env.example`, `turbo.json` and `docs/configuration.md`.
+- [x] **API**, a `photo` module with a storage port and its S3 adapter (`@aws-sdk/client-s3`,
+      `@aws-sdk/s3-request-presigner`):
       `POST /listings/:id/photos` (the row and the presigned address, counted under the
       listing's lock so two tabs cannot pass the limit together), `POST /photos/:id/uploaded`,
       `PATCH /listings/:id/photos/order`, `DELETE /photos/:id`, and the public read of a
       variant. The owner or an admin, through `ownsOrIsAdmin`. The presigned address has a rate
       limit of its own.
-- [ ] **Specs.** e2e against the container: an upload end to end, somebody else's listing, the
+- [x] **Specs.** e2e against the container: an upload end to end, somebody else's listing, the
       thirteenth photo, two parallel ones for the last place, an order with a stranger's id.
 
 ### 17.2 — The worker
 
-- [ ] **The job.** `photos` queue, one at a time per instance: a decode of a large photo takes
+- [x] **The job.** `photos` queue, one at a time per instance: a decode of a large photo takes
       a few hundred megabytes, and the API's instance runs in about 190. Measured on the
-      largest photo the limits admit before the limits are final.
-- [ ] **What it writes**: the six variants, the real width and height, and a placeholder — a
+      largest photo the limits admit before the limits are final: at most 250 MB more, for a
+      second (`docs/development.md`), so the limits stay.
+- [x] **What it writes**: the six variants, the real width and height, and a placeholder — a
       16-pixel WebP as a data URL, a few hundred bytes in the row. Then the original is deleted.
-- [ ] **Idempotent**: a second run of one job writes the same objects, and one whose row has
+- [x] **Idempotent**: a second run of one job writes the same objects, and one whose row has
       gone meanwhile hands what it wrote to `photo_deletions`.
-- [ ] **What failed.** A file that is not a picture is `FAILED` at once; a bucket that does not
+- [x] **What failed.** A file that is not a picture is `FAILED` at once; a bucket that does not
       answer is retried with a growing pause.
-- [ ] **The sweep**, and the two paths that remove many at once: retiring a listing keeps its
+- [x] **The sweep**, and the two paths that remove many at once: retiring a listing keeps its
       photos, since a past stay still shows it; deleting an account (phase 12) removes them,
       because a room is as personal as an address.
-- [ ] **Specs.** Unit, over small files kept in the repository: GPS coordinates gone from every
+- [x] **Specs.** Unit, over small files kept in the repository: GPS coordinates gone from every
       variant, a sideways photo upright, a text file named `.jpg`, a picture over the pixel
       limit. e2e: an abandoned upload swept, objects gone after a delete.
 
 ### 17.3 — The host's form
 
-- [ ] **On the edit screen**, not in the form of a new listing: a photo needs a listing to
+- [x] **On the edit screen**, not in the form of a new listing: a photo needs a listing to
       belong to. Publishing one leads there, with a line saying what is missing.
-- [ ] **Choosing and uploading.** A file input that takes several, dropping onto it as an
+- [x] **Choosing and uploading.** A file input that takes several, dropping onto it as an
       addition; three uploads at a time, each with its progress and its own refusal, and
       "Try again" on the one that failed. The checks of the contract run before a byte is sent.
-- [ ] **The order.** Dragging, and "Move earlier" / "Move later" buttons on every photo, which
+- [x] **CSP.** The browser sends the file to the bucket's own host, so `connect-src` names it:
+      `STORAGE_UPLOAD_ORIGIN`, read on the frontend's server
+      (`https://<bucket>.s3.us-east-1.amazonaws.com`, the container's address locally), the one
+      storage variable Vercel gets. Empty, the policy is today's. `proxy.spec.ts` follows.
+- [x] **The order.** Dragging, and "Move earlier" / "Move later" buttons on every photo, which
       are what a keyboard and a screen reader use. The first one is marked "Cover".
-- [ ] **Processing** is news of the event stream (`listing.photo`), so a photo turns from
+- [x] **Processing** is news of the event stream (`listing.photo`), so a photo turns from
       "Preparing" into itself without a reload; the listing's and the catalogue's cache tags
-      are revalidated when it does.
-- [ ] **Specs.** A browser scenario: a host uploads two photos, swaps them, removes one, and a
+      are revalidated when it does. The event goes to the host alone, so the form also reads
+      a photo being prepared again every few seconds, for an admin who added one.
+- [x] **Specs.** A browser scenario: a host uploads two photos, swaps them, removes one, and a
       stranger sees the one that is left.
 
 ### 17.4 — The screens a guest sees
 
-- [ ] **Cards** on the home page and in the catalogue: the cover at 3:2, its box reserved
+- [x] **Cards** on the home page and in the catalogue: the cover at 3:2, its box reserved
       before it loads, the placeholder behind it. A listing without photos keeps the box with
       a drawn mark in it, so a row of cards stays level.
-- [ ] **The listing**: a cover and four beside it on a wide screen, a swiped row on a phone, and
+- [x] **The listing**: a cover and four beside it on a wide screen, a swiped row on a phone, and
       a dialog with all of them that works from the keyboard. The `alt` is "Photo 2 of 7 of
       <title>": a host is not asked to write one.
-- [ ] **Loading.** `<picture>` with AVIF and WebP and honest `sizes`; the first card and the
+- [x] **Loading.** `<picture>` with AVIF and WebP and honest `sizes`; the first card and the
       listing's cover with `fetchpriority="high"`, everything below the fold `loading="lazy"`.
-- [ ] **Shared links and crawlers**: the cover in `openGraph` and `twitter` of a listing (the
+- [x] **Shared links and crawlers**: the cover in `openGraph` and `twitter` of a listing (the
       brand card of `app/` outranks a page's own, so the listing's route gets a file convention
       of its own), and `image` in the JSON-LD — what phase 8 left out for want of one.
 - [ ] **Lighthouse.** The home page, the catalogue and a listing measured again on both
       profiles, the way `docs/frontend.md` describes. The largest paint is now a picture; the
-      target is to keep 100, and the figures go into that file whatever they are.
+      target is to keep 100, and the figures go into that file whatever they are. Measured
+      locally so far: 100, a listing on a phone 99. PageSpeed on the live demo waits for the
+      deployment.
 
 ### 17.5 — The seed and the demo
 
-- [ ] **Pictures for the 60 listings**, three to five each, under a licence that allows
+- [x] **Pictures for the 60 listings**, three to five each, under a licence that allows
       redistribution, the source and the author of each listed in `docs/photo-credits.md`.
-      Interiors only, no people.
-- [ ] **Not in git.** `pnpm photos:seed` puts them through the worker's own code into
+      Interiors only, no people. CC0 from Wikimedia Commons: 186 of them, a room first and
+      details of the home after it, a few of them its terrace or garden.
+- [x] **Not in git.** `pnpm photos:seed` puts them through the worker's own code into
       `photos/seed-…` once per bucket; `db:seed` writes only the rows that name them, so
-      reseeding the database costs nothing. The sweep never touches a seed key.
-- [ ] **Setting up**: the bucket in the Railway project, its CORS rule, the `STORAGE_*`
-      variables in `.env.example`, `turbo.json` and `docs/configuration.md`; the steps in
-      `docs/deployment.md`. New columns are nullable or defaulted, so this release needs no
-      reset of the deployed database.
+      reseeding the database costs nothing: it reads an index `photos:seed` leaves in the
+      bucket. The sweep never touches a seed key.
+- [ ] **Turning it on**: the `STORAGE_*` variables of 17.1 on the Railway API,
+      `STORAGE_UPLOAD_ORIGIN` on Vercel, then `pnpm photos:seed` against the real bucket. New
+      columns are nullable or defaulted, so this release needs no reset of the deployed
+      database.
 
-**For the user to decide or do:** create the bucket on Railway (it is billed), and choose the
-pictures of 17.5.
+**For the user to decide or do:** the pictures of 17.5. The AWS account, the bucket and the API's
+IAM user are there since 2026-12-27; the account has no spending cap, so a budget alert at $1
+stands in for one.
 
 **Order:** 17.1 to 17.5 as written, a pull request each. Every step leaves the site working:
 until 17.4 the photos are seen by their host alone.
