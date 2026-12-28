@@ -8,8 +8,8 @@ import {
 } from "#shared/api";
 import { CATALOGUE_TAG, HOLD_SWEEP_REVALIDATE } from "#shared/config";
 
-/** Two rows of three on a wide screen, three rows of two on a tablet. */
-export const LATEST_COUNT = 6;
+/** One row on a wide screen: a taste of the catalogue, not a second one. */
+export const LATEST_COUNT = 3;
 
 /**
  * The listings published last, cached and tagged as a page of the catalogue is, so a new

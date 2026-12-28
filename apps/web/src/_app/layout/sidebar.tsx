@@ -24,8 +24,15 @@ export const Sidebar = ({ user }: { user: User | null }) => (
       <span className="font-semibold tracking-tight">{SITE_NAME}</span>
     </Link>
 
-    <NavLinks user={user} className="flex-1" />
+    {/* On a short window the links scroll, and the way out stays on the screen. The padding
+        keeps their focus rings inside the box that clips them. */}
+    <NavLinks
+      user={user}
+      className="-m-1 min-h-0 flex-1 overflow-y-auto overscroll-contain p-1"
+    />
 
-    <AccountPanel user={user} />
+    <div className="shrink-0">
+      <AccountPanel user={user} />
+    </div>
   </aside>
 );

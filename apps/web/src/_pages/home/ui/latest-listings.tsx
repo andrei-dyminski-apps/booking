@@ -20,11 +20,19 @@ export const LatestListings = async () => {
   return (
     <LatestListingsSection>
       <ul role="list" className={GRID}>
-        {latest.map((listing, index) => (
-          <li key={listing.id}>
-            <CatalogueCard listing={listing} cover={coverOf(index)} />
-          </li>
-        ))}
+        {latest.map((listing, index) => {
+          const cover = coverOf(index);
+
+          return (
+            <li key={listing.id}>
+              <CatalogueCard
+                listing={listing}
+                // Below the highlights, so none is the picture the screen opens on.
+                cover={cover && { ...cover, priority: false }}
+              />
+            </li>
+          );
+        })}
       </ul>
     </LatestListingsSection>
   );
@@ -59,7 +67,9 @@ const LatestListingsSection = ({ children }: { children: ReactNode }) => (
   </section>
 );
 
-const GRID = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
+/** Two columns leave the third card on a row of its own, so it waits for the third column. */
+const GRID =
+  "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:*:nth-3:hidden";
 
 /** The width of a card of that grid: the window less the shell's sidebar, padding and gaps. */
 const COVER_SIZES =

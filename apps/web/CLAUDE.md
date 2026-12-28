@@ -161,13 +161,13 @@ is the wrong shape for a list that keeps growing.
   `ReadOptions`, unlike every other read of that segment: the session is personal, so
   `no-store` is the only answer a call site could give — and a function with no arguments
   is one `cache()` can key.
-- **The footer is the portfolio's signature, and it has no navigation.** It says that this
-  is a portfolio project with Stripe in test mode, names the stack in one line and links
-  to the source and to the author beside a copyright. It takes no session: a second list
-  of links next to the sidebar's is a second set of role rules to drift, so it offers
-  none. Every fact in it is a constant of `shared/config/site.ts` (`TECH_STACK`,
-  `REPOSITORY_URL`, `AUTHOR_NAME`, `AUTHOR_URL`), so changing who signs it or what it
-  names is an edit there and not in the markup. It stays two lines tall on a desktop — it
+- **The footer is the portfolio's signature, and it does not repeat the navigation.** It
+  says that this is a portfolio project with Stripe in test mode, names the stack in one
+  line and links to `/readme`, to the source and to the author beside a copyright. It takes
+  no session: a second list of links next to the sidebar's is a second set of role rules to
+  drift, so it offers no section of the marketplace. Every fact in it is a constant of
+  `shared/config/site.ts` (`TECH_STACK`, `REPOSITORY_URL`, `AUTHOR_NAME`, `AUTHOR_URL`), so
+  changing who signs it or what it names is an edit there and not in the markup. It stays two lines tall on a desktop — it
   is on every page, the signed-in ones included.
 - **One list of links, drawn twice** (`navigation.ts`): the sidebar from `xl` up, the
   sheet below it. Two lists would be two sets of role rules to keep in step, and those are
@@ -1208,10 +1208,15 @@ penalises, and that drift is what a shared schema exists to prevent.
 one text for GitHub and the site; nothing of it is copied into the application.
 
 - **Which sections**, of which file and in what order is `README_SOURCES` in
-  `shared/config/readme.ts`, by GitHub's anchor of the heading. The home page's tiles link
-  through `ROUTES.readmeSection`, typed by the same list, and `readme-sections.spec.ts`
+  `shared/config/readme.ts`, by GitHub's anchor of the heading. The tiles link
+  through `ROUTES.readmeSection`, typed by the same list and by `README_SUBSECTIONS`, the
+  nested headings a tile is about, and `readme-sections.spec.ts`
   holds every anchor to a heading of the real file, and each to one appearance on the page —
-  so renaming a heading there fails `pnpm test`, and is fixed in that list.
+  so renaming a heading there fails `pnpm test`, and is fixed in those lists.
+- **The tiles are one list** (`entities/highlight`): `/readme` opens with all of them, the
+  home page shows `FEATURED_HIGHLIGHTS`, the few it leads with. The home page says what the
+  project is and how to try it; it does not repeat the catalogue's search or its list, only
+  a row of the newest stays.
 - **The files are bundled as text** by the `*.md` rule of `next.config.js` and are inputs of
   `build` and `test` in `turbo.json`: an edit reaches the site with the next deployment.
 - **Links are resolved for the site** (`lib/readme-link.ts`) against the file they
@@ -1889,7 +1894,7 @@ belongs in the same step.
   is not redundant — Tailwind's preflight drops the marker from every `ul` and Safari drops the
   list semantics along with it, so the attribute is what puts them back.
 - **What is not a collection is not marked as one.** A set written down in the code is a
-  composition rather than a list: the toolbar's controls, the home page's
+  composition rather than a list: the toolbar's controls, the
   highlights, the weekday headings of the calendar. So is the row of chips under the
   toolbar — each one is a control that takes a filter off, and it belongs with the
   controls beside it rather than in a collection of its own. Their number is not something

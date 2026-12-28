@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { README_SOURCES } from "#shared/config";
+import { README_SOURCES, README_SUBSECTIONS } from "#shared/config";
 import { diagramSvg } from "./diagram-svg";
 import { readmeSections } from "./readme-sections";
 
@@ -42,18 +42,19 @@ describe("readmeSections", () => {
 });
 
 // The files are edited without the site in mind: a heading renamed there would drop a
-// section from the page, or leave a tile of the home page pointing at nothing.
+// section from the page, or leave a tile pointing at nothing.
 describe("the files of the repository", () => {
   const sections = README_SOURCES.flatMap(({ file, sections: wanted }) =>
     readmeSections(readFileSync(new URL(file, REPOSITORY), "utf8"), wanted),
   );
   const ids = sections.map(({ id }) => id);
 
-  it("have every heading the page asks for", () => {
+  it("have every heading the page asks for or a tile links to", () => {
     expect(ids).toEqual(
-      expect.arrayContaining(
-        README_SOURCES.flatMap((source) => source.sections),
-      ),
+      expect.arrayContaining([
+        ...README_SOURCES.flatMap((source) => source.sections),
+        ...README_SUBSECTIONS,
+      ]),
     );
   });
 

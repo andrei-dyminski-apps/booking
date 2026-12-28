@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ExternalLinkIcon } from "lucide-react";
+import { HIGHLIGHTS, HighlightTiles } from "#entities/highlight";
 import {
   README_SOURCES,
   REPOSITORY_URL,
@@ -65,6 +66,10 @@ export const ReadmePage = () => (
         <span className="sr-only"> (opens in a new tab)</span>
       </ButtonLink>
     </div>
+
+    <section aria-label="Highlights">
+      <HighlightTiles highlights={HIGHLIGHTS} />
+    </section>
 
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_14rem]">
       <nav
