@@ -29,7 +29,7 @@ export const listings = {
     owner: "owner",
     title: "Loft above the harbour",
     description:
-      "Two rooms under the roof, a wall of glass facing the water and a kitchen that fits four.",
+      "Two rooms, a wall of glass facing the water and a living room that fits four.",
     pricePerNightCents: 12_000,
     capacity: 4,
     cancellationPolicy: CancellationPolicy.FLEXIBLE,
@@ -56,7 +56,7 @@ export const listings = {
     owner: "owner",
     title: "Cottage at the edge of the pines",
     description:
-      "A wood stove, a long table and nothing within earshot but the forest road.",
+      "A fireplace, a long table and nothing within earshot but the forest road.",
     pricePerNightCents: 8_500,
     capacity: 6,
     cancellationPolicy: CancellationPolicy.MODERATE,
@@ -117,7 +117,7 @@ export const listings = {
     owner: "owner",
     title: "Attic room off the canal",
     description:
-      "A bed under the beams, a desk at the window and the water two floors down.",
+      "A bed by the window, a desk under the eaves and the water two floors down.",
     pricePerNightCents: 3_900,
     capacity: 1,
     cancellationPolicy: CancellationPolicy.LIMITED,
@@ -138,7 +138,7 @@ export const listings = {
     owner: "owner",
     title: "Riverside house with a deck",
     description:
-      "A west-facing deck, an outdoor shower and room for the whole family near the riverside path.",
+      "A west-facing deck beside the pool, a home gym and room for the whole family near the riverside path.",
     pricePerNightCents: 16_500,
     capacity: 8,
     cancellationPolicy: CancellationPolicy.FIRM,
@@ -198,9 +198,9 @@ export const listings = {
   },
   alfamaCourtyard: {
     owner: "lucia",
-    title: "Courtyard flat in Alfama",
+    title: "Quiet flat in Alfama",
     description:
-      "A quiet ground-floor flat with blue tiles, two bedrooms and a shaded courtyard for breakfast.",
+      "A quiet flat with two bedrooms, a long dining table and tall windows onto the garden.",
     city: "Lisbon",
     country: "PT",
     pricePerNightCents: 10_400,
@@ -243,7 +243,7 @@ export const listings = {
     owner: "host",
     title: "Garden house in Belém",
     description:
-      "A family house with three bedrooms, a citrus garden and a tram stop at the end of the lane.",
+      "A family house with three bedrooms, a garden with a pool and a tram stop at the end of the lane.",
     city: "Lisbon",
     country: "PT",
     pricePerNightCents: 17_600,
@@ -452,7 +452,7 @@ export const listings = {
     owner: "devon",
     title: "Trailhead guest suite",
     description:
-      "A basement suite with its own entrance, boot storage and a bus connection to the forest trails.",
+      "A guest suite with its own entrance, a full kitchen and a bus connection to the forest trails.",
     city: "Istanbul",
     country: "TR",
     pricePerNightCents: 8_900,
@@ -470,9 +470,9 @@ export const listings = {
   },
   balatTownhouse: {
     owner: "owner",
-    title: "Timber townhouse with a pocket garden",
+    title: "Townhouse with a garden",
     description:
-      "A narrow timber townhouse with a ground-floor garden room and a kitchen behind the entrance.",
+      "A townhouse with a living room open to the garden, a sheltered table outside and a kitchen behind the entrance.",
     city: "Istanbul",
     country: "TR",
     pricePerNightCents: 15_800,
@@ -531,9 +531,9 @@ export const listings = {
   },
   bergenHouse: {
     owner: "owner",
-    title: "Timber house above the harbour",
+    title: "House above the harbour",
     description:
-      "Three small bedrooms, a dry spot for rain gear and a view of the harbour from the kitchen.",
+      "Three small bedrooms, a brick fireplace, a dry spot for rain gear and a view of the water from the sitting room.",
     city: "Bergen",
     country: "NO",
     pricePerNightCents: 14_500,
@@ -550,9 +550,9 @@ export const listings = {
   },
   courtyardHouse: {
     owner: "lucia",
-    title: "Townhouse with a shaded courtyard",
+    title: "Modern house with a pool and garden",
     description:
-      "Four bedrooms around a shaded courtyard and a rooftop table for long breakfasts.",
+      "Four bedrooms, a double-height living room and a terrace by the pool for long breakfasts.",
     city: "Warsaw",
     country: "PL",
     pricePerNightCents: 24_500,
@@ -610,9 +610,9 @@ export const listings = {
   },
   hamburgLoft: {
     owner: "devon",
-    title: "Brick loft in Ottensen",
+    title: "Loft in Ottensen",
     description:
-      "A converted workshop with tall windows, a separate bedroom and a shared courtyard for bikes.",
+      "A converted workshop with a large living room, a separate bedroom and a shared courtyard for bikes.",
     city: "Hamburg",
     country: "DE",
     pricePerNightCents: 10_900,
@@ -712,7 +712,7 @@ export const listings = {
     owner: "leila",
     title: "Hillside house above the old bazaar",
     description:
-      "Three bedrooms and an enclosed garden reached by a short uphill walk from the old bazaar.",
+      "Three bedrooms, a large kitchen and an enclosed garden reached by a short uphill walk from the old bazaar.",
     city: "Sarajevo",
     country: "BA",
     pricePerNightCents: 9_700,
@@ -870,9 +870,9 @@ export const listings = {
   },
   brusselsTownhouse: {
     owner: "sam",
-    title: "Family townhouse in Ixelles",
+    title: "Family house in Ixelles",
     description:
-      "Three bedrooms, a walled garden and a kitchen with a dining table for six.",
+      "Three bedrooms, a garden and an open kitchen with a dining table for six.",
     city: "Brussels",
     country: "BE",
     pricePerNightCents: 17_500,
@@ -1030,9 +1030,9 @@ export const listings = {
   },
   berlinWorkshop: {
     owner: "devon",
-    title: "Workshop flat in Kreuzberg",
+    title: "Plant-filled flat in Kreuzberg",
     description:
-      "A ground-floor flat with big courtyard doors, a long worktable and space for four to sleep.",
+      "An old Berlin flat with high ceilings, wooden floors, a desk at the window and space for four to sleep.",
     city: "Berlin",
     country: "DE",
     pricePerNightCents: 11_800,
@@ -1070,9 +1070,9 @@ export const listings = {
   },
   portoStudio: {
     owner: "lucia",
-    title: "Studio with a tiled balcony",
+    title: "Studio with a green-tiled kitchen",
     description:
-      "A bright studio with a full kitchen and a small balcony overlooking a quiet Porto side street.",
+      "A bright studio with a full kitchen, a walk-in shower and tall windows over a quiet Porto side street.",
     city: "Porto",
     country: "PT",
     pricePerNightCents: 7_400,
@@ -1132,7 +1132,7 @@ export const listings = {
     owner: "julian",
     title: "Garden house in Chișinău",
     description:
-      "A low house with two bedrooms, a sheltered table outside and room to park behind the gate.",
+      "A low house with two bedrooms, a covered veranda and room to park behind the gate.",
     city: "Chișinău",
     country: "MD",
     pricePerNightCents: 6_600,
@@ -1170,9 +1170,9 @@ export const listings = {
   },
   budapestFlat: {
     owner: "sam",
-    title: "Bay-window flat in Újbuda",
+    title: "Bright flat in Újbuda",
     description:
-      "A roomy bay window, two bedrooms and a tram stop a short walk away.",
+      "Large windows, two bedrooms and a tram stop a short walk away.",
     city: "Budapest",
     country: "HU",
     pricePerNightCents: 9_300,
@@ -1190,9 +1190,9 @@ export const listings = {
   },
   stockholmFlat: {
     owner: "freya",
-    title: "Window-seat flat in Vasastan",
+    title: "Bright flat with a balcony in Vasastan",
     description:
-      "A one-bedroom flat with a long window seat, an open kitchen and a playground across the block.",
+      "A one-bedroom flat with an open kitchen, a sheltered wooden balcony and a playground across the block.",
     city: "Stockholm",
     country: "SE",
     pricePerNightCents: 14_700,
@@ -1210,9 +1210,9 @@ export const listings = {
   },
   belgradeLoft: {
     owner: "leila",
-    title: "Brick loft in Dorćol",
+    title: "Workshop loft in Dorćol",
     description:
-      "A former workshop with a tall living room, a quiet bedroom and a small yard for bikes.",
+      "A former workshop with a tall living room, concrete ceilings, a quiet bedroom and a small yard for bikes.",
     city: "Belgrade",
     country: "RS",
     pricePerNightCents: 8_900,

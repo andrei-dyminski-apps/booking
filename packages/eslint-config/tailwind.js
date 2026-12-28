@@ -19,10 +19,11 @@ export const tailwindConfig = [
       // Prettier never wraps a string, and re-wrapping every long class list would
       // rewrite each shadcn primitive on every `shadcn add`.
       "better-tailwindcss/enforce-consistent-line-wrapping": "off",
-      // `toaster` is the hook class Sonner styles itself through, not a utility.
+      // Hook classes, not utilities: Sonner styles itself through `toaster`, and `dark`
+      // puts what is inside it into the dark theme.
       "better-tailwindcss/no-unknown-classes": [
         "error",
-        { ignore: ["^toaster$"] },
+        { ignore: ["^toaster$", "^dark$"] },
       ],
     },
     settings: {

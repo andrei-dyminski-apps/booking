@@ -122,7 +122,7 @@ const PhotoState = ({ photo, alt }: { photo: Photo; alt: string }) => {
 const FAILURES: Record<PhotoFailure, string> = {
   NOT_A_PICTURE: "This file is not a JPEG, PNG or WebP photo.",
   TOO_MANY_PIXELS:
-    "This photo is too large to prepare. Save it at 50 megapixels or fewer, not interlaced.",
+    "This photo is too large to prepare. Save it at 25 megapixels or fewer, not interlaced.",
   UPLOAD_MISSING: "The file did not arrive. Upload it again.",
   PROCESSING_FAILED: "We could not prepare this photo. Upload it again.",
 };

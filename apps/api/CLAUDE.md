@@ -42,8 +42,8 @@ queue and the worker. Three rules hold it together:
   the objects are listed in `photo_deletions` for the sweep. A cascade or a bare `deleteMany`
   would leave them in the bucket for good.
 - **One photo at a time** (`concurrency: 1`), one libvips thread, no cache: the instance is small
-  and a photo at the limit takes some 250 MB. `preparePhoto` bounds the pixels, what an
-  interlaced picture unpacks into and the height of a variant; each holds that figure
+  and a photo at the limit takes some 360 MB. `preparePhoto` bounds the pixels, what an
+  interlaced picture unpacks into and the height and area of a variant; each holds that figure
   (`docs/development.md`).
 - **Every wait for the bucket ends** (`StorageTimeouts`). The SDK's `requestTimeout` alone only
   logs, so `throwOnRequestTimeout` stays: with one photo at a time, one that waits for good

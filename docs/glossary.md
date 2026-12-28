@@ -480,7 +480,7 @@ lapsed hold is still `PENDING_PAYMENT` even though its slot is already free.
 | `HOST_CANCELLATIONS_WINDOW_DAYS` | 365             | the window those are counted in                |
 | `MAX_WAITLIST_ENTRIES`           | 20              | per account                                    |
 | `MAX_LISTING_PHOTOS`             | 12              | per listing                                    |
-| `MAX_PHOTO_BYTES`                | 15 MB           | one uploaded file                              |
+| `MAX_PHOTO_BYTES`                | 10 MB           | one uploaded file                              |
 | `MIN_RATING` / `MAX_RATING`      | 1 / 5           | review stars                                   |
 | `MAX_EVENT_ATTEMPTS`             | 24              | before a webhook event is set aside            |
 | `MAX_REFUND_ATTEMPTS`            | 30              | before an owed refund is set aside             |

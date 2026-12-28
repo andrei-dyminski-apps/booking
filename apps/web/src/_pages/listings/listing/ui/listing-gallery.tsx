@@ -1,18 +1,15 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
-import { ChevronLeftIcon, ChevronRightIcon, ImagesIcon } from "lucide-react";
+import { useState } from "react";
+import { ImagesIcon } from "lucide-react";
 import type { ReadyPhoto } from "@repo/contracts";
 import { Button } from "@repo/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@repo/ui/components/dialog";
+import { Dialog } from "@repo/ui/components/dialog";
 import { cn } from "@repo/ui/lib/utils";
 import { ListingPhoto } from "#entities/listing";
 import { photoAlt } from "../lib/photo-alt";
+import type { PhotoCarousel } from "./photo-carousel";
+import { PhotoViewer } from "./photo-viewer";
 
 /** The cover and four beside it: what a wide screen shows before the dialog. */
 const SHOWN = 5;
@@ -31,17 +28,36 @@ export const ListingGallery = ({
   photos: readonly ReadyPhoto[];
 }) => {
   const [open, setOpen] = useState(false);
-  const [current, setCurrent] = useState(0);
+  // Which photo the viewer opens on; kept until the dialog has faded out.
+  const [start, setStart] = useState<number | null>(null);
+  const [carousel, setCarousel] = useState<typeof PhotoCarousel | null>(null);
   const count = photos.length;
-  const photo = photos[current];
+
+  // The carousel's script loads once the photos are reached for: the row and the grid need
+  // none. Not `next/dynamic`, which would throw a failed load at the page and never try it
+  // again; here the viewer does without, and the next reach asks once more.
+  const loadCarousel = () => {
+    if (carousel !== null) return;
+
+    import("./photo-carousel").then(
+      (module) => setCarousel(() => module.PhotoCarousel),
+      () => undefined,
+    );
+  };
 
   const show = (index: number) => {
-    setCurrent(index);
+    loadCarousel();
+    setStart(index);
     setOpen(true);
   };
 
   return (
-    <section aria-label="Photos" className="relative">
+    <section
+      aria-label="Photos"
+      onPointerEnter={loadCarousel}
+      onFocus={loadCarousel}
+      className="relative"
+    >
       <ul
         role="list"
         className={cn(
@@ -91,14 +107,20 @@ export const ListingGallery = ({
         </Button>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        {photo !== undefined && (
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        onOpenChangeComplete={(opened) => {
+          if (!opened) setStart(null);
+        }}
+      >
+        {start !== null && (
           <PhotoViewer
+            key={start}
             title={title}
-            photo={photo}
-            index={current}
-            count={count}
-            onTurn={setCurrent}
+            photos={photos}
+            start={start}
+            carousel={carousel}
           />
         )}
       </Dialog>
@@ -138,80 +160,4 @@ const CELLS: Record<number, readonly Cell[]> = {
   3: [HALF, HALF_ROW, HALF_ROW],
   4: [HALF, HALF_ROW, QUARTER, QUARTER],
   5: [HALF, QUARTER, QUARTER, QUARTER, QUARTER],
-};
-
-/**
- * One photo at a time, whole. The arrow keys turn it from anywhere in the dialog, as the
- * two buttons do, and it goes round at either end, so neither button is ever dead under
- * the finger pressing it. Escape and the focus are the dialog's own.
- */
-const PhotoViewer = ({
-  title,
-  photo,
-  index,
-  count,
-  onTurn,
-}: {
-  title: string;
-  photo: ReadyPhoto;
-  index: number;
-  count: number;
-  onTurn: (index: number) => void;
-}) => {
-  const next = useRef<HTMLButtonElement>(null);
-
-  const turn = (by: number) => onTurn((index + by + count) % count);
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "ArrowRight") turn(1);
-    else if (event.key === "ArrowLeft") turn(-1);
-    else return;
-
-    event.preventDefault();
-  };
-
-  return (
-    <DialogContent
-      onKeyDown={onKeyDown}
-      initialFocus={count > 1 ? next : undefined}
-      className="max-h-[calc(100dvh-2rem)] sm:max-w-5xl"
-    >
-      <DialogTitle className="pe-8">{title}</DialogTitle>
-
-      <div className="h-[min(70dvh,44rem)] min-h-0">
-        {/* A new element per photo: the previous one must not stay while the next loads. */}
-        <ListingPhoto
-          key={photo.id}
-          photo={photo}
-          alt={photoAlt(index, count, title)}
-          sizes="(min-width: 66rem) 62rem, calc(100vw - 4rem)"
-          priority
-          fit="contain"
-        />
-      </div>
-
-      <div className="flex items-center justify-between gap-3">
-        <Button
-          variant="outline"
-          onClick={() => turn(-1)}
-          className={cn(count === 1 && "invisible")}
-        >
-          <ChevronLeftIcon />
-          Previous
-        </Button>
-        <DialogDescription aria-live="polite">
-          Photo {index + 1} of {count}
-        </DialogDescription>
-        <Button
-          ref={next}
-          variant="outline"
-          onClick={() => turn(1)}
-          className={cn(count === 1 && "invisible")}
-        >
-          Next
-          <ChevronRightIcon />
-        </Button>
-      </div>
-    </DialogContent>
-  );
 };

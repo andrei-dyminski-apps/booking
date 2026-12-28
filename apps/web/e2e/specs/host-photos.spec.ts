@@ -2,7 +2,7 @@ import { expect, test } from "../support/fixtures";
 import { photoOf } from "../support/photo";
 import { signInThroughForm } from "../support/session";
 
-test("a host adds two photos, puts the second first and removes the other, and a stranger sees the one left", async ({
+test("a host adds two photos, puts the second first and removes the other, and a stranger turns the two and then sees the one left", async ({
   page,
   pages,
   arrange,
@@ -40,6 +40,28 @@ test("a host adds two photos, puts the second first and removes the other, and a
   await page.getByRole("button", { name: "Move photo 2 earlier" }).click();
   await expect(photo(1)).toHaveAttribute("src", kept ?? "");
 
+  const stranger = await another();
+
+  await stranger.goto(`/listings/${listing.id}`);
+  await pages.check(stranger);
+  await stranger.getByRole("button", { name: /^Photo 1 of 2/ }).click();
+
+  const viewer = stranger.getByRole("dialog", { name: listing.title });
+
+  await expect(
+    viewer.getByRole("img", { name: /^Photo 1 of 2/ }),
+  ).toBeVisible();
+  await viewer.getByRole("button", { name: "Next" }).click();
+  await expect(
+    viewer.getByRole("img", { name: /^Photo 2 of 2/ }),
+  ).toBeVisible();
+  await pages.check(stranger);
+  // Round the end, back to the first.
+  await stranger.keyboard.press("ArrowRight");
+  await expect(
+    viewer.getByRole("img", { name: /^Photo 1 of 2/ }),
+  ).toBeVisible();
+
   await page.getByRole("button", { name: "Remove photo 2" }).click();
 
   const dialog = page.getByRole("alertdialog", { name: "Remove photo 2?" });
@@ -49,8 +71,6 @@ test("a host adds two photos, puts the second first and removes the other, and a
   await dialog.getByRole("button", { name: "Remove photo" }).click();
   await expect(dialog).toBeHidden();
   await expect(photos.getByRole("listitem")).toHaveCount(1);
-
-  const stranger = await another();
 
   await stranger.goto(`/listings/${listing.id}`);
 
@@ -66,8 +86,6 @@ test("a host adds two photos, puts the second first and removes the other, and a
   await pages.check(stranger);
 
   await stranger.getByRole("button", { name: /^Photo 1 of 1/ }).click();
-  await expect(
-    stranger.getByRole("dialog", { name: listing.title }),
-  ).toBeVisible();
+  await expect(viewer).toBeVisible();
   await pages.check(stranger);
 });

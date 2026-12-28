@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { PHOTO_WIDTHS } from "@repo/contracts";
+import type { PhotoWidth } from "@repo/contracts";
 import { photoResponse } from "#shared/api";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "#shared/config";
 import { orNotFound, requireId } from "#shared/lib";
@@ -9,7 +9,8 @@ import { readListing } from "./read-listing";
 /** The id of the site's own card, where a listing has no photo to share. */
 const BRAND = "brand";
 
-const WIDEST = Math.max(...PHOTO_WIDTHS);
+/** Not the widest there is: a messenger draws a small card and may refuse a heavy file. */
+const SHARED_WIDTH: PhotoWidth = 1600;
 
 /**
  * The picture a shared link of the listing shows — its cover, whole — through the file
@@ -38,7 +39,7 @@ export async function generateListingImages({
     ];
   }
 
-  const width = Math.min(cover.width, WIDEST);
+  const width = Math.min(cover.width, SHARED_WIDTH);
 
   return [
     {
@@ -64,7 +65,7 @@ export async function ListingImage({
     ? Response.redirect(siteUrl("/opengraph-image.png"))
     : photoResponse(
         photoId,
-        `${WIDEST}.webp`,
+        `${SHARED_WIDTH}.webp`,
         (await headers()).get("x-forwarded-for"),
       );
 }

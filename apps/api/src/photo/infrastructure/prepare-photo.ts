@@ -32,6 +32,12 @@ const LARGEST_WIDTH = Math.max(...PHOTO_WIDTHS);
  */
 const LARGEST_HEIGHT = 4_000;
 
+/**
+ * The most pixels the largest variant may hold, for the same memory: a landscape photo of
+ * 4:3 fits at the full width, and one standing upright is made narrower instead.
+ */
+const LARGEST_PIXELS = 6_400_000;
+
 /** A strip's placeholder is no taller than this, or it would not be a few bytes. */
 const PLACEHOLDER_HEIGHT = 64;
 
@@ -57,9 +63,9 @@ export type PreparedPhoto = Pick<
 /**
  * What visitors are served, made of what a host sent. The original is decoded once, turned
  * the way its EXIF says and shrunk to the largest width; the rest are made of that, so a
- * photo of fifty megapixels is held in memory whole at most once. One too tall for
- * `LARGEST_HEIGHT` is shrunk to that instead, and is from then on as wide as that left it:
- * the size answered is what a page states in its `srcset`.
+ * photo of twenty-five megapixels is held in memory whole at most once. One past
+ * `LARGEST_HEIGHT` or `LARGEST_PIXELS` is shrunk to that instead, and is from then on as
+ * wide as that left it: the size answered is what a page states in its `srcset`.
  *
  * Nothing of the original's metadata is carried over — sharp keeps none unless asked — and
  * that is the point of re-encoding even a photo already small enough: a phone writes the
@@ -72,7 +78,7 @@ export type PreparedPhoto = Pick<
  */
 export async function preparePhoto(original: Buffer): Promise<PreparedPhoto> {
   const size = await readSize(original);
-  const largest = await decode(original);
+  const largest = await decode(original, size);
   const { width, height } =
     largest.info.width < Math.min(size.width, LARGEST_WIDTH)
       ? largest.info
@@ -146,7 +152,10 @@ async function readSize(
 
 type Pixels = { data: Buffer; info: sharp.OutputInfo };
 
-async function decode(original: Buffer): Promise<Pixels> {
+async function decode(
+  original: Buffer,
+  { width, height }: { width: number; height: number },
+): Promise<Pixels> {
   try {
     return await sharp(original, {
       limitInputPixels: MAX_PHOTO_PIXELS,
@@ -156,7 +165,13 @@ async function decode(original: Buffer): Promise<Pixels> {
       autoOrient: true,
     })
       .resize({
-        width: LARGEST_WIDTH,
+        width: Math.max(
+          1,
+          Math.min(
+            LARGEST_WIDTH,
+            Math.floor(Math.sqrt((LARGEST_PIXELS * width) / height)),
+          ),
+        ),
         height: LARGEST_HEIGHT,
         fit: "inside",
         withoutEnlargement: true,

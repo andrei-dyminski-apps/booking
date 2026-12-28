@@ -4,7 +4,7 @@ import { photoSrcSet } from "./photo-sources";
 describe("photoSrcSet", () => {
   it("offers every width of a photo larger than all of them", () => {
     expect(photoSrcSet({ id: "a", width: 4000 }, "avif")).toBe(
-      "/photos/a/480.avif 480w, /photos/a/960.avif 960w, /photos/a/1600.avif 1600w",
+      "/photos/a/480.avif 480w, /photos/a/960.avif 960w, /photos/a/1600.avif 1600w, /photos/a/2880.avif 2880w",
     );
   });
 

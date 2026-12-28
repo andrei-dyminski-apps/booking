@@ -1,4 +1,5 @@
-import { setTimeout as sleep } from "node:timers/promises";
+import { readdir, readFile } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
 import {
   readPhotoIndex,
   writePhotoIndex,
@@ -7,56 +8,54 @@ import {
 import { photoSources, type PhotoSource } from "../prisma/seed/photos";
 import type { PhotoStorage } from "../src/photo/application/ports/photo-storage";
 import { seedObjectPrefix, variantKey } from "../src/photo/domain/photo-keys";
-import { preparePhoto } from "../src/photo/infrastructure/prepare-photo";
+import {
+  preparePhoto,
+  type PreparedPhoto,
+} from "../src/photo/infrastructure/prepare-photo";
 import { photoStorage } from "../src/photo/infrastructure/s3-photo.storage";
 
 /**
  * Puts the demo's pictures (`prisma/seed/photos.ts`) into the bucket the `STORAGE_*`
- * variables name: each is downloaded from its source and goes through the worker's own code
+ * variables name: each is read from the folder given and goes through the worker's own code
  * into `photos/seed-…`. Needed once per bucket, before `db:seed`, which writes the rows that
  * name them; a picture already there is skipped, so a run cut short is simply run again.
  */
 
-/** Wikimedia asks automated clients to name themselves and to keep to a few connections. */
-const USER_AGENT = "demo-photo-seed/1.0";
 const AT_ONCE = 4;
 
-const DOWNLOAD_TIMEOUT_MS = 60_000;
-const TRIES = 4;
+/** Where the command is typed, while pnpm runs the script in the package. */
+const ROOT = resolve(__dirname, "../../..");
 
-async function download({ name, url }: PhotoSource): Promise<Buffer> {
-  for (let attempt = 1; ; attempt += 1) {
-    const outcome = await tryDownload(url);
+const USAGE = "Usage: pnpm photos:seed <folder with the pictures>";
 
-    if ("file" in outcome) return outcome.file;
+/**
+ * Where each file of the folder is, by the name Unsplash gave it. Folders inside it and a
+ * number before the name (`01_…`) are for whoever sorts the pictures by hand.
+ */
+async function filesOf(folder: string): Promise<Map<string, string>> {
+  const entries = await readdir(folder, {
+    recursive: true,
+    withFileTypes: true,
+  });
 
-    if (attempt === TRIES || !outcome.again)
-      throw new Error(`${name}: ${url} ${outcome.reason}`);
-
-    await sleep(attempt * 5_000);
-  }
+  return new Map(
+    entries
+      .filter((entry) => entry.isFile())
+      .map((entry) => [
+        basename(entry.name).replace(/^\d+_/, ""),
+        join(entry.parentPath, entry.name),
+      ]),
+  );
 }
 
-/** A connection cut or timed out, in the body too, is as worth another try as a 429. */
-async function tryDownload(
-  url: string,
-): Promise<{ file: Buffer } | { reason: string; again: boolean }> {
+/** Names the file in what goes wrong with it: a run goes no further until it is replaced. */
+async function prepare(path: string): Promise<PreparedPhoto> {
   try {
-    const response = await fetch(url, {
-      headers: { "User-Agent": USER_AGENT },
-      signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
-    });
+    return await preparePhoto(await readFile(path));
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
 
-    if (response.ok) return { file: Buffer.from(await response.arrayBuffer()) };
-
-    await response.body?.cancel();
-
-    return {
-      reason: `answered ${String(response.status)}`,
-      again: response.status >= 500 || response.status === 429,
-    };
-  } catch (error) {
-    return { reason: `failed: ${String(error)}`, again: true };
+    throw new Error(`${path}: ${reason}`, { cause });
   }
 }
 
@@ -64,8 +63,9 @@ async function tryDownload(
 async function put(
   storage: PhotoStorage,
   source: PhotoSource,
+  path: string,
 ): Promise<PhotoIndex[string] & { name: string }> {
-  const { variants, ...measured } = await preparePhoto(await download(source));
+  const { variants, ...measured } = await prepare(path);
 
   await Promise.all(
     variants.map(({ file, contentType, body }) =>
@@ -80,7 +80,9 @@ async function put(
   return { name: source.name, ...measured };
 }
 
-async function main(): Promise<void> {
+async function main(folder: string | undefined): Promise<void> {
+  if (folder === undefined) throw new Error(USAGE);
+
   const storage = photoStorage();
 
   if (!storage.enabled) {
@@ -94,11 +96,29 @@ async function main(): Promise<void> {
     `Pictures of the demo: ${String(photoSources.length)}, to put in the bucket: ${String(missing.length)}`,
   );
 
-  for (let done = 0; done < missing.length; done += AT_ONCE) {
-    const batch = missing.slice(done, done + AT_ONCE);
+  const files =
+    missing.length === 0
+      ? new Map<string, string>()
+      : await filesOf(resolve(ROOT, folder));
+  const work = missing.flatMap((source) => {
+    const path = files.get(source.file);
+
+    return path === undefined ? [] : [{ source, path }];
+  });
+
+  if (work.length < missing.length) {
+    const absent = missing.filter(({ file }) => !files.has(file));
+
+    throw new Error(
+      `Not in ${folder}: ${absent.map(({ file }) => file).join(", ")}`,
+    );
+  }
+
+  for (let done = 0; done < work.length; done += AT_ONCE) {
+    const batch = work.slice(done, done + AT_ONCE);
 
     for (const { name, ...measured } of await Promise.all(
-      batch.map((source) => put(storage, source)),
+      batch.map(({ source, path }) => put(storage, source, path)),
     )) {
       index[name] = measured;
     }
@@ -111,7 +131,7 @@ async function main(): Promise<void> {
   console.log("Done. `pnpm db:seed` writes the rows that show them.");
 }
 
-void main().catch((error: unknown) => {
+void main(process.argv[2]).catch((error: unknown) => {
   console.error(error);
   console.error(
     "Run it again: it goes on from the pictures it has not put yet.",

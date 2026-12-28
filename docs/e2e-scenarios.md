@@ -104,8 +104,8 @@ contract's Vitest suite and the frontend's own specs, so none of them belongs he
       finds it in the catalogue by them, edits it, deletes it; the catalogue shows each
       change. _Every target. Medium._
 - [x] **Host: the photos of a listing.** A host adds two photos to a listing, puts the second
-      one first, removes the other; a stranger sees the one that is left on the listing and
-      on its card. _Hermetic only: the deployment's bucket is not the suite's to fill.
+      one first; a stranger opens them on the listing and turns them round. The host removes
+      the other, and the stranger sees the one that is left. _Hermetic only: the deployment's bucket is not the suite's to fill.
       Medium: the listing is arranged beforehand._
 - [x] **Host: a listing edited by two.** A host has a listing's edit page open while the
       admin renames the listing. The host reorders its photos, then saves the form as it was

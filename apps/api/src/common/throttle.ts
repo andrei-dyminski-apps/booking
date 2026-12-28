@@ -39,7 +39,7 @@ export const CATALOGUE_READS = { default: { ttl: minutes(1), limit: 600 } };
 export const PHOTO_READS = { default: { ttl: minutes(1), limit: 600 } };
 
 /**
- * Addresses to upload a photo to. Each lets its holder put up to 15 MB in the bucket, so it
+ * Addresses to upload a photo to. Each lets its holder put up to 10 MB in the bucket, so it
  * is counted tighter than an ordinary write: two listings' worth of photos a minute, with
  * some left for trying one again.
  */
