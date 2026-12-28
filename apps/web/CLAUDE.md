@@ -143,6 +143,11 @@ with the linter configured to match. The three that come up:
   produced by the re-export in `app/`, so nothing inside `src/` has a default export.
 - A file of the `ui/` segment is named after what it renders (`home-page.tsx`,
   `theme-toggle.tsx`), and the component inside it carries the same name.
+- A file has one main component. A small helper only that component draws — a dialog's
+  form, a list's row, a skeleton — stays below it, unexported. It moves to a file of its own
+  once another file imports it, once it has state or logic of its own that stands apart from
+  the main component's, or once the file grows past some 250 lines and is hard to read for
+  it. The length alone is no reason: a long component with too much logic wants a hook.
 
 ## The shell
 

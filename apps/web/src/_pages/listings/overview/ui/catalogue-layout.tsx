@@ -3,8 +3,6 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
-  createContext,
-  use,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -15,8 +13,6 @@ import {
   type ReactNode,
 } from "react";
 import { useMediaQuery } from "@repo/ui/hooks/use-media-query";
-import { ListIcon, MapIcon } from "lucide-react";
-import { Button } from "@repo/ui/components/button";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { cn } from "@repo/ui/lib/utils";
 import type { MapBounds } from "@repo/contracts";
@@ -29,6 +25,7 @@ import { preloadGoogleMaps } from "../lib/preload-google-maps";
 import type { StaticMap } from "../lib/static-map-url";
 import type { CatalogueNavigation } from "../lib/use-catalogue-camera";
 import { CatalogueHighlight } from "./catalogue-highlight";
+import { CatalogueView, type View } from "./catalogue-view-toggle";
 import { STATIC_MAP_MEDIA, StaticCatalogueMap } from "./static-catalogue-map";
 
 // The map library and Google's script load only once a live map is wanted: on a phone
@@ -42,34 +39,6 @@ const CatalogueMap = dynamic(
 
 /** Tailwind's `lg`, where the list and the map stand side by side. */
 const WIDE = "(min-width: 64rem)";
-
-type View = "list" | "map";
-
-const CatalogueView = createContext<{
-  view: View;
-  setView: (view: View) => void;
-} | null>(null);
-
-export const CatalogueViewToggle = () => {
-  const catalogueView = use(CatalogueView);
-  if (catalogueView === null) return null;
-
-  const { view, setView } = catalogueView;
-  const showMap = view === "list";
-
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      className="ms-auto lg:hidden"
-      onClick={() => setView(showMap ? "map" : "list")}
-    >
-      {showMap ? <MapIcon /> : <ListIcon />}
-      {showMap ? "Map" : "List"}
-    </Button>
-  );
-};
 
 /**
  * The catalogue with a map: the list and the map side by side on a wide screen, and on a

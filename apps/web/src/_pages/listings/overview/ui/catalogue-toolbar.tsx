@@ -8,7 +8,7 @@ import {
   type FilterValues,
 } from "../lib/catalogue-search";
 import { CatalogueFiltersDialog } from "./catalogue-filters-dialog";
-import { CatalogueViewToggle } from "./catalogue-layout";
+import { CatalogueViewToggle } from "./catalogue-view-toggle";
 
 /**
  * Filters are set in the dialog and then shown as chips, each of which links to the same
