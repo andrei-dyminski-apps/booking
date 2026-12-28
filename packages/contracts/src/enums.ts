@@ -35,3 +35,28 @@ export const RefundFailureStatus = {
 
 export type RefundFailureStatus =
   (typeof RefundFailureStatus)[keyof typeof RefundFailureStatus];
+
+/** How far a listing's photo is on its way to a visitor — `listingPhotoSchema` says what each means. */
+export const PhotoStatus = {
+  PENDING: "PENDING",
+  PROCESSING: "PROCESSING",
+  READY: "READY",
+  FAILED: "FAILED",
+} as const;
+
+export type PhotoStatus = (typeof PhotoStatus)[keyof typeof PhotoStatus];
+
+/**
+ * Why nothing could be made of an uploaded photo, for the form to put into words:
+ * the bytes are not a JPEG, PNG or WebP picture; the picture holds more than
+ * `MAX_PHOTO_PIXELS`, or unpacks into more memory than one of that many should; no file was
+ * at the address it was to be uploaded to; or preparing it kept failing on our side.
+ */
+export const PhotoFailure = {
+  NOT_A_PICTURE: "NOT_A_PICTURE",
+  TOO_MANY_PIXELS: "TOO_MANY_PIXELS",
+  UPLOAD_MISSING: "UPLOAD_MISSING",
+  PROCESSING_FAILED: "PROCESSING_FAILED",
+} as const;
+
+export type PhotoFailure = (typeof PhotoFailure)[keyof typeof PhotoFailure];

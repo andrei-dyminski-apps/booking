@@ -24,7 +24,7 @@ import {
   holdsTheSlot,
   overlapping,
 } from "../booking/infrastructure/booking-where";
-import { Prisma, type Listing as ListingRow } from "../generated/prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import {
   afterCreatedAt,
   CREATED_AT_ORDER,
@@ -39,6 +39,13 @@ import {
   recordNotification,
   type CreatedNotification,
 } from "../notification/notification.repository";
+import {
+  COVER,
+  EVERY_PHOTO,
+  READY_PHOTOS,
+  toListingPhoto,
+  toReadyPhotos,
+} from "../photo/infrastructure/photo-rows";
 import { escapeLike } from "../prisma/escape-like";
 import {
   isCheckViolation,
@@ -61,6 +68,9 @@ import {
   keepsPublishedPoint,
   type MapPoint,
 } from "./domain/approximate-location";
+
+/** The edit form's listing without what the service adds: whether photos can be uploaded. */
+type StoredEditableListing = Omit<EditableListing, "photoUploads">;
 
 export type ListingUpdate = {
   listing: Listing;
@@ -124,6 +134,7 @@ export class ListingRepository {
       where: catalogueWhere(query, cursor),
       orderBy: seekOrder(query.sort, cursor?.backwards),
       take: query.limit + 1,
+      include: WITH_COVER,
     });
 
     return {
@@ -137,6 +148,7 @@ export class ListingRepository {
     const rows = await this.prismaService.listing.findMany({
       where: { ownerId, ...STILL_OFFERED },
       orderBy: { createdAt: "desc" },
+      include: WITH_COVER,
     });
 
     return rows.map(toListing);
@@ -148,6 +160,7 @@ export class ListingRepository {
   ): Promise<Listing | null> {
     const row = await this.prismaService.listing.findFirst({
       where: { id, ...(includeRetired ? {} : STILL_OFFERED) },
+      include: WITH_COVER,
     });
 
     return row === null ? null : toListing(row);
@@ -161,10 +174,11 @@ export class ListingRepository {
   async findEditable(
     id: string,
     ownerId?: string,
-  ): Promise<EditableListing | null> {
+  ): Promise<StoredEditableListing | null> {
     const row = await this.findDetailRow(
       id,
       ownerId === undefined ? {} : { ownerId, ...STILL_OFFERED },
+      EVERY_PHOTO,
     );
 
     if (row === null) return null;
@@ -177,6 +191,7 @@ export class ListingRepository {
 
     return {
       ...toListingDetail(row),
+      photos: row.photos.map(toListingPhoto),
       address: readListingAddress(row.address),
       retired,
       locationLocked: placeLocked,
@@ -193,11 +208,15 @@ export class ListingRepository {
    * the page has to quote it at the price `create` charges.
    */
   async findDetailById(id: string): Promise<ListingDetail | null> {
-    const row = await this.findDetailRow(id, STILL_OFFERED);
+    const row = await this.findDetailRow(id, STILL_OFFERED, READY_PHOTOS);
     return row === null ? null : toListingDetail(row);
   }
 
-  private findDetailRow(id: string, scope: Prisma.ListingWhereInput) {
+  private findDetailRow(
+    id: string,
+    scope: Prisma.ListingWhereInput,
+    photos: typeof READY_PHOTOS | typeof EVERY_PHOTO,
+  ) {
     return this.prismaService.listing.findFirst({
       where: { ...scope, id },
       include: {
@@ -206,6 +225,7 @@ export class ListingRepository {
           where: { date: { gte: new Date(earliestToday()) } },
           orderBy: { date: "asc" },
         },
+        photos,
       },
     });
   }
@@ -240,6 +260,7 @@ export class ListingRepository {
           ownerId,
           ...(pricing === undefined ? {} : pricingRows(pricing)),
         },
+        include: WITH_COVER,
       });
 
       return toListing(row);
@@ -294,6 +315,7 @@ export class ListingRepository {
               ? {}
               : { updatedAt: new Date(), ...pricingRows(pricing, true) }),
           },
+          include: WITH_COVER,
         });
 
       if (!editsLocation && expectedUpdatedAt === undefined) {
@@ -464,6 +486,9 @@ export const STILL_OFFERED = {
   deletedAt: null,
 } satisfies Prisma.ListingWhereInput;
 
+/** What every answer about a listing carries of its photos: the one a card shows. */
+const WITH_COVER = { photos: COVER } satisfies Prisma.ListingInclude;
+
 /**
  * The catalogue's filters, the availability one included. `undefined` is how Prisma spells
  * "no condition", so an absent filter needs no branch of its own — what does need one is
@@ -618,7 +643,9 @@ function afterCursor(cursor: CatalogueCursor): Prisma.ListingWhereInput {
   }
 }
 
-function toListing(row: ListingRow): Listing {
+function toListing(
+  row: Prisma.ListingGetPayload<{ include: typeof WITH_COVER }>,
+): Listing {
   return {
     id: row.id,
     ownerId: row.ownerId,
@@ -633,6 +660,7 @@ function toListing(row: ListingRow): Listing {
     timeZone: row.timeZone,
     checkInTime: row.checkInTime,
     location: { latitude: row.mapLatitude, longitude: row.mapLongitude },
+    cover: toReadyPhotos(row.photos)[0] ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -640,12 +668,17 @@ function toListing(row: ListingRow): Listing {
 
 function toListingDetail(
   row: Prisma.ListingGetPayload<{
-    include: { weekdayPrices: true; datePrices: true };
+    include: {
+      weekdayPrices: true;
+      datePrices: true;
+      photos: typeof READY_PHOTOS;
+    };
   }>,
 ): ListingDetail {
   return {
     ...toListing(row),
     pricing: toPricing(row.weekdayPrices, row.datePrices),
+    photos: toReadyPhotos(row.photos),
   };
 }
 

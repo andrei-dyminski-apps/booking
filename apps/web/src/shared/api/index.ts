@@ -14,6 +14,8 @@ export { lookupsApi } from "./lookups";
 export { notificationsApi } from "./notifications";
 export { paymentEventsApi } from "./payment-events";
 export { payoutsApi } from "./payouts";
+export { photoResponse } from "./photo-file";
+export { photosApi } from "./photos";
 export { refundFailuresApi } from "./refund-failures";
 export { reviewsApi } from "./reviews";
 export { usersApi } from "./users";

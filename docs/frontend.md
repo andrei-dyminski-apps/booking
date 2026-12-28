@@ -60,7 +60,7 @@ Routing belongs to Next.js and everything else to Feature-Sliced Design, so each
 | `/login`, `/register`, `/forgot-password` | sign in or request a sign-up link                                                                                                                          | everyone    |
 | `/profile`                                | the session as the API sees it, and "Sign out"                                                                                                             | signed in   |
 | `/dashboard`                              | the caller's own listings                                                                                                                                  | USER        |
-| `/dashboard/listings/new`, `…/:id`        | publishing, editing and retiring a listing                                                                                                                 | USER        |
+| `/dashboard/listings/new`, `…/:id`        | publishing, editing and retiring a listing; its photos                                                                                                     | USER        |
 
 Every screen sits inside one shell (`apps/web/src/_app/layout`): a sidebar from `xl` up, the same list in a sheet behind the menu button below it, and a header with the theme and the two calls to action a stranger has. The shell reads `/auth/me` once for all three, and `currentUser()` is memoized for the render so the page under it does not ask again. A route that reads the API has a `loading.tsx` skeleton beside it, `notFound()` has a screen of its own, and there are two error boundaries — one under the shell and one that replaces the document when the shell itself cannot render.
 
@@ -85,12 +85,24 @@ The live demo's catalogue without the static map, measured on PageSpeed on 2026-
 
 One mobile run of the catalogue in five scored 91 on 2026-12-22; none of the eight on 2026-12-25 went below 99. When the catalogue's data is slow to reach the server, Next.js sends the skeleton (`loading.tsx`) before the list, and PageSpeed's mobile simulation ties a largest paint that comes after the skeleton to the page's scripts: 3.2 s instead of 0.9 s.
 
-The home page's row is from before it had a search and the newest stays on it; it is to be measured again once that version is deployed.
+The table is from before the home page had a search and the newest stays on it, and before listings had photos; it is to be measured again on the live demo once that version is deployed. Until then, the version with photos was measured locally on 2026-12-27: Lighthouse on this repository's production builds with the seeded pictures and no maps key, the median of three runs, everything on one machine. Without a network between the parts these figures flatter the deployment; what they show is that a picture as the largest paint does not cost the score.
+
+| Page            | Profile | Performance | FCP   | LCP   | TBT   | CLS | Speed Index |
+| --------------- | ------- | ----------- | ----- | ----- | ----- | --- | ----------- |
+| `/`             | Mobile  | 100         | 0.8 s | 0.8 s | 50 ms | 0   | 0.8 s       |
+| `/`             | Desktop | 100         | 0.2 s | 0.3 s | 0 ms  | 0   | 0.2 s       |
+| `/listings`     | Mobile  | 100         | 0.9 s | 1.8 s | 30 ms | 0   | 1.6 s       |
+| `/listings`     | Desktop | 100         | 0.2 s | 0.4 s | 0 ms  | 0   | 0.4 s       |
+| `/listings/:id` | Mobile  | 99          | 0.8 s | 1.7 s | 70 ms | 0   | 0.8 s       |
+| `/listings/:id` | Desktop | 100         | 0.2 s | 0.4 s | 0 ms  | 0   | 0.2 s       |
+
+Accessibility, best practices and SEO were 100 on all six.
 
 Nothing on either was tuned for the score; it falls out of how the frontend is built:
 
 - **The pages are HTML from the server.** Server Components render the home page's cards and the catalogue's as markup. Client JavaScript handles the shell's theme switch, menu and session check, plus the home page's search form and the catalogue's filter dialog, sort control and map. The catalogue's browser bundle also includes Zod for parsing API errors. A fresh cache entry lets the frontend serve catalogue data without a new request to the catalogue API.
-- **Nothing is waiting to load.** The faces are the system ones (`packages/ui/src/styles/globals.css`), so no font file holds the first paint, and the home page has no images — the largest paint is text, drawn with the first byte of CSS. The catalogue's map is the exception: on a desktop it stands beside the list from the first render. With `GOOGLE_MAPS_SIGNING_SECRET` set it is a static picture in the server's HTML, asked for with `fetchpriority="high"` and drawn with no script of Google's, and the live map loads only when the visitor reaches for it; without one the first of Google's raster tiles is the largest paint, waiting on the map's script rather than on the page. On a phone the map waits behind the "Map" button, so the largest paint is text again.
+- **Nothing is waiting to load.** The faces are the system ones (`packages/ui/src/styles/globals.css`), so no font file holds the first paint, and the largest paint of the home page on a phone is text, drawn with the first byte of CSS. The catalogue's map is the exception: on a desktop it stands beside the list from the first render. With `GOOGLE_MAPS_SIGNING_SECRET` set it is a static picture in the server's HTML, asked for with `fetchpriority="high"` and drawn with no script of Google's, and the live map loads only when the visitor reaches for it; without one the first of Google's raster tiles is the largest paint, waiting on the map's script rather than on the page. On a phone the map waits behind the "Map" button, so the largest paint is the first card.
+- **Photos arrive small and in place.** A photo is a `<picture>` of AVIF and WebP in three widths with `sizes` stated per grid, its box is reserved by its proportions and holds a 16-pixel placeholder until it loads. The first card and a listing's cover are asked for with `fetchpriority="high"`, the rest only when they are near the screen.
 - **Nothing moves.** The shell's size does not depend on the session, and whatever reads the API later has a skeleton of the same size, so the layout shift is 0. The catalogue's map is sized by the sticky toolbar's height, which an inline script measures before the first paint rather than after hydration, so the static picture centred in it stays where it was drawn.
 - **Accessibility and SEO are the same work as the rest.** Labelled landmarks and sections, icons hidden from assistive technology, touch targets padded to size, metadata and JSON-LD on every public page, a sitemap.
 

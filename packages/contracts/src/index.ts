@@ -216,6 +216,35 @@ export {
 export { COUNTRY_CODES } from "./country.js";
 
 export {
+  MAX_LISTING_PHOTOS,
+  MAX_PHOTO_BYTES,
+  MAX_PHOTO_PIXELS,
+  PHOTO_CONTENT_TYPES,
+  PHOTO_FILES,
+  PHOTO_FORMATS,
+  PHOTO_WIDTHS,
+  photoPath,
+  type PhotoContentType,
+  type PhotoFile,
+  type PhotoFormat,
+  type PhotoWidth,
+} from "./photo-files.js";
+export {
+  createPhotoSchema,
+  listingPhotoListSchema,
+  listingPhotoSchema,
+  photoFileSchema,
+  photoOrderSchema,
+  photoUploadSchema,
+  readyPhotoSchema,
+  type CreatePhotoInput,
+  type ListingPhoto,
+  type PhotoOrderInput,
+  type PhotoUpload,
+  type ReadyPhoto,
+} from "./photo.js";
+
+export {
   BookingRate,
   bookingRateSchema,
   chargeRefusal,
@@ -270,7 +299,7 @@ export {
   LIVE_SUITE_ACCOUNTS,
   type DemoAccountId,
 } from "./demo-accounts.js";
-export { ActorKind, Role } from "./enums.js";
+export { ActorKind, PhotoFailure, PhotoStatus, Role } from "./enums.js";
 
 export {
   ACCOUNT_OPEN_MATTERS,

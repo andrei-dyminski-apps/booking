@@ -294,7 +294,8 @@ describe("OpenAPI document (e2e)", () => {
   it("draws a path id as a uuid where ParseUUIDPipe checks it, and only there", () => {
     const ids = routes().flatMap(([path, method, found]) =>
       (found.parameters ?? [])
-        .filter((parameter) => parameter.in === "path")
+        // The variant of a photo is a name off a list, not an id.
+        .filter(({ in: place, name }) => place === "path" && name !== "file")
         .map((parameter) => ({
           route: `${method} ${path}`,
           uuid: parameter.schema?.format === "uuid",

@@ -135,6 +135,10 @@ jobs:
       # No turbo cache here: test:e2e is never cached, and the only thing it would replay
       # is the build of @repo/contracts, which takes seconds.
 
+      # The bucket of the photo specs, from the root compose file rather than `services`: its
+      # buckets and their CORS rules are declared there, and a service container takes none.
+      - run: docker compose up --detach --wait storage
+
       # The committed migrations, as a deployment applies them — never `migrate dev`.
       - run: pnpm --filter @repo/api db:deploy
 

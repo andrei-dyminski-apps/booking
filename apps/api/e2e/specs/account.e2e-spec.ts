@@ -14,6 +14,7 @@ import {
   conversationPageSchema,
   managedUserSchema,
   openMattersParamsSchema,
+  photoUploadSchema,
   userPageSchema,
   type CreateListingInput,
   type OpenMatter,
@@ -631,6 +632,11 @@ describe("AccountController (e2e)", () => {
         .send({ ...listingInput, title: "A room of the guest's own" })
         .expect(201);
       const ownListingId = (ownListing.body as { id: string }).id;
+      const photo = await guest
+        .post(`/listings/${ownListingId}/photos`)
+        .send({ contentType: "image/jpeg", sizeBytes: 1_000 })
+        .expect(201);
+      const { photo: ownPhoto } = photoUploadSchema.parse(photo.body);
       await prismaService.waitlistEntry.create({
         data: {
           listingId,
@@ -691,6 +697,14 @@ describe("AccountController (e2e)", () => {
       await request(app.getHttpServer())
         .get(`/listings/${ownListingId}`)
         .expect(404);
+      expect(
+        await prismaService.listingPhoto.count({
+          where: { listingId: ownListingId },
+        }),
+      ).toBe(0);
+      expect(
+        await prismaService.photoDeletion.findMany({ select: { key: true } }),
+      ).toContainEqual({ key: `uploads/${ownPhoto.id}` });
 
       // What the money and the other side's history rest on stays.
       const kept = bookingSchema.parse(

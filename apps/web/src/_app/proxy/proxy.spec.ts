@@ -125,6 +125,35 @@ describe("proxy", () => {
     }
   });
 
+  it("lets a page upload to the bucket that is named, and do nothing else with it", () => {
+    const policyWith = (origin: string): string => {
+      vi.stubEnv("STORAGE_UPLOAD_ORIGIN", origin);
+
+      try {
+        return (
+          proxy(requestFor("/listings")).headers.get(
+            "content-security-policy",
+          ) ?? ""
+        );
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    };
+
+    const bucket = "https://photos.s3.us-east-1.amazonaws.com";
+    const directives = policyWith(bucket).split("; ");
+
+    expect(
+      directives.filter((directive) => directive.includes(bucket)),
+    ).toEqual([expect.stringMatching(/^connect-src /)]);
+    expect(policyWith("")).not.toContain("amazonaws");
+    // Whatever follows the origin would be read as more of the policy.
+    expect(
+      policyWith(`${bucket}/; script-src *`).match(/script-src/g),
+    ).toHaveLength(1);
+    expect(policyWith("*")).not.toMatch(/connect-src [^;]* \*( |;|$)/);
+  });
+
   it("lets Vercel's toolbar through on a preview deployment and nowhere else", () => {
     const policyOn = (environment: string): string => {
       vi.stubEnv("VERCEL_ENV", environment);

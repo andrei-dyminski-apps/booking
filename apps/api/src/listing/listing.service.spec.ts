@@ -29,6 +29,7 @@ import {
   type ListingUpdateAccess,
 } from "./listing.repository";
 import { NotificationService } from "../notification/notification.service";
+import { PhotoStorage } from "../photo/application/ports/photo-storage";
 import { ListingService } from "./listing.service";
 import {
   approximateLocation,
@@ -154,7 +155,7 @@ class FakeListingRepository implements PublicOf<ListingRepository> {
   async findEditable(
     id: string,
     ownerId?: string,
-  ): Promise<EditableListing | null> {
+  ): Promise<Omit<EditableListing, "photoUploads"> | null> {
     const listing = await this.findById(id, {
       includeRetired: ownerId === undefined,
     });
@@ -168,6 +169,7 @@ class FakeListingRepository implements PublicOf<ListingRepository> {
           ...listing,
           address,
           pricing: this.pricing.get(id) ?? NO_EXCEPTIONS,
+          photos: [],
           retired,
           locationLocked: retired,
           addressLocked: false,
@@ -181,7 +183,11 @@ class FakeListingRepository implements PublicOf<ListingRepository> {
     return Promise.resolve(
       stored === undefined || this.retired.has(id)
         ? null
-        : { ...stored, pricing: this.pricing.get(id) ?? NO_EXCEPTIONS },
+        : {
+            ...stored,
+            pricing: this.pricing.get(id) ?? NO_EXCEPTIONS,
+            photos: [],
+          },
     );
   }
 
@@ -198,6 +204,7 @@ class FakeListingRepository implements PublicOf<ListingRepository> {
       timeZone: fields.timeZone ?? "UTC",
       checkInTime: fields.checkInTime ?? "15:00",
       location: approximateLocation(address, Math.random),
+      cover: null,
       createdAt: "2026-08-20T12:00:00.000Z",
       updatedAt: "2026-08-20T12:00:00.000Z",
     };
@@ -319,6 +326,7 @@ describe("ListingService", () => {
           provide: NotificationService,
           useValue: { publishCreated: jest.fn() },
         },
+        { provide: PhotoStorage, useValue: { enabled: true } },
       ],
     }).compile();
 

@@ -475,6 +475,36 @@ other browsers are following. Behind the proxy the question does not arise.
   CORS left to configure, `AUTH_COOKIE_DOMAIN` stops being a problem of the frontend, and
   the address of the API stops being a build-time constant in the bundle.
 
+### Photos of listings
+
+- **`/photos/[id]/[file]` is a route of its own, not a path of the BFF** (`_app/bff/photo.ts`
+  over `photoResponse` of `shared/api`). The BFF answers one person and buffers; this answers
+  everybody alike, streams, and is kept by the CDN for a day (a removed photo is purged by
+  nothing, so that day is the longest it outlives its removal there) — a success only, since a refusal
+  that was cached would hide a photo that becomes ready a second later. The proxy's matcher
+  leaves `photos/` out: a picture needs neither a session nor a policy.
+- **Not `next/image`.** The widths are made once by the API (`PHOTO_WIDTHS`), so
+  `ListingPhoto` (`entities/listing`) is a plain `<picture>`; it takes `sizes` from whoever
+  knows how wide the box is, and `priority` is for the one picture a screen opens on. A box
+  always has its shape before its picture.
+- **An upload goes past this server.** `features/listing-photos` sends the file to the bucket's
+  own origin, which `STORAGE_UPLOAD_ORIGIN` names and the policy of every page admits in
+  `connect-src`; with the variable empty the card is not drawn. The card is no part of the
+  listing's form: a photo is saved the moment it is uploaded, moved or removed.
+- **The card reads its photos again while one is being prepared, or uploaded elsewhere**
+  (`lib/photo-polling.ts`): `listing.photo` goes to the listing's host alone, and an admin
+  has the same card. This tab's own upload reports by itself and is not asked about. Every read goes through `PhotoReads`, which waits for a write under way
+  and asks again after a change, or an old order would come back over the one just saved.
+- **The card's Server Actions go through `withSession`**: the edit screen outlives an access
+  token, and an action then meets the redirect of `proxy.ts` with no 401 for the transport to
+  react to. It renews the session and calls once more, so only an action that may run twice
+  goes through it.
+- **Those actions draw the page again under the open form**, so `ListingForm` keeps the
+  listing it was opened with. A newer `updatedAt` beside the old boxes would carry a stale
+  save past `LISTING_CHANGED`.
+- **Cards show covers together or not at all** (`coversOf`): one cover in the list gives every
+  card the box, and a deployment without photos keeps the cards it had.
+
 ## The session
 
 Two cookie scopes shape everything below: the access token is scoped to `/` and the
@@ -1097,7 +1127,10 @@ penalises, and that drift is what a shared schema exists to prevent.
 - **The pictures are file conventions of `app/`**: `favicon.ico`, `icon.svg`,
   `apple-icon.png`, and `opengraph-image.png` and `twitter-image.png` with their `.alt.txt`
   beside them. Next puts them on every page beneath and ranks them above any page's
-  `openGraph`, so the listings, which have no photos yet, are shared with the brand card.
+  `openGraph` — which is why a listing's cover reaches a shared link through the same
+  convention and not through `openGraph.images`: `app/listings/[id]/opengraph-image.ts` and
+  `twitter-image.ts` over `api/listing-image.ts` outrank the brand card by being deeper, and
+  a listing without photos answers with the brand card itself.
   The manifest (`app/manifest.ts` over `_app/seo`) and the `Organization`'s `logo` name the
   PNGs of `public/` instead — an `app/icon` file is served under a hashed address a
   document cannot state. The logo in the shell is `BrandMark` (`_app/layout/brand-mark.tsx`),
@@ -1151,12 +1184,11 @@ penalises, and that drift is what a shared schema exists to prevent.
   fields assembled by hand or a read of its own.
 - **What it earns is a crawler's reading, not a rich result.** Google's vacation-rental
   result is a partner programme, and outside it the listing's markup is incomplete by
-  Google's rules — it wants photos, a street address and coordinates, which the contract
-  does not hold — so Search Console reports it as such and an `Offer` nested in it draws no
+  Google's rules — it wants a street address and coordinates, which a stranger is not
+  told — so Search Console reports it as such and an `Offer` nested in it draws no
   price in the results. The `AggregateRating` sits on a `LocalBusiness` subtype rated on
   its own site, which Google treats as self-serving and draws no stars for. Both are
-  still valid schema.org that states the page's facts; when the contract gains photos, a
-  street and coordinates, they are the fields to add.
+  still valid schema.org that states the page's facts.
 - **It is untrusted text inside a `<script>`.** An owner writes the title and the
   description, and an HTML parser closes a script at the first `</script` whatever its
   type, so `JsonLd` (`shared/ui/json-ld.tsx`) writes through `serializeJsonLd`
@@ -1628,15 +1660,15 @@ How the result is made visible, by what kind of data it is:
   to nothing — `{ next: { tags } }` looks like caching and is not, and the mutation
   invalidating that tag then has nothing to invalidate. It fails by being fresh, which is
   why nothing reports it. `ReadOptions` requires the field for that reason, and a read
-  whose only invalidation is its tag says `revalidate: false` — `listingTag(id)` and
-  `listingReviewsTag(id)` are that case, while the two reads a lapsing hold changes carry
-  the minute below instead.
+  whose only invalidation is its tag says `revalidate: false` — `listingReviewsTag(id)` is
+  that case, while the two reads a lapsing hold changes and the listing's own, whose photos
+  a worker makes ready, carry the minute below instead.
 - **`revalidate: false` trusts that every write goes through a Server Action here.** A
   row changed around the frontend — `db:seed`, `psql`, a call straight to the API — names
   no tag, so the cached answer outlives it until the Data Cache is cleared (`rm -rf
-apps/web/.next/cache`; on Vercel a new deployment does not clear it). After a re-seed that is the listings and their
+apps/web/.next/cache`; on Vercel a new deployment does not clear it). After a re-seed that is the listings'
   reviews: the pages keep drawing the previous data until then. That is the trade of a read with no lifetime, made deliberately — nothing in the
-  API writes these rows on its own, unlike the holds below.
+  API writes these rows on its own, unlike the holds and the photos below.
 - **The Data Cache outlives a deployment**, so it may hold an answer of an older contract:
   a field made required since is missing from it, and the parse fails on every request
   while the API answers well. The transport therefore asks once more past the cache when a
@@ -1658,6 +1690,14 @@ apps/web/.next/cache`; on Vercel a new deployment does not clear it). After a re
   it does, because the API releases it from a queue. So the catalogue and the availability
   carry `next: { revalidate: HOLD_SWEEP_REVALIDATE, tags }` — a minute, which is the
   interval of the sweep behind that queue rather than a number picked for the feel of it.
+- **A photo becomes ready off the request, too**, and there the lifetime is only the net
+  (`PHOTOS_READY_REVALIDATE`). The host's open form hears `listing.photo` and calls
+  `publishPhotosAction`, which invalidates the listing and the catalogue once per set of ready
+  photos (`isNews` remembers the sets in `unstable_cache`): an action that invalidated
+  whenever it was called would let any account empty the catalogue's cache in a loop, and the
+  listing's cached row cannot say what the catalogue shows, since a listing nobody has
+  opened has none. A host
+  who closed the tab leaves nobody to call it, and the row's minute does it instead.
 - **That minute is named in `shared/config/cache-lifetimes.ts`**, and for the same reason
   the tags next door are: it is `SWEEP_INTERVAL_MS` of `apps/api/src/booking/infrastructure/booking-expiry.queue.ts`
   read from this side, and nothing across the wire checks that the two still agree — a

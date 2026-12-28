@@ -24,6 +24,7 @@ import { BookingRepository } from "../booking/infrastructure/booking.repository"
 import { apiException } from "../common/api-exception";
 import { pageCursors, readPageCursor, seekPage } from "../common/paging";
 import { NotificationService } from "../notification/notification.service";
+import { PhotoStorage } from "../photo/application/ports/photo-storage";
 import { decodeCursor, encodeCursor } from "./catalogue-cursor";
 import { listingNotFound } from "./listing-not-found";
 import {
@@ -62,6 +63,7 @@ export class ListingService {
     // owns them rather than being written a second time in this module.
     private readonly bookingRepository: BookingRepository,
     private readonly notificationService: NotificationService,
+    private readonly photoStorage: PhotoStorage,
   ) {}
 
   /**
@@ -139,7 +141,7 @@ export class ListingService {
 
     if (listing === null) throw listingNotFound(id);
 
-    return listing;
+    return { ...listing, photoUploads: this.photoStorage.enabled };
   }
 
   /** An account erased since its token was signed is an ended session, as at `/auth/me`. */

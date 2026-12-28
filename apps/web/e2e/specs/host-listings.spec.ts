@@ -103,6 +103,18 @@ test(
     );
     await page.getByRole("button", { name: "Create listing" }).click();
 
+    // Where there is a bucket for photos, publishing leads to where they are added; the
+    // deployment may have none.
+    await expect(page).toHaveURL(
+      TARGET === "live"
+        ? /\/dashboard(\/listings\/[0-9a-f-]{36}\?published=1)?$/
+        : /\/dashboard\/listings\/[0-9a-f-]{36}\?published=1$/,
+    );
+    if (TARGET !== "live") {
+      await expect(page.getByText(/^Your listing is on offer\./)).toBeVisible();
+      await pages.check();
+    }
+    await sidebarLink(page, "Dashboard").click();
     await expect(page).toHaveURL("/dashboard");
     await expect(page.getByText(title, { exact: true })).toBeVisible();
     await pages.check();

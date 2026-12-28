@@ -53,6 +53,12 @@ All settings live in a single `.env` in the repository root — there are no per
 | `GOOGLE_MAPS_MAP_ID`                          | Map ID (JavaScript, vector): catalogue price markers, the form's pin          | empty: price buttons in map overlays, a classic pin in the form |
 | `GOOGLE_MAPS_SIGNING_SECRET`                  | Maps Static API signing secret: the catalogue's static map, server only       | empty: no static map, the live map loads at once                |
 | `STRIPE_STAND_IN_URL`                         | the API sends every Stripe call to this local stand-in instead of Stripe      | empty; refused in production                                    |
+| `STORAGE_BUCKET`                              | private S3 bucket of the listings' photos                                     | unset: no photos; all four or none                              |
+| `STORAGE_REGION`                              | region of that bucket                                                         | unset: no photos                                                |
+| `STORAGE_ACCESS_KEY_ID`                       | access key of the IAM user the API reads and writes the bucket as             | unset: no photos                                                |
+| `STORAGE_SECRET_ACCESS_KEY`                   | secret of that key                                                            | unset: no photos                                                |
+| `STORAGE_ENDPOINT`                            | origin of an S3-compatible store that is not AWS: the local container         | empty: AWS                                                      |
+| `STORAGE_UPLOAD_ORIGIN`                       | origin the browser uploads photos to, admitted by the frontend's CSP          | empty: none admitted                                            |
 | `DATA_CACHE_IN_MEMORY`                        | `true`: the frontend's Data Cache lives in the process, not `.next/cache`     | empty                                                           |
 | `E2E_TARGET`                                  | the browser suite's target: `hermetic`, `stripe` (Stripe real) or `live`      | `hermetic`; set by `pnpm test:browser:stripe` / `:live`         |
 | `E2E_LIVE_GUEST_EMAIL`, `E2E_LIVE_HOST_EMAIL` | verified inboxes of replacement live suite accounts                           | empty, defaults to the existing dedicated accounts              |

@@ -27,13 +27,17 @@ import {
   CancellationPolicy,
   Canceller,
   ConversationSide,
-  type Prisma,
+  PhotoStatus,
+  Prisma,
   PrismaClient,
   ReviewKind,
   Weekday,
 } from "../src/generated/prisma/client";
 import { approximateLocation } from "../src/listing/domain/approximate-location";
 import { toPricing } from "../src/listing/listing-pricing";
+import { seedObjectPrefix } from "../src/photo/domain/photo-keys";
+import { discardPhotos } from "../src/photo/infrastructure/photo.repository";
+import { photoStorage } from "../src/photo/infrastructure/s3-photo.storage";
 import { users, type UserKey } from "./seed/accounts";
 import {
   cancelledStays,
@@ -44,6 +48,8 @@ import {
   waitlist,
 } from "./seed/activity";
 import { listingEntries, type ListingKey } from "./seed/listings";
+import { readPhotoIndex, type PhotoIndex } from "./seed/photo-index";
+import { photoSources } from "./seed/photos";
 
 const connectionString = process.env.DATABASE_URL;
 const demoPassword = process.env.DEMO_PASSWORD;
@@ -72,6 +78,7 @@ async function writeSeed(
   tx: Prisma.TransactionClient,
   passwordHash: string,
   suitePasswordHash: string | null,
+  photoIndex: PhotoIndex,
   now: Date,
 ): Promise<void> {
   const utc = { in: tz("UTC") };
@@ -83,6 +90,8 @@ async function writeSeed(
   // Removing the users also removes their sessions and notifications.
   await tx.booking.deleteMany();
   await tx.conversation.deleteMany();
+  // The photos hosts uploaded leave objects behind, which the API's sweep then deletes.
+  await discardPhotos(tx, Prisma.sql`TRUE`);
   await tx.listing.deleteMany();
   await tx.user.deleteMany();
   await tx.mailOutbox.deleteMany();
@@ -167,6 +176,26 @@ async function writeSeed(
 
     rooms.set(key, row);
   }
+
+  // Only the pictures the bucket holds: without one, the demo is a demo without photos.
+  await tx.listingPhoto.createMany({
+    data: photoSources.flatMap(({ name, listing }, position) => {
+      const measured = photoIndex[name];
+
+      return measured === undefined
+        ? []
+        : [
+            {
+              listingId: listingOf(listing).id,
+              // Of all the pictures: a listing's follow one another, and gaps are fine.
+              position,
+              status: PhotoStatus.READY,
+              objectPrefix: seedObjectPrefix(name),
+              ...measured,
+            },
+          ];
+    }),
+  });
 
   function listingOf(key: ListingKey) {
     const listing = rooms.get(key);
@@ -378,9 +407,12 @@ async function main(password: string): Promise<void> {
       ? null
       : await argon2.hash(suitePassword, { type: argon2.argon2id });
 
+  const photoIndex = await readPhotoIndex(photoStorage());
+
   // Keep the previous dataset if a fixture fails during replacement.
   await prisma.$transaction(
-    (tx) => writeSeed(tx, passwordHash, suitePasswordHash, new Date()),
+    (tx) =>
+      writeSeed(tx, passwordHash, suitePasswordHash, photoIndex, new Date()),
     { timeout: 30_000 },
   );
 
@@ -401,6 +433,11 @@ async function main(password: string): Promise<void> {
   );
   console.log(
     `Seeded listings: ${listingEntries.length - retired} open, ${retired} retired`,
+  );
+  console.log(
+    Object.keys(photoIndex).length === 0
+      ? "Seeded photos: none, the bucket holds no pictures of the demo — pnpm photos:seed puts them there"
+      : `Seeded photos: ${photoSources.filter(({ name }) => name in photoIndex).length} of ${photoSources.length}`,
   );
   console.log(
     `Seeded stays: ${upcomingStays.length} upcoming, ${pastStays.length} finished, ${cancelledStays.length} cancelled, ${expiredStays.length} expired`,

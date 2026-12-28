@@ -102,6 +102,14 @@ contract's Vitest suite and the frontend's own specs, so none of them belongs he
 - [x] **Host: managing listings.** A host creates a listing with its city and country,
       finds it in the catalogue by them, edits it, deletes it; the catalogue shows each
       change. _Every target. Medium._
+- [x] **Host: the photos of a listing.** A host adds two photos to a listing, puts the second
+      one first, removes the other; a stranger sees the one that is left on the listing and
+      on its card. _Hermetic only: the deployment's bucket is not the suite's to fill.
+      Medium: the listing is arranged beforehand._
+- [x] **Host: a listing edited by two.** A host has a listing's edit page open while the
+      admin renames the listing. The host reorders its photos, then saves the form as it was
+      opened; they are told the listing has changed, and the new name stays. _Hermetic only:
+      it needs the admin. Medium: a second browser, the listing is arranged beforehand._
 - [x] **Host: a guest's stay.** A guest pays for a stay on the host's listing; the host, in
       another browser, finds it on their calendar and among their bookings. _Every target.
       Expensive._
@@ -179,6 +187,10 @@ contract's Vitest suite and the frontend's own specs, so none of them belongs he
       needs a stay that is over._
 - [x] **Admin: editing a listing.** The admin finds a listing in the admin's listings list,
       changes it, and the catalogue shows the change. _Hermetic only. Medium._
+- [x] **Admin: a photo for a host's listing.** The admin adds a photo to a listing on its edit
+      page and sees it become ready without a reload, though the news of it goes to the
+      listing's host; a stranger's search then shows it on the card. _Hermetic only, as the host's photos. Cheap: the listing is arranged
+      beforehand._
 - [x] **Admin: a partial refund.** The admin finds a paid stay through its listing — the
       admin's list of listings, then the stays taken against it — and refunds part of it; the
       amounts shown follow, on the admin's page and the guest's. The payments list holds

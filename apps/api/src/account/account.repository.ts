@@ -12,7 +12,7 @@ import {
 } from "@repo/contracts";
 import { tz } from "@date-fns/tz";
 import { startOfDay, subDays } from "date-fns";
-import type { Prisma } from "../generated/prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { toIsoDate } from "../common/iso-date";
 import { ACTIVE_STATUSES } from "../booking/domain/booking-status";
 import {
@@ -22,6 +22,7 @@ import {
 } from "../booking/infrastructure/booking-where";
 import { toStayMoney } from "../booking/infrastructure/stay-rows";
 import { STILL_OFFERED } from "../listing/listing.repository";
+import { discardPhotos } from "../photo/infrastructure/photo.repository";
 import { PrismaService } from "../prisma/prisma.service";
 
 /** The account is not there to erase: gone, blocked or erased already since its token was signed. */
@@ -212,6 +213,12 @@ export class AccountRepository {
       await tx.pushSubscription.deleteMany({ where: { userId } });
       await tx.pushPreference.deleteMany({ where: { userId } });
       await tx.pushTask.deleteMany({ where: { userId } });
+      // A room is as personal as an address: the photos go, of the listings retired before
+      // too, and their objects with them. The site's CDN lets go of its copies within a day.
+      await discardPhotos(
+        tx,
+        Prisma.sql`listing_id IN (SELECT id FROM listings WHERE owner_id = ${userId}::uuid)`,
+      );
       // Retired the way `DELETE /listings/:id` retires one: off the catalogue, closed to new
       // stays, the stays already taken against it keeping their record.
       await tx.listing.updateMany({

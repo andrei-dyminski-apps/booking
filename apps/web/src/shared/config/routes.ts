@@ -33,6 +33,12 @@ export const ACCOUNT_DELETED_COOKIE = {
   maxAge: 300,
 } as const;
 
+/**
+ * What the edit screen is told by the address publishing a listing leads to: it is on
+ * offer, and what it lacks is photos.
+ */
+export const PUBLISHED_PARAM = { key: "published", value: "1" } as const;
+
 export const DEMO_LOGIN_PARAM = "demo";
 export const CATALOGUE_FILTERS_ID = "catalogue-filters";
 
@@ -63,6 +69,8 @@ export const ROUTES = {
   dashboard: "/dashboard",
   newListing: "/dashboard/listings/new",
   editListing: (id: string) => `/dashboard/listings/${encodeURIComponent(id)}`,
+  publishedListing: (id: string) =>
+    `/dashboard/listings/${encodeURIComponent(id)}?${PUBLISHED_PARAM.key}=${PUBLISHED_PARAM.value}`,
   admin: "/admin",
   adminListing: (id: string) => `/admin/listings/${encodeURIComponent(id)}`,
   adminUsers: "/admin/users",

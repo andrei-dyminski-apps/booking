@@ -51,7 +51,7 @@ import { PricingFields } from "./pricing-fields";
  * stored one with — a date taken off the list here is a date without a price of its own.
  */
 export const ListingForm = ({
-  listing,
+  listing: current,
   earliest,
   countries,
   maps,
@@ -82,6 +82,10 @@ export const ListingForm = ({
    */
   extraAction?: ReactNode;
 }) => {
+  // The listing as the boxes were filled from it, for as long as the form is open. The page
+  // is drawn again under it — every change of a photo does that — and a newer `updatedAt`
+  // beside the old boxes would pass the save off as made against what somebody else saved.
+  const [listing] = useState(current);
   const formId = useId();
   const confirmationId = useId();
   const [confirmedLocation, setConfirmedLocation] = useState<string | null>(

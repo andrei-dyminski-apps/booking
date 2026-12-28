@@ -37,6 +37,7 @@ The database is PostgreSQL from `docker-compose.yml` in the root (`docker compos
 ```sh
 pnpm --filter @repo/api db:migrate    # prisma migrate dev — schema only
 pnpm db:seed                          # demo data (Prisma 7 never seeds automatically); wipes the demo tables first
+pnpm photos:seed                      # the demo's pictures into the bucket of STORAGE_*, once per bucket, before db:seed
 pnpm --filter @repo/api db:deploy     # prisma migrate deploy — production only, applies committed migrations
 ```
 
@@ -76,7 +77,7 @@ pnpm test:load      # apps/api/load: 200 guests racing for the same nights (k6 i
 
 The runners differ because the packages do: `apps/api` is CommonJS with Nest's testing module, `apps/web` is ESM and needed nothing beyond a runner. `packages/contracts` runs Vitest too, for the rules it holds that both sides apply (`nightlyPrice`, `refundQuote`, `hostShare`) and imports from its own sources. `pnpm test` covers all three through turbo.
 
-`pnpm test:browser` is the browser suite: the scenarios of `docs/e2e-scenarios.md` against a stack it starts itself (`apps/web/e2e/stack.ts`) — both production builds, a Postgres and a Redis of its own in the Compose project `booking-e2e`, recreated and seeded on every run, Stripe played by a stand-in of the suite's own. It never touches the development database and runs beside `pnpm dev`. What belongs in it is in `apps/web/e2e/CLAUDE.md`.
+`pnpm test:browser` is the browser suite: the scenarios of `docs/e2e-scenarios.md` against a stack it starts itself (`apps/web/e2e/stack.ts`) — both production builds, a Postgres, a Redis and a photo store of its own in the Compose project `booking-e2e`, recreated and seeded on every run, Stripe played by a stand-in of the suite's own. It never touches the development database and runs beside `pnpm dev`. What belongs in it is in `apps/web/e2e/CLAUDE.md`.
 
 `pnpm test:browser:stripe` is that suite on its second target: the same stack with Stripe's side real — the sandbox the root `.env` names (a live key is refused), its events brought back by `stripe listen` the suite starts itself — running the scenarios tagged `@every-target` and `@real-stripe-only`. The API runs in production mode there, so that sandbox has to be in `PAYOUT_PLATFORM_COUNTRY` or the API refuses to start (`PlatformCountryCheck`). It writes to that Stripe account (payments, refunds, a connected account per run), so like the probes it is run only when the user asks, and never in CI.
 
@@ -108,6 +109,8 @@ The root scripts start turbo through `node --env-file-if-exists=.env`, so the va
 `.env` is in `.gitignore` — do not commit it and do not read its contents without being asked.
 
 The seed requires `DEMO_PASSWORD`. The web server reads the same value to prefill the public demo login and hides the shortcuts when it is empty; the API shows it in the login example of `/docs`. The browser suite supplies its own value to both.
+
+The photos of listings live in the bucket the `STORAGE_*` variables name — locally the `storage` container of `docker-compose.yml`, deployed a private S3 bucket ("The bucket for photos" in `docs/deployment.md`). All four empty means no photos anywhere. `pnpm photos:seed` writes to that bucket and downloads from Wikimedia Commons, so against anything but the local container it is run only when the user asks.
 
 Set real Sentry DSNs only for deployments or explicit local verification. See "Sentry" in `docs/deployment.md` for deployment variables and source maps.
 

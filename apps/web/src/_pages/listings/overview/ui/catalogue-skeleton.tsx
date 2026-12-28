@@ -1,5 +1,6 @@
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { cn } from "@repo/ui/lib/utils";
+import { CatalogueCardSkeleton } from "#entities/listing";
 import { googleMaps } from "#shared/config";
 
 /**
@@ -36,7 +37,7 @@ export const CatalogueSkeleton = () => (
 
     <div className="grid gap-4 sm:grid-cols-2">
       {[0, 1, 2, 3].map((index) => (
-        <Skeleton key={index} className="h-40 w-full rounded-xl" />
+        <CatalogueCardSkeleton key={index} />
       ))}
     </div>
   </div>

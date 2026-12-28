@@ -48,6 +48,46 @@ services:
       timeout: 3s
       retries: 10
 
+  # The bucket the photos of listings live in, S3-compatible like the real one (STORAGE_* in
+  # .env.example). The image creates the buckets below at start and gives them the CORS rule
+  # docs/deployment.md gives the real one: the browser uploads straight to it.
+  # `staydesk-photos-test` belongs to the API's e2e specs, which empty it.
+  #
+  # The credentials are this container's alone, written here and not read from the root .env,
+  # where a developer may keep the keys of a real bucket.
+  storage:
+    image: rustfs/rustfs:1.1.0
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: staydesk-local
+      RUSTFS_SECRET_KEY: staydesk-local-secret
+      RUSTFS_CONSOLE_ENABLE: "false"
+      # Empty: the log goes to stdout, where `docker compose logs` finds it.
+      RUSTFS_OBS_LOG_DIRECTORY: ""
+      RUSTFS_BOOTSTRAP_ENDPOINT: http://127.0.0.1:9000
+    configs:
+      - source: storage-buckets
+        target: /etc/rustfs/bootstrap/buckets.json
+      - source: storage-cors
+        target: /etc/rustfs/bootstrap/cors/staydesk-photos-local.json
+      - source: storage-cors
+        target: /etc/rustfs/bootstrap/cors/staydesk-photos-test.json
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - storage-data:/data
+    # Healthy once the last bucket has its CORS rule, the last thing the image does at start:
+    # a preflight is then answered with the origin it asked for.
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -si -X OPTIONS -H 'Origin: http://localhost:3000' -H 'Access-Control-Request-Method: PUT' http://127.0.0.1:9000/staydesk-photos-test/x | grep -qi access-control-allow-origin",
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   # Stripe's webhook, brought to a machine Stripe cannot reach: `stripe listen` holds a
   # connection open to Stripe and replays every event of the test account to the API on the
   # host, signed with a secret of its own — the whsec_ it prints at start, which goes into
@@ -99,5 +139,22 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
+configs:
+  storage-buckets:
+    content: '["staydesk-photos-local", "staydesk-photos-test"]'
+  storage-cors:
+    content: |
+      {
+        "rules": [
+          {
+            "allowedOrigins": ["http://localhost:*"],
+            "allowedMethods": ["PUT"],
+            "allowedHeaders": ["content-type"],
+            "maxAgeSeconds": 3600
+          }
+        ]
+      }
+
 volumes:
   db-data:
+  storage-data:

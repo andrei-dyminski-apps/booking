@@ -19,3 +19,11 @@
  * already released, and a faster one would refetch for an answer that cannot have changed.
  */
 export const HOLD_SWEEP_REVALIDATE = 60;
+
+/**
+ * A photo becomes one a visitor can be shown when the API's worker is done with it. The
+ * host's form hears of it and invalidates the listing's tag there and then
+ * (`features/listing-photos`); a host who left the page before that leaves nobody to, so
+ * the listing's row expires on its own as well.
+ */
+export const PHOTOS_READY_REVALIDATE = 60;
