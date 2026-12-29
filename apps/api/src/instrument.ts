@@ -13,6 +13,12 @@ if (dsn) {
     release: process.env.SENTRY_RELEASE || process.env.RAILWAY_GIT_COMMIT_SHA,
     tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 1,
     tracePropagationTargets: [],
+    // The event stream stays open for minutes and checks its session before every event and
+    // heartbeat, which in one trace reads as an N+1 query. Its spans are dropped with it.
+    // Matched by the path: the route joins the name only after the span has started.
+    ignoreSpans: [
+      { op: "http.server", attributes: { "url.path": /^\/events$/ } },
+    ],
     dataCollection: {
       userInfo: false,
       cookies: false,

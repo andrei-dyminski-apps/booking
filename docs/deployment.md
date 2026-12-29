@@ -75,7 +75,7 @@ Set `NEXT_PUBLIC_SENTRY_DSN` for `booking-web` on Vercel. Set `NEXT_PUBLIC_SENTR
 
 Set `SENTRY_DSN` for `booking-api` and `SENTRY_ENVIRONMENT=production` on Railway. The Railway build runs `pnpm --filter @repo/api sentry:sourcemaps` after Turbo so Debug IDs are injected into the deployed JavaScript. Set `SENTRY_AUTH_TOKEN` on both build platforms through their secret settings. The upload step uses the matching project on each platform.
 
-With a DSN set, the Next.js server samples all traces when its Sentry environment is `development` and 10% otherwise. The API samples 10% in `NODE_ENV=production` and all traces otherwise. The browser SDK reports errors through `/api/monitoring`. Browser tracing is disabled. Use the `correlation.request_id` field on a captured HTTP error to find its Vercel or Railway log. Keep real DSNs empty in regular local runs and CI.
+With a DSN set, the Next.js server samples all traces when its Sentry environment is `development` and 10% otherwise. The API samples 10% in `NODE_ENV=production` and all traces otherwise. It never traces `GET /events`: the stream stays open for minutes and checks its session on every heartbeat, which Sentry would report as an N+1 query. The browser SDK reports errors through `/api/monitoring`. Browser tracing is disabled. Use the `correlation.request_id` field on a captured HTTP error to find its Vercel or Railway log. Keep real DSNs empty in regular local runs and CI.
 
 ### The bucket for photos
 
