@@ -3,10 +3,10 @@
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import type { ListingPage, ListingQuery, MapBounds } from "@repo/contracts";
 import { Button } from "@repo/ui/components/button";
-import { cn } from "@repo/ui/lib/utils";
 import { CatalogueCard, coversOf } from "#entities/listing";
 import type { GoogleMaps } from "#shared/config";
 import { ButtonLink } from "#shared/ui";
+import { cardGrid } from "../lib/catalogue-grid";
 import { catalogueHref, type FilterValues } from "../lib/catalogue-search";
 import type { MapCamera } from "../lib/map-camera";
 import { toMapListing } from "../lib/map-listing";
@@ -82,15 +82,7 @@ export const CatalogueResults = ({
       {items.length === 0 ? (
         empty
       ) : (
-        <ul
-          ref={list}
-          role="list"
-          className={cn(
-            "grid gap-4 sm:grid-cols-2",
-            maps !== null &&
-              "lg:grid-cols-1 2xl:grid-cols-2 min-[144rem]:grid-cols-3",
-          )}
-        >
+        <ul ref={list} role="list" className={cardGrid(maps !== null)}>
           {items.map((listing, index) =>
             maps === null ? (
               <li key={listing.id}>

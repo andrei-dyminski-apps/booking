@@ -18,6 +18,7 @@ import { cn } from "@repo/ui/lib/utils";
 import type { MapBounds } from "@repo/contracts";
 import type { GoogleMaps } from "#shared/config";
 import { SearchNavigation } from "#shared/ui";
+import { MAP_GRID } from "../lib/catalogue-grid";
 import type { FilterValues } from "../lib/catalogue-search";
 import type { MapCamera } from "../lib/map-camera";
 import type { MapListing } from "../lib/map-listing";
@@ -209,7 +210,7 @@ export const CatalogueLayout = ({
   return (
     <SearchNavigation value={navigate}>
       <CatalogueHighlight value={highlight}>
-        <div className="flex flex-col gap-x-5 gap-y-3 lg:grid lg:grid-cols-[1fr_2fr] lg:items-start 2xl:grid-cols-2">
+        <div className={MAP_GRID}>
           <div onClickCapture={followLink} className="contents lg:*:col-span-2">
             <CatalogueView value={catalogueView}>{toolbar}</CatalogueView>
           </div>

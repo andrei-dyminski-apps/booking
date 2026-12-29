@@ -2,6 +2,7 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { cn } from "@repo/ui/lib/utils";
 import { CatalogueCardSkeleton } from "#entities/listing";
 import { googleMaps } from "#shared/config";
+import { cardGrid, MAP_GRID } from "../lib/catalogue-grid";
 
 /**
  * What `app/listings/loading.tsx` shows while the page is being rendered on the server.
@@ -9,36 +10,55 @@ import { googleMaps } from "#shared/config";
  * and usually instant, but a cold entry means a round trip to the API with a search the
  * visitor has just typed, and a blank page under the filters reads as an empty result.
  *
- * The shape matches the real one — a row of controls and a grid of cards — so nothing
- * jumps when the answer arrives.
+ * The shape matches the real one — a row of controls, a grid of cards and, with a key, the
+ * map beside it from `lg` — so nothing jumps when the answer arrives.
  *
- * With a map it is at least a window tall from `lg`, as the page it precedes always is:
- * the map beside the list is the window's height less the header and the toolbar, under
- * a heading. A shorter wait would leave the footer on the screen and the page without a
+ * The map's box also keeps the page taller than the window, as the page it precedes always
+ * is. A shorter wait would leave the footer on the screen and the page without a
  * scrollbar, and the answer would push the one out and bring in the other, which narrows
  * the page under the header — a layout shift of the whole shell.
  */
-export const CatalogueSkeleton = () => (
-  <div
-    className={cn(
-      "flex flex-col gap-6",
-      googleMaps() !== null && "lg:min-h-dvh",
-    )}
-  >
-    <div className="flex flex-col gap-2">
-      <Skeleton className="h-7 w-40" />
-      <Skeleton className="h-4 w-72" />
-    </div>
+export const CatalogueSkeleton = () => {
+  const besideMap = googleMaps() !== null;
 
-    <div className="flex flex-wrap items-center gap-2">
-      <Skeleton className="h-7 w-24 rounded-lg" />
-      <Skeleton className="h-7 w-44 rounded-lg" />
-    </div>
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <Skeleton className="h-8 w-20" />
+        {/* The line under the title takes two on a phone. */}
+        <div className="flex h-10 flex-col justify-around sm:h-5">
+          <Skeleton className="h-4 w-full max-w-125" />
+          <Skeleton className="h-4 w-2/5 sm:hidden" />
+        </div>
+      </div>
 
-    <div className="grid gap-4 sm:grid-cols-2">
-      {[0, 1, 2, 3].map((index) => (
-        <CatalogueCardSkeleton key={index} />
-      ))}
+      <div className={besideMap ? MAP_GRID : "flex flex-col gap-4"}>
+        <div
+          className={cn(
+            "flex gap-2 border-b border-transparent py-2",
+            besideMap && "lg:col-span-2",
+          )}
+        >
+          <Skeleton className="h-7 w-20 rounded-lg" />
+          <Skeleton className="h-7 w-29 rounded-lg" />
+          {besideMap && (
+            <Skeleton className="ms-auto h-7 w-17 rounded-lg lg:hidden" />
+          )}
+        </div>
+
+        <div className={cardGrid(besideMap)}>
+          {/* Whole rows in two columns and in three. */}
+          {[0, 1, 2, 3, 4, 5].map((index) => (
+            <CatalogueCardSkeleton key={index} />
+          ))}
+        </div>
+
+        {besideMap && (
+          // The map's height with a toolbar of one row (2.75rem and its border), which is
+          // not there to be measured yet.
+          <Skeleton className="hidden h-[calc(100dvh-var(--app-header-height)-4.75rem-1px)] rounded-xl lg:block" />
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};
