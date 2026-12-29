@@ -88,7 +88,7 @@ function framed(
 
 /**
  * The listings without one of those that hold a side of their box, for each side: leaving
- * out any other does not shrink it. Four ways at most, so a page of 20 has 16 to lose two.
+ * out any other does not shrink it. Four ways at most, so a page of 24 has 16 to lose two.
  */
 function withoutOneAtEdge(
   listings: Pick<Listing, "location">[],
@@ -269,12 +269,13 @@ type MapSize = { width: number; height: number };
 
 /**
  * The map the server fits its camera to before anything is measured: about the smallest a
- * laptop draws it. The width is a 1024 px window's, beside the list; the height a 720 px
- * screen's, whose browser leaves some 585 px to the page and 451 of them to the map. A
- * larger map shows more around the same centre and never less, so every listing the camera
- * was fitted to stays in view. One a little lower keeps it too — see `holdsCamera`.
+ * laptop draws it. The width is a 1536 px window's, scrollbar and all, where the list
+ * first takes half of it; the height a 720 px screen's, whose browser leaves some 585 px to
+ * the page and 451 of them to the map. A larger map shows more around the same centre and
+ * never less, so every listing the camera was fitted to stays in view. One a little lower
+ * keeps it too — see `holdsCamera`.
  */
-export const ASSUMED_MAP_SIZE: MapSize = { width: 600, height: 450 };
+export const ASSUMED_MAP_SIZE: MapSize = { width: 590, height: 450 };
 
 /**
  * The side of the static picture in CSS pixels. The Static Maps API draws at most 640 px

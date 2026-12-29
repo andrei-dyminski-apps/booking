@@ -31,6 +31,9 @@ export type FilterValues = ListingFilterValues & { bounds: string };
 
 const MAP_AREA_KEY = "bounds";
 
+/** Fills whole rows in one, two and three columns, which the contract's own default does not. */
+const PAGE_SIZE = 24;
+
 export type CatalogueSearch = {
   /**
    * The question to put to the API, or `null` when what arrived in the URL is not one it
@@ -90,7 +93,12 @@ export function readCatalogueSearch(
   const canonical =
     href === searchParamsHref(ROUTES.catalogue, params) ? null : href;
 
-  return { query, errors, values, canonical };
+  return {
+    query: query && { ...query, limit: PAGE_SIZE },
+    errors,
+    values,
+    canonical,
+  };
 }
 
 /**
