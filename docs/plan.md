@@ -1831,11 +1831,10 @@ address, and what serves the photos is ours to build.
 - [x] **Shared links and crawlers**: the cover in `openGraph` and `twitter` of a listing (the
       brand card of `app/` outranks a page's own, so the listing's route gets a file convention
       of its own), and `image` in the JSON-LD — what phase 8 left out for want of one.
-- [ ] **Lighthouse.** The home page, the catalogue and a listing measured again on both
+- [x] **Lighthouse.** The home page, the catalogue and a listing measured again on both
       profiles, the way `docs/frontend.md` describes. The largest paint is now a picture; the
-      target is to keep 100, and the figures go into that file whatever they are. Measured
-      locally so far: 100, a listing on a phone 99. PageSpeed on the live demo waits for the
-      deployment.
+      target was to keep 100. PageSpeed on the live demo, 2026-12-29: ~100 on all of them, the
+      catalogue and a listing on a phone 99 by the median of five runs.
 
 ### 17.5 — The seed and the demo
 

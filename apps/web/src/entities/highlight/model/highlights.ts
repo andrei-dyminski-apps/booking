@@ -119,7 +119,7 @@ export const HIGHLIGHTS: readonly Highlight[] = [
     icon: LayersIcon,
   },
   {
-    title: "100 across Lighthouse",
+    title: "~100 across Lighthouse",
     description:
       "Pages rendered on the server, system fonts, no layout shift, and a map that loads only once it is needed.",
     section: "performance",

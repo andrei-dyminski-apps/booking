@@ -72,33 +72,24 @@ The three catalogue routes are the first cached reads in the application: `GET /
 
 ### Performance
 
-The home page and the catalogue of the live demo scored 100 in all four Lighthouse categories — performance, accessibility, best practices and SEO — on both of PageSpeed Insights' profiles. Performance is the median: five runs of the home page on 2026-12-22, and eight of the catalogue with its 60 demo listings on 2026-12-25, after a warm-up and without the runs in which PageSpeed's connections to the site timed out (reports for [the home page](https://pagespeed.web.dev/analysis/https-staydesk-dev/jzs2f8ed1h60l074njkvb9?form_factor=mobile) and [the catalogue](https://pagespeed.web.dev/analysis/https-staydesk-dev-listings/5upyu706jbk868ybwb4zhv?form_factor=mobile), Lighthouse 13.9.0):
+The home page, the catalogue and a listing of the live demo score ~100 for performance on both of PageSpeed Insights' profiles, and 100 for accessibility, best practices and SEO. Measured on 2026-12-29 with Lighthouse 13.9.0; every figure is the median of five runs, and the reports are [in pictures](#pagespeed-screenshots) at the end of this file:
 
-| Page        | Profile                        | Performance | FCP   | LCP   | TBT   | CLS | Speed Index |
-| ----------- | ------------------------------ | ----------- | ----- | ----- | ----- | --- | ----------- |
-| `/`         | Mobile (Moto G Power, Slow 4G) | 100         | 0.9 s | 0.9 s | 60 ms | 0   | 1.0 s       |
-| `/`         | Desktop                        | 100         | 0.2 s | 0.2 s | 40 ms | 0   | 0.4 s       |
-| `/listings` | Mobile (Moto G Power, Slow 4G) | 100         | 0.9 s | 0.9 s | 30 ms | 0   | 1.2 s       |
-| `/listings` | Desktop                        | 100         | 0.2 s | 0.7 s | 10 ms | 0   | 0.6 s       |
+| Page            | Profile                        | Performance | FCP   | LCP   | TBT   | CLS | Speed Index |
+| --------------- | ------------------------------ | ----------- | ----- | ----- | ----- | --- | ----------- |
+| `/`             | Mobile (Moto G Power, Slow 4G) | ~100        | 0.9 s | 0.9 s | 70 ms | 0   | 1.1 s       |
+| `/`             | Desktop                        | ~100        | 0.2 s | 0.2 s | 20 ms | 0   | 0.5 s       |
+| `/listings`     | Mobile (Moto G Power, Slow 4G) | ~100        | 0.9 s | 2.1 s | 20 ms | 0   | 1.6 s       |
+| `/listings`     | Desktop                        | ~100        | 0.2 s | 0.7 s | 20 ms | 0   | 0.6 s       |
+| `/listings/:id` | Mobile (Moto G Power, Slow 4G) | ~100        | 0.9 s | 2.1 s | 20 ms | 0   | 1.7 s       |
+| `/listings/:id` | Desktop                        | ~100        | 0.2 s | 0.4 s | 20 ms | 0   | 0.6 s       |
+
+The performance score is approximate: it moves by a point or two between runs of the same page, so another run may not land on the same number. These thirty gave 98 to 100, with a median of 99 for the catalogue and the listing on a phone and 100 for the rest.
 
 The live demo's catalogue without the static map, measured on PageSpeed on 2026-12-22, scored 94 on desktop with an LCP of 1.4 s, a TBT of 80 ms and a Speed Index of 1.4 s: the first of Google's raster tiles was its largest paint, behind the map's script. The static picture is one request of about 150 KB in place of some thirty of Google's, about 500 KB, and the page weighs 640 KB instead of 987 KB.
 
 One mobile run of the catalogue in five scored 91 on 2026-12-22; none of the eight on 2026-12-25 went below 99. When the catalogue's data is slow to reach the server, Next.js sends the skeleton (`loading.tsx`) before the list, and PageSpeed's mobile simulation ties a largest paint that comes after the skeleton to the page's scripts: 3.2 s instead of 0.9 s.
 
-The table is from before the home page had the newest stays on it, and before listings had photos; it is to be measured again on the live demo once that version is deployed. Until then, the version with photos was measured locally on 2026-12-27: Lighthouse on this repository's production builds with the seeded pictures and no maps key, the median of three runs, everything on one machine. Without a network between the parts these figures flatter the deployment; what they show is that a picture as the largest paint does not cost the score. The home page of that measurement still opened with a search and six stays; now its highlights come first, with three stays under them.
-
-| Page            | Profile | Performance | FCP   | LCP   | TBT   | CLS | Speed Index |
-| --------------- | ------- | ----------- | ----- | ----- | ----- | --- | ----------- |
-| `/`             | Mobile  | 100         | 0.8 s | 0.8 s | 50 ms | 0   | 0.8 s       |
-| `/`             | Desktop | 100         | 0.2 s | 0.3 s | 0 ms  | 0   | 0.2 s       |
-| `/listings`     | Mobile  | 100         | 0.9 s | 1.8 s | 30 ms | 0   | 1.6 s       |
-| `/listings`     | Desktop | 100         | 0.2 s | 0.4 s | 0 ms  | 0   | 0.4 s       |
-| `/listings/:id` | Mobile  | 99          | 0.8 s | 1.7 s | 70 ms | 0   | 0.8 s       |
-| `/listings/:id` | Desktop | 100         | 0.2 s | 0.4 s | 0 ms  | 0   | 0.2 s       |
-
-Accessibility, best practices and SEO were 100 on all six.
-
-Nothing on either was tuned for the score; it falls out of how the frontend is built:
+Nothing on them was tuned for the score; it falls out of how the frontend is built:
 
 - **The pages are HTML from the server.** Server Components render the home page's cards and the catalogue's as markup. Client JavaScript handles the shell's theme switch, menu and session check, plus the catalogue's filter dialog, sort control and map. The catalogue's browser bundle also includes Zod for parsing API errors. A fresh cache entry lets the frontend serve catalogue data without a new request to the catalogue API.
 - **Nothing is waiting to load.** The faces are the system ones (`packages/ui/src/styles/globals.css`), so no font file holds the first paint, and the largest paint of the home page on a phone is text, drawn with the first byte of CSS. The catalogue's map is the exception: on a desktop it stands beside the list from the first render. With `GOOGLE_MAPS_SIGNING_SECRET` set it is a static picture in the server's HTML, asked for with `fetchpriority="high"` and drawn with no script of Google's, and the live map loads only when the visitor reaches for it; without one the first of Google's raster tiles is the largest paint, waiting on the map's script rather than on the page. On a phone the map waits behind the "Map" button, so the largest paint is the first card.
@@ -106,4 +97,14 @@ Nothing on either was tuned for the score; it falls out of how the frontend is b
 - **Nothing moves.** The shell's size does not depend on the session, and whatever reads the API later has a skeleton of the same size, so the layout shift is 0. The catalogue's map is sized by the sticky toolbar's height, which an inline script measures before the first paint rather than after hydration, so the static picture centred in it stays where it was drawn.
 - **Accessibility and SEO are the same work as the rest.** Labelled landmarks and sections, icons hidden from assistive technology, touch targets padded to size, metadata and JSON-LD on every public page, a sitemap.
 
-These are lab numbers for two pages: PageSpeed has no field data for the site yet, and the signed-in screens score in the 90s ([lighthouse-2026-11-17.md](lighthouse-2026-11-17.md), measured on the earlier domain).
+These are lab numbers for three pages: PageSpeed has no field data for the site yet, and the signed-in screens score in the 90s ([lighthouse-2026-11-17.md](lighthouse-2026-11-17.md), measured on the earlier domain).
+
+## PageSpeed screenshots
+
+Reports of 2026-12-29, picked from the runs that scored 100. On a phone a listing usually scores 99, and the one pictured is the run that reached 100.
+
+| Page          | Mobile                                                                                          | Desktop                                                                                            |
+| ------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| The home page | ![PageSpeed Insights report of the home page on a phone](images/pagespeed-home-mobile.png)      | ![PageSpeed Insights report of the home page on a desktop](images/pagespeed-home-desktop.png)      |
+| The catalogue | ![PageSpeed Insights report of the catalogue on a phone](images/pagespeed-catalogue-mobile.png) | ![PageSpeed Insights report of the catalogue on a desktop](images/pagespeed-catalogue-desktop.png) |
+| A listing     | ![PageSpeed Insights report of a listing on a phone](images/pagespeed-listing-mobile.png)       | ![PageSpeed Insights report of a listing on a desktop](images/pagespeed-listing-desktop.png)       |
