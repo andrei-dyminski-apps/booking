@@ -4,8 +4,11 @@ import { expect, test } from "../support/fixtures";
 import { EVERY_TARGET, TARGET } from "../target";
 import type { Page } from "@playwright/test";
 
-/** One more than a page of the catalogue holds, so the search runs onto a second. */
-const LISTINGS = 21;
+/** How many stays a page of the catalogue holds. */
+const PAGE_SIZE = 24;
+
+/** One more than a page, so the search runs onto a second. */
+const LISTINGS = PAGE_SIZE + 1;
 
 /**
  * Where the searched prices start, in dollars, each project in a band of its own: the phone
@@ -71,20 +74,20 @@ test(
       .fill(String(dollars));
     await dialog
       .getByRole("spinbutton", { name: "Price to" })
-      .fill(`${String(dollars)}.20`);
+      .fill(`${String(dollars)}.${String(PAGE_SIZE)}`);
     await pages.check();
     await dialog.getByRole("button", { name: "Show stays" }).click();
 
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(
-      `/listings?minPrice=${String(dollars)}&maxPrice=${String(dollars)}.20`,
+      `/listings?minPrice=${String(dollars)}&maxPrice=${String(dollars)}.${String(PAGE_SIZE)}`,
     );
     await expect(
       page.getByRole("link", {
         name: `Price from: ${usd.format(dollars)} a night`,
       }),
     ).toBeVisible();
-    await expect(stays(page)).toHaveCount(20);
+    await expect(stays(page)).toHaveCount(PAGE_SIZE);
     await pages.check();
 
     await findStay.click();
@@ -106,7 +109,7 @@ test(
     ]);
     await page.getByRole("option", { name: "Price, ascending" }).click();
 
-    const ordered = `/listings?minPrice=${String(dollars)}&maxPrice=${String(dollars)}.20&sort=priceAsc`;
+    const ordered = `/listings?minPrice=${String(dollars)}&maxPrice=${String(dollars)}.${String(PAGE_SIZE)}&sort=priceAsc`;
 
     await expect(page).toHaveURL(ordered);
     await expect(sortValue).toHaveText("Price");
@@ -124,7 +127,7 @@ test(
 
     await shared.goto(ordered);
     await expectFirstStay(shared, cheapest.title);
-    await expect(stays(shared)).toHaveCount(20);
+    await expect(stays(shared)).toHaveCount(PAGE_SIZE);
     await pages.check(shared);
 
     const showMore = page.getByRole("button", { name: "Show more stays" });
@@ -147,7 +150,7 @@ test(
       page.getByRole("heading", { level: 1, name: dearest.title }),
     ).toBeVisible();
     await expect(
-      page.getByText(`${usd.format(dollars + 0.2)} a night`),
+      page.getByText(`${usd.format(dollars + PAGE_SIZE / 100)} a night`),
     ).toBeVisible();
     await pages.check();
 
@@ -164,7 +167,7 @@ test(
     await sort.click();
     await page.getByRole("option", { name: "Price, descending" }).click();
     await expect(page).toHaveURL(ordered.replace("priceAsc", "priceDesc"));
-    await expect(stays(page)).toHaveCount(20);
+    await expect(stays(page)).toHaveCount(PAGE_SIZE);
     await expectFirstStay(page, dearest.title);
     await expect(showMore).toBeVisible();
     await pages.check();

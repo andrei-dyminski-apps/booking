@@ -19,16 +19,17 @@ import { PriceLabel } from "./price-label";
  * The screens the static map is drawn on: wide ones (`lg`) whose map the picture covers.
  * The picture is 1280 CSS pixels a side and the retina mosaic 1248 tall
  * (`STATIC_MAP_PIXELS`, less `STATIC_TILE_OVERLAP`), and the API draws no larger. The map
- * is two thirds of what the window leaves beside the sidebar from `xl` (`w-64` and its
+ * is half, from `2xl`, of what the window leaves beside the sidebar (`w-64` and its
  * border, 257), the content frame's padding (`sm:px-6`, 48) and the grid's gap
- * (`gap-x-5`, 20): 1920 + 325 = 2245. Its height is the window's less the header
+ * (`gap-x-5`, 20): 2560 + 325 = 2885. Below `2xl` it is two thirds, and narrower than the
+ * picture on any such window. Its height is the window's less the header
  * (`--app-header-height`, 57), two margins of 1rem (32) and the toolbar, which is left out
  * so the bound errs on the side of the live map: 1248 + 89 = 1337. A larger window loads
  * the live map at once, as without a signing secret — a picture smaller than its map would
  * stand in grey bands. The frame's class below spells the same query.
  */
 export const STATIC_MAP_MEDIA =
-  "(min-width: 64rem) and (max-width: 2245px) and (max-height: 1337px)";
+  "(min-width: 64rem) and (max-width: 2885px) and (max-height: 1337px)";
 
 /**
  * The map of a wide screen before the live one: Google's static picture at the server's
@@ -100,7 +101,7 @@ export const StaticCatalogueMap = ({
   return (
     <div
       ref={frame}
-      className="absolute inset-0 z-10 hidden overflow-hidden bg-muted [@media(min-width:64rem)_and_(max-width:2245px)_and_(max-height:1337px)]:block"
+      className="absolute inset-0 z-10 hidden overflow-hidden bg-muted [@media(min-width:64rem)_and_(max-width:2885px)_and_(max-height:1337px)]:block"
     >
       <MapImage
         src={urls.picture}

@@ -24,7 +24,7 @@ describe("readCatalogueSearch", () => {
   it("asks the unfiltered question when the URL carries nothing", () => {
     const { query, errors, values } = readCatalogueSearch({});
 
-    expect(query).toEqual({ limit: 20, sort: "newest" });
+    expect(query).toEqual({ limit: 24, sort: "newest" });
     expect(errors).toEqual({});
     expect(values).toEqual(NO_FILTERS);
   });
@@ -38,7 +38,7 @@ describe("readCatalogueSearch", () => {
       guests: "",
     });
 
-    expect(query).toEqual({ limit: 20, sort: "newest" });
+    expect(query).toEqual({ limit: 24, sort: "newest" });
   });
 
   it("keeps the destination in canonical links and removes its filters independently", () => {
@@ -76,7 +76,7 @@ describe("readCatalogueSearch", () => {
     });
 
     expect(query).toEqual({
-      limit: 20,
+      limit: 24,
       sort: "newest",
       minPriceCents: 5_000,
       maxPriceCents: 20_050,
@@ -169,20 +169,20 @@ describe("readCatalogueSearch", () => {
   it("drops a parameter the URL repeats instead of guessing which one was meant", () => {
     const { query, values } = readCatalogueSearch({ guests: ["2", "8"] });
 
-    expect(query).toEqual({ limit: 20, sort: "newest" });
+    expect(query).toEqual({ limit: 24, sort: "newest" });
     expect(values.guests).toBe("");
   });
 
   it("carries the cursor through untouched — only the API can read it", () => {
     const { query } = readCatalogueSearch({ cursor: "b3BhcXVl" });
 
-    expect(query).toEqual({ limit: 20, sort: "newest", cursor: "b3BhcXVl" });
+    expect(query).toEqual({ limit: 24, sort: "newest", cursor: "b3BhcXVl" });
   });
 
   it("reads the ordering the URL asks for", () => {
     const { query, values } = readCatalogueSearch({ sort: "priceAsc" });
 
-    expect(query).toEqual({ limit: 20, sort: "priceAsc" });
+    expect(query).toEqual({ limit: 24, sort: "priceAsc" });
     expect(values.sort).toBe("priceAsc");
   });
 

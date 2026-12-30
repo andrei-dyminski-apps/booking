@@ -18,6 +18,7 @@ import { cn } from "@repo/ui/lib/utils";
 import type { MapBounds } from "@repo/contracts";
 import type { GoogleMaps } from "#shared/config";
 import { SearchNavigation } from "#shared/ui";
+import { MAP_GRID } from "../lib/catalogue-grid";
 import type { FilterValues } from "../lib/catalogue-search";
 import type { MapCamera } from "../lib/map-camera";
 import type { MapListing } from "../lib/map-listing";
@@ -42,8 +43,10 @@ const WIDE = "(min-width: 64rem)";
 
 /**
  * The catalogue with a map: the list and the map side by side on a wide screen, and on a
- * phone one of the two at a time behind a button that swaps them. Only drawn with a maps
- * key — without one the page is the list it always was.
+ * phone one of the two at a time behind a button that swaps them. The list takes a third
+ * of the width, and from `2xl` a half, where two columns of cards fit beside the map, and
+ * three on the widest. Only drawn with a maps key — without one the page is the list it
+ * always was.
  *
  * The layout shares the highlighted listing between both views. Once drawn, the map
  * stays mounted when a phone goes back to the list, so swapping costs no second map load.
@@ -207,7 +210,7 @@ export const CatalogueLayout = ({
   return (
     <SearchNavigation value={navigate}>
       <CatalogueHighlight value={highlight}>
-        <div className="flex flex-col gap-x-5 gap-y-3 lg:grid lg:grid-cols-[1fr_2fr] lg:items-start">
+        <div className={MAP_GRID}>
           <div onClickCapture={followLink} className="contents lg:*:col-span-2">
             <CatalogueView value={catalogueView}>{toolbar}</CatalogueView>
           </div>

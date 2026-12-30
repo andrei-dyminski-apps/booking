@@ -1849,7 +1849,7 @@ PageSpeed runs of five. It takes the nonce as a prop and
 awaits nothing: a component that read `headers()` itself held its page back from the first
 flush of the stream, so the skeleton was painted first and a phone's largest paint came
 seconds later in PageSpeed. For the same shift's other half the
-catalogue's skeleton is at least a window tall from `lg` with a map, as the page is, so the
+catalogue's skeleton draws the map's box from `lg`, which keeps it taller than the window, so the
 footer and the scrollbar do not change when the answer arrives. One more is internal and
 not exported: `CharacterCount`, the room left in a bounded `FormField`. A component only one screen uses stays in that screen's slice, exactly as
 "pages first" says.

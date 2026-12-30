@@ -3,10 +3,10 @@
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import type { ListingPage, ListingQuery, MapBounds } from "@repo/contracts";
 import { Button } from "@repo/ui/components/button";
-import { cn } from "@repo/ui/lib/utils";
 import { CatalogueCard, coversOf } from "#entities/listing";
 import type { GoogleMaps } from "#shared/config";
 import { ButtonLink } from "#shared/ui";
+import { cardGrid } from "../lib/catalogue-grid";
 import { catalogueHref, type FilterValues } from "../lib/catalogue-search";
 import type { MapCamera } from "../lib/map-camera";
 import { toMapListing } from "../lib/map-listing";
@@ -17,12 +17,13 @@ import { CatalogueLayout } from "./catalogue-layout";
 
 /**
  * The width of a card: the window less the shell's sidebar, padding and gaps, in two
- * columns — or, beside the map, in one column of a third of what is left.
+ * columns — or, beside the map, in one column of a third of what is left, from `2xl` in
+ * two columns of a half, and from 144rem in three.
  */
 const TWO_COLUMNS =
   "(min-width: 40rem) calc((100vw - 4rem) / 2), calc(100vw - 2rem)";
 const GRID_COVER = `(min-width: 80rem) calc((100vw - 20rem) / 2), ${TWO_COLUMNS}`;
-const MAP_COVER = `(min-width: 80rem) calc((100vw - 20.25rem) / 3), (min-width: 64rem) calc((100vw - 4.25rem) / 3), ${TWO_COLUMNS}`;
+const MAP_COVER = `(min-width: 144rem) calc((100vw - 24.25rem) / 6), (min-width: 96rem) calc((100vw - 22.25rem) / 4), (min-width: 80rem) calc((100vw - 20.25rem) / 3), (min-width: 64rem) calc((100vw - 4.25rem) / 3), ${TWO_COLUMNS}`;
 
 export const CatalogueResults = ({
   maps,
@@ -81,14 +82,7 @@ export const CatalogueResults = ({
       {items.length === 0 ? (
         empty
       ) : (
-        <ul
-          ref={list}
-          role="list"
-          className={cn(
-            "grid gap-4 sm:grid-cols-2",
-            maps !== null && "lg:grid-cols-1",
-          )}
-        >
+        <ul ref={list} role="list" className={cardGrid(maps !== null)}>
           {items.map((listing, index) =>
             maps === null ? (
               <li key={listing.id}>
