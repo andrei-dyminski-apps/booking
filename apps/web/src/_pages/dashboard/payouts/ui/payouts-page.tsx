@@ -1,12 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import {
-  ActorKind,
-  HostAccountStatus,
-  BASIS_POINTS,
-  PAYOUT_DELAY_HOURS,
-  PLATFORM_FEE_BPS,
-  Role,
-} from "@repo/contracts";
+import { ActorKind, HostAccountStatus, Role } from "@repo/contracts";
 import {
   Card,
   CardDescription,
@@ -17,9 +10,10 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { HostFees } from "#entities/host-fee";
 import { hostFeesApi, payoutsApi, requireRole } from "#shared/api";
 import { ROUTES, stripePublishableKey } from "#shared/config";
-import { countOf, countryOptions, readerTimeZone } from "#shared/lib";
+import { countryOptions, readerTimeZone } from "#shared/lib";
 import { BackLink, PageHeading } from "#shared/ui";
 import { readPayoutCountries } from "../api/read-payout-countries";
+import { PAYOUTS_HEADING } from "../lib/payouts-heading";
 import { OpenAccountForm } from "./open-account-form";
 import { PayoutsPanel } from "./payouts-panel";
 
@@ -41,18 +35,12 @@ export const PayoutsPage = async () => {
     payoutsApi.account(),
     readerTimeZone(),
   ]);
-  // Divided once, by the basis points in a percent: a rate taken as a fraction and then
-  // multiplied back is 14.499999999999998 for 1450.
-  const feePercent = PLATFORM_FEE_BPS / (BASIS_POINTS / 100);
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4">
         <BackLink href={ROUTES.dashboard}>Dashboard</BackLink>
-        <PageHeading
-          title="Payouts"
-          description={`Guests pay the site; you are paid your share ${countOf(PAYOUT_DELAY_HOURS, "hour")} after each stay begins — everything left after refunds, less the site's ${String(feePercent)}%.`}
-        />
+        <PageHeading {...PAYOUTS_HEADING} />
       </div>
 
       {/* Streamed after the page: the panel does not wait for the fees. */}

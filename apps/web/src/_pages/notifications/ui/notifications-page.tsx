@@ -60,7 +60,7 @@ export const NotificationsPage = async ({
         </p>
       ) : (
         <>
-          {unread > 0 && <MarkAllReadButton />}
+          <MarkAllReadButton unread={unread} />
 
           <NotificationFeed
             page={page}

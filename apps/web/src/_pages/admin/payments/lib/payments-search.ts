@@ -144,7 +144,7 @@ export function listTabs(current: SetAsideList): Array<{
   }));
 }
 
-const STATUS_LABELS: Record<RefundFailureStatusName, string> = {
+export const STATUS_LABELS: Record<RefundFailureStatusName, string> = {
   [RefundFailureStatus.OPEN]: "Open",
   [RefundFailureStatus.RESOLVED]: "Resolved",
 };

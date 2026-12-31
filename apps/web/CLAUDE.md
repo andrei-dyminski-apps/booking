@@ -1785,7 +1785,8 @@ the confirmation being hit by the hand that was already moving.
   words of an admin's screen must not reach a guest. The words are a constant
   in the slice's `lib` (`messages-heading.ts`), read by the page and by the skeleton. The
   toolbar's wait is `FilterToolbarSkeleton`. Where the top differs for an admin, both are
-  written and `in-data-[viewer=ADMIN]:` picks one, by the role the shell puts on `<main>`.
+  written and `in-data-[viewer=ADMIN]:` picks one, by the role the shell puts on `<main>`; where it differs by the address, `SkeletonByParam`
+  reads the parameter, and `FilterChipsSkeleton` draws the row of what is filtered by.
 - **What the wait cannot know, it does not draw.** A part whose length depends on the
   answer ends the skeleton above it rather than guessing: the edit screens' wait stops at
   the legend of the date prices (`editing` on `ListingFormSkeleton`), because the rows a
@@ -1818,7 +1819,7 @@ rather than in `src/shared`.
 component that knows this application's `FieldErrors`, or one whose whole job is to
 navigate with `useRouter`. The test is the dependency, not the size — anything that would
 have to import from `#shared/*` or from `next/*` is not a primitive and does not go into
-the package. Twenty-eight are exported from there: `PageHeading` — the title and the line
+the package. Thirty are exported from there: `PageHeading` — the title and the line
 under it at the top of a list screen —, `BackLink` — the ghost arrow link above a detail
 screen's heading, back to the list it was opened from —, `ButtonLink` — a `<Link>`
 wearing the button classes, the one spelling of "a link that looks like a button" (see

@@ -2,7 +2,7 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { cn } from "@repo/ui/lib/utils";
 import { CatalogueCardSkeleton } from "#entities/listing";
 import { googleMaps } from "#shared/config";
-import { PageHeadingSkeleton } from "#shared/ui";
+import { FilterChipsSkeleton, PageHeadingSkeleton } from "#shared/ui";
 import { cardGrid, MAP_GRID } from "../lib/catalogue-grid";
 import { CATALOGUE_HEADING } from "../lib/catalogue-heading";
 
@@ -30,7 +30,7 @@ export const CatalogueSkeleton = () => {
       <div className={besideMap ? MAP_GRID : "flex flex-col gap-4"}>
         <div
           className={cn(
-            "flex gap-2 border-b border-transparent py-2",
+            "flex flex-wrap gap-2 border-b border-transparent py-2",
             besideMap && "lg:col-span-2",
           )}
         >
@@ -39,6 +39,7 @@ export const CatalogueSkeleton = () => {
           {besideMap && (
             <Skeleton className="ms-auto h-7 w-17 rounded-lg lg:hidden" />
           )}
+          <FilterChipsSkeleton />
         </div>
 
         <div className={cardGrid(besideMap)}>

@@ -36,8 +36,8 @@ test(
 
     if (live) {
       await expect(async () => {
-        if (await earlier.isVisible()) await earlier.click({ timeout: 5_000 });
-        await expect(earlier).toBeHidden({ timeout: 5_000 });
+        if (await earlier.isEnabled()) await earlier.click({ timeout: 5_000 });
+        await expect(earlier).toBeDisabled({ timeout: 5_000 });
       }).toPass({ timeout: 30_000 });
     } else {
       await expect(bell).toHaveAccessibleName("Notifications");

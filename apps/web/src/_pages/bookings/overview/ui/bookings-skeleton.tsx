@@ -4,6 +4,7 @@ import {
   ButtonSkeleton,
   FilterToolbarSkeleton,
   PageHeadingSkeleton,
+  SkeletonByParam,
 } from "#shared/ui";
 import { ADMIN_SCOPE, SCOPE } from "../lib/bookings-scope";
 import { SIDE_LABELS } from "../lib/bookings-search";
@@ -11,24 +12,19 @@ import { SIDE_LABELS } from "../lib/bookings-search";
 /**
  * The wait `app/bookings/loading.tsx` draws: this read is personal, so it is never cached.
  *
- * A `loading.tsx` is not told the address, so of a user's two sides it draws the guest's,
- * the one `/bookings` opens on. An admin's list is called something else and has no tabs:
- * both tops are written, and the role the shell puts on `<main>` picks one.
+ * A `loading.tsx` is told neither the address nor who is asking. The side is read off the
+ * address by `SkeletonByParam`. An admin's list is called something else and has no tabs:
+ * its top is written beside the user's, and the role the shell puts on `<main>` picks one.
  */
 export const BookingsSkeleton = () => (
   <div className="flex flex-col gap-6">
     <div className="contents in-data-[viewer=ADMIN]:hidden">
-      <PageHeadingSkeleton
-        title={SCOPE[StayParty.GUEST].title}
-        description={SCOPE[StayParty.GUEST].lead}
-      />
-      <div className="flex gap-2">
-        {[StayParty.GUEST, StayParty.HOST].map((side) => (
-          <ButtonSkeleton key={side} size="sm">
-            {SIDE_LABELS[side]}
-          </ButtonSkeleton>
-        ))}
-      </div>
+      <SkeletonByParam
+        name="side"
+        cases={{ [StayParty.HOST]: <SideTop side={StayParty.HOST} /> }}
+      >
+        <SideTop side={StayParty.GUEST} />
+      </SkeletonByParam>
     </div>
     <div className="hidden in-data-[viewer=ADMIN]:contents">
       <PageHeadingSkeleton
@@ -46,4 +42,20 @@ export const BookingsSkeleton = () => (
       ))}
     </div>
   </div>
+);
+
+const SideTop = ({ side }: { side: StayParty }) => (
+  <>
+    <PageHeadingSkeleton
+      title={SCOPE[side].title}
+      description={SCOPE[side].lead}
+    />
+    <div className="flex gap-2">
+      {[StayParty.GUEST, StayParty.HOST].map((tab) => (
+        <ButtonSkeleton key={tab} size="sm">
+          {SIDE_LABELS[tab]}
+        </ButtonSkeleton>
+      ))}
+    </div>
+  </>
 );

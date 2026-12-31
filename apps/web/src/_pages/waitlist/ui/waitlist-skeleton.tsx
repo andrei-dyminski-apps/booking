@@ -1,6 +1,10 @@
 import { StayParty } from "@repo/contracts";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { ButtonSkeleton, PageHeadingSkeleton } from "#shared/ui";
+import {
+  ButtonSkeleton,
+  PageHeadingSkeleton,
+  SkeletonByParam,
+} from "#shared/ui";
 import { ADMIN_SCOPE, SCOPE } from "../lib/waitlist-scope";
 import { SIDE_LABELS } from "../lib/waitlist-search";
 
@@ -11,24 +15,18 @@ import { SIDE_LABELS } from "../lib/waitlist-search";
 export const WaitlistSkeleton = () => (
   <div className="flex flex-col gap-6">
     <div className="contents in-data-[viewer=ADMIN]:hidden">
-      <PageHeadingSkeleton
-        title={SCOPE[StayParty.GUEST].title}
-        description={SCOPE[StayParty.GUEST].lead}
-      />
-      <div className="flex gap-2">
-        {[StayParty.GUEST, StayParty.HOST].map((side) => (
-          <ButtonSkeleton key={side} size="sm">
-            {SIDE_LABELS[side]}
-          </ButtonSkeleton>
-        ))}
-      </div>
+      <SkeletonByParam
+        name="side"
+        cases={{ [StayParty.HOST]: <SideTop side={StayParty.HOST} /> }}
+      >
+        <SideTop side={StayParty.GUEST} />
+      </SkeletonByParam>
     </div>
     <div className="hidden in-data-[viewer=ADMIN]:contents">
       <PageHeadingSkeleton
         title={ADMIN_SCOPE.title}
         description={ADMIN_SCOPE.lead}
       />
-      {/* The ordering, which a guest's own list does not have. */}
       <Skeleton className="h-7 w-32 rounded-lg" />
     </div>
 
@@ -38,4 +36,22 @@ export const WaitlistSkeleton = () => (
       ))}
     </div>
   </div>
+);
+
+const SideTop = ({ side }: { side: StayParty }) => (
+  <>
+    <PageHeadingSkeleton
+      title={SCOPE[side].title}
+      description={SCOPE[side].lead}
+    />
+    <div className="flex gap-2">
+      {[StayParty.GUEST, StayParty.HOST].map((tab) => (
+        <ButtonSkeleton key={tab} size="sm">
+          {SIDE_LABELS[tab]}
+        </ButtonSkeleton>
+      ))}
+    </div>
+    {/* The ordering, which a guest's own list does not have. */}
+    {side === StayParty.HOST && <Skeleton className="h-7 w-32 rounded-lg" />}
+  </>
 );
