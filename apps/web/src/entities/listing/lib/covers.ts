@@ -1,13 +1,18 @@
 import type { Listing } from "@repo/contracts";
 
 /**
- * The end of a cover's `sizes`: a card as wide as a phone's window less its padding. A dense
- * phone is told two thirds of that, or it would take the 1600 file for want of a few pixels
- * in the 960 one, more than twice the bytes for a picture seen in passing. A window under
- * 22.5rem is told the truth: 960 is enough for it, and two thirds could bring it to 480.
+ * What a dense phone is told of a photo about as wide as its window: seven tenths of the
+ * window less its padding. The truth would have it take the 1600 file for want of a few
+ * pixels in the 960 one, more than twice the bytes for a picture seen in passing. The share
+ * is bound on both sides: at two thirds a phone of 360 by 3 falls to the 672 file, and at
+ * three quarters one of 384 by 3.75 is back at 1600. A window under 22.5rem is told the
+ * truth: 960 is enough for it.
  */
-export const PHONE_COVER_SIZES =
-  "(min-width: 22.5rem) and (min-resolution: 2.25dppx) calc((100vw - 2rem) * 2 / 3), calc(100vw - 2rem)";
+export const DENSE_PHONE_SIZES =
+  "(min-width: 22.5rem) and (min-resolution: 2.25dppx) calc((100vw - 2rem) * 0.7)";
+
+/** The end of a cover's `sizes`: a card as wide as a phone's window less its padding. */
+export const PHONE_COVER_SIZES = `${DENSE_PHONE_SIZES}, calc(100vw - 2rem)`;
 
 /**
  * How each card of a list shows its cover. All of them do or none does: one photo among

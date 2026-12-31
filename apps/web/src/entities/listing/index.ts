@@ -1,4 +1,4 @@
-export { coversOf, PHONE_COVER_SIZES } from "./lib/covers";
+export { coversOf, DENSE_PHONE_SIZES, PHONE_COVER_SIZES } from "./lib/covers";
 export { CatalogueCard } from "./ui/catalogue-card";
 export { CatalogueCardSkeleton } from "./ui/catalogue-card-skeleton";
 export { ListingCard } from "./ui/listing-card";
