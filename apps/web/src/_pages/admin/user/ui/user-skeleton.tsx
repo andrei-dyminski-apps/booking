@@ -6,9 +6,12 @@ export const UserSkeleton = () => (
     <div className="flex flex-col gap-4">
       <Skeleton className="h-7 w-24 rounded-lg" />
       <div className="flex flex-col gap-2">
-        <Skeleton className="h-7 w-64" />
-        <Skeleton className="h-5 w-32" />
-        <Skeleton className="h-4 w-40" />
+        <div className="flex flex-col gap-1">
+          <Skeleton className="h-8 w-64 max-w-full" />
+          <Skeleton className="h-5 w-48" />
+        </div>
+        <Skeleton className="h-5 w-16 rounded-full" />
+        <Skeleton className="h-5 w-40" />
       </div>
     </div>
 

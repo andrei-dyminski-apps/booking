@@ -68,7 +68,7 @@ export function sideOf(values: WaitlistValues): StayParty {
   return values.side === StayParty.HOST ? StayParty.HOST : StayParty.GUEST;
 }
 
-const SIDE_LABELS: Record<StayParty, string> = {
+export const SIDE_LABELS: Record<StayParty, string> = {
   [StayParty.GUEST]: "Waiting for",
   [StayParty.HOST]: "On your listings",
 };

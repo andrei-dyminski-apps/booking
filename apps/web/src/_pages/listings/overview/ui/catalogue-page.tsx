@@ -18,6 +18,7 @@ import {
 } from "#shared/ui";
 import { googleMaps, googleMapsSigningSecret } from "#shared/config";
 import { readCataloguePage } from "../api/read-catalogue-page";
+import { CATALOGUE_HEADING } from "../lib/catalogue-heading";
 import { catalogueJsonLd } from "../lib/catalogue-json-ld";
 import {
   activeFilters,
@@ -113,10 +114,7 @@ export const CataloguePage = async ({
         <JsonLd data={catalogueJsonLd(page.items, catalogueHref(values))} />
       )}
 
-      <PageHeading
-        title="Stays"
-        description="Every place on offer. A search is a link, so you can send it to somebody."
-      />
+      <PageHeading {...CATALOGUE_HEADING} />
 
       <CatalogueResults
         maps={maps}

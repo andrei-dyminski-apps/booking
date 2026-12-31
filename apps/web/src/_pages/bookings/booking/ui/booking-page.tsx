@@ -11,6 +11,7 @@ import {
 } from "#shared/lib";
 import { BackLink, PageHeading } from "#shared/ui";
 import { readBookingAdjustments } from "../api/read-booking-adjustments";
+import { BOOKING_DESCRIPTION } from "../lib/booking-heading";
 import { BookingLive, type BankAnswer } from "./booking-live";
 import { BookingQueryProvider } from "./booking-query-provider";
 
@@ -55,7 +56,7 @@ export const BookingPage = async ({
               {booking.listing.title}
             </Link>
           }
-          description="What the stay costs, where it stands, and what cancelling it would give back."
+          description={BOOKING_DESCRIPTION}
         />
       </div>
 

@@ -11,6 +11,7 @@ import {
 import { BackLink, ButtonLink, PageHeading, StalePageNotice } from "#shared/ui";
 import { readGuestReviews } from "../api/read-guest-reviews";
 
+import { GUEST_REVIEWS_DESCRIPTION } from "../lib/guest-reviews-heading";
 import { GuestReviewFeed } from "./guest-review-feed";
 
 const PAGE_SIZE = 20;
@@ -59,7 +60,7 @@ export const GuestReviewsPage = async ({
         <BackLink href={back}>{self ? "Profile" : "Stays"}</BackLink>
         <PageHeading
           title={self ? "Reviews of you" : `Reviews of ${name ?? "this guest"}`}
-          description="What hosts said after a stay. Only the guest, the hosts they ask to stay with and the site's admins can read these."
+          description={GUEST_REVIEWS_DESCRIPTION}
         />
       </div>
 

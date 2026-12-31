@@ -1,12 +1,11 @@
 import { Skeleton } from "@repo/ui/components/skeleton";
+import { PageHeadingSkeleton } from "#shared/ui";
+import { MESSAGES_HEADING } from "../lib/messages-heading";
 
 /** The wait `app/messages/loading.tsx` draws: this read is personal, so it is never cached. */
 export const ConversationsSkeleton = () => (
   <div className="flex flex-col gap-6">
-    <div className="flex flex-col gap-2">
-      <Skeleton className="h-7 w-36" />
-      <Skeleton className="h-4 w-80" />
-    </div>
+    <PageHeadingSkeleton {...MESSAGES_HEADING} />
 
     <div className="grid gap-3 lg:grid-cols-2">
       {[0, 1, 2, 3].map((index) => (

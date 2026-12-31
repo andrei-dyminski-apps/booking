@@ -26,18 +26,26 @@ test(
     // On the deployment the host is the suite's own, with the notices of every earlier run —
     // the stays its clean-up cancelled among them — so the count starts from none unread.
     // A notice of an earlier scenario — a payment's, the setup sweep's cancellations — may
-    // still reach the host meanwhile and bring the button back, so it is pressed again
-    // until it is gone; and for the same reason the bell is held there to this stay's two
-    // at least, and only this listing's rows of the feed are counted.
+    // still reach the host meanwhile and enable the button again, so it is pressed until it
+    // stays disabled; and for the same reason the bell is held there to this stay's two at
+    // least, and only this listing's rows of the feed are counted. After a reseed the feed
+    // is empty and has no button at all.
     const live = TARGET === "live";
     const earlier = hostPage
       .getByRole("main")
       .getByRole("button", { name: "Mark all as read" });
+    const emptyFeed = hostPage.getByRole("main").getByText("Nothing yet.");
 
     if (live) {
       await expect(async () => {
-        if (await earlier.isVisible()) await earlier.click({ timeout: 5_000 });
-        await expect(earlier).toBeHidden({ timeout: 5_000 });
+        await expect(earlier.or(emptyFeed)).toBeVisible({ timeout: 5_000 });
+        if (await emptyFeed.isVisible()) return;
+        if (await earlier.isEnabled({ timeout: 5_000 }))
+          await earlier.click({ timeout: 5_000 });
+        // Disabled while the request is on its way too, which is not yet an answer.
+        await expect(
+          earlier.and(hostPage.locator('[aria-busy="false"]')),
+        ).toBeDisabled({ timeout: 5_000 });
       }).toPass({ timeout: 30_000 });
     } else {
       await expect(bell).toHaveAccessibleName("Notifications");

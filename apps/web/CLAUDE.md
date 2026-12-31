@@ -1780,6 +1780,15 @@ the confirmation being hit by the hand that was already moving.
   `edit-listing-card.tsx`), so the title and the line are spelled once per screen. The card
   itself is the feature's (`ListingFormCard`): its width and spacing are spelled once for
   every screen, and the frame of each is a title and a line handed to it.
+- **Words known before the answer are drawn over themselves.** A heading, a tab or a button
+  waits as `PageHeadingSkeleton`, `TextSkeleton` or `ButtonSkeleton`: its own letters,
+  hidden, so it wraps where the page does in any font. They are drawn out of order
+  (`skeletonWords`): a `loading.tsx` is sent before the page has checked the role, and the
+  words of an admin's screen must not reach a guest. The words are a constant
+  in the slice's `lib` (`messages-heading.ts`), read by the page and by the skeleton. The
+  toolbar's wait is `FilterToolbarSkeleton`. Where the top differs for an admin, both are
+  written and `in-data-[viewer=ADMIN]:` picks one, by the role the shell puts on `<main>`; where it differs by the address, `SkeletonByParam`
+  reads the parameter, and `FilterChipsSkeleton` draws the row of what is filtered by.
 - **What the wait cannot know, it does not draw.** A part whose length depends on the
   answer ends the skeleton above it rather than guessing: the edit screens' wait stops at
   the legend of the date prices (`editing` on `ListingFormSkeleton`), because the rows a
@@ -1812,7 +1821,7 @@ rather than in `src/shared`.
 component that knows this application's `FieldErrors`, or one whose whole job is to
 navigate with `useRouter`. The test is the dependency, not the size — anything that would
 have to import from `#shared/*` or from `next/*` is not a primitive and does not go into
-the package. Twenty-four are exported from there: `PageHeading` — the title and the line
+the package. Thirty are exported from there: `PageHeading` — the title and the line
 under it at the top of a list screen —, `BackLink` — the ghost arrow link above a detail
 screen's heading, back to the list it was opened from —, `ButtonLink` — a `<Link>`
 wearing the button classes, the one spelling of "a link that looks like a button" (see

@@ -11,27 +11,16 @@ import {
 import { readSetAsidePage } from "../api/read-set-aside";
 import {
   activeFilters,
+  LIST_DESCRIPTIONS,
   firstPageHref,
   nextPageHref,
   readPaymentsSearch,
   viewHref,
-  type SetAsideView,
 } from "../lib/payments-search";
+import { PAYMENTS_HEADING } from "../lib/payments-heading";
 import { ListTabs, StatusTabs } from "./list-tabs";
 import { PaymentsToolbar } from "./payments-toolbar";
 import { SetAsideItems } from "./set-aside-items";
-
-/** What each list is, said once under the tabs. */
-const DESCRIPTIONS: Record<SetAsideView["list"], string> = {
-  events:
-    "Payment provider events the worker gave up on. Deploy the fix first, then retry: the handlers are safe to run again.",
-  bounced:
-    "Refunds the guest's bank sent back. The same card refuses them again, so the money goes back another way — record how.",
-  "stuck-refunds":
-    "Refunds owed to guests — for a cancelled stay, or for the unused nights of one ended early — that stopped retrying. Retrying sends what the stay still owes.",
-  "stuck-payouts":
-    "Host payouts that stopped retrying. Retrying sends the host's share again.",
-};
 
 /**
  * What the money paths set aside for a person, and what an admin does about each of it —
@@ -75,14 +64,13 @@ export const PaymentsPage = async ({
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeading
-        title="Payments"
-        description="Money that waits for a person: what the background jobs gave up on, newest first."
-      />
+      <PageHeading {...PAYMENTS_HEADING} />
 
       <div className="flex flex-col gap-3">
         <ListTabs current={list} />
-        <p className="text-sm text-muted-foreground">{DESCRIPTIONS[list]}</p>
+        <p className="text-sm text-muted-foreground">
+          {LIST_DESCRIPTIONS[list]}
+        </p>
         {list === "bounced" && <StatusTabs values={values} />}
       </div>
 

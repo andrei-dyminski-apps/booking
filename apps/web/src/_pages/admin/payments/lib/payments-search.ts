@@ -45,6 +45,18 @@ export const LIST_LABELS: Record<SetAsideList, string> = {
   "stuck-payouts": "Stuck payouts",
 };
 
+/** What each list is, said once under the tabs. */
+export const LIST_DESCRIPTIONS: Record<SetAsideList, string> = {
+  events:
+    "Payment provider events the worker gave up on. Deploy the fix first, then retry: the handlers are safe to run again.",
+  bounced:
+    "Refunds the guest's bank sent back. The same card refuses them again, so the money goes back another way — record how.",
+  "stuck-refunds":
+    "Refunds owed to guests — for a cancelled stay, or for the unused nights of one ended early — that stopped retrying. Retrying sends what the stay still owes.",
+  "stuck-payouts":
+    "Host payouts that stopped retrying. Retrying sends the host's share again.",
+};
+
 const STUCK_KINDS: Record<"stuck-refunds" | "stuck-payouts", StuckKindName> = {
   "stuck-refunds": StuckKind.refund,
   "stuck-payouts": StuckKind.payout,
@@ -132,7 +144,7 @@ export function listTabs(current: SetAsideList): Array<{
   }));
 }
 
-const STATUS_LABELS: Record<RefundFailureStatusName, string> = {
+export const STATUS_LABELS: Record<RefundFailureStatusName, string> = {
   [RefundFailureStatus.OPEN]: "Open",
   [RefundFailureStatus.RESOLVED]: "Resolved",
 };

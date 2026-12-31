@@ -2,7 +2,9 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { cn } from "@repo/ui/lib/utils";
 import { CatalogueCardSkeleton } from "#entities/listing";
 import { googleMaps } from "#shared/config";
+import { FilterChipsSkeleton, PageHeadingSkeleton } from "#shared/ui";
 import { cardGrid, MAP_GRID } from "../lib/catalogue-grid";
+import { CATALOGUE_HEADING } from "../lib/catalogue-heading";
 
 /**
  * What `app/listings/loading.tsx` shows while the page is being rendered on the server.
@@ -23,19 +25,12 @@ export const CatalogueSkeleton = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <Skeleton className="h-8 w-20" />
-        {/* The line under the title takes two on a phone. */}
-        <div className="flex h-10 flex-col justify-around sm:h-5">
-          <Skeleton className="h-4 w-full max-w-125" />
-          <Skeleton className="h-4 w-2/5 sm:hidden" />
-        </div>
-      </div>
+      <PageHeadingSkeleton {...CATALOGUE_HEADING} />
 
       <div className={besideMap ? MAP_GRID : "flex flex-col gap-4"}>
         <div
           className={cn(
-            "flex gap-2 border-b border-transparent py-2",
+            "flex flex-wrap gap-2 border-b border-transparent py-2",
             besideMap && "lg:col-span-2",
           )}
         >
@@ -44,6 +39,7 @@ export const CatalogueSkeleton = () => {
           {besideMap && (
             <Skeleton className="ms-auto h-7 w-17 rounded-lg lg:hidden" />
           )}
+          <FilterChipsSkeleton />
         </div>
 
         <div className={cardGrid(besideMap)}>

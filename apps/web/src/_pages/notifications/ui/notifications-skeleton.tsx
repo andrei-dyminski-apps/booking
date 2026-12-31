@@ -1,11 +1,17 @@
 import { Skeleton } from "@repo/ui/components/skeleton";
+import { ButtonSkeleton, PageHeadingSkeleton } from "#shared/ui";
+import {
+  MARK_ALL_READ_LABEL,
+  NOTIFICATIONS_HEADING,
+} from "../lib/notifications-heading";
 
 /** The wait `app/notifications/loading.tsx` draws — the read is `no-store`. */
 export const NotificationsSkeleton = () => (
   <div className="flex flex-col gap-6">
-    <div className="flex flex-col gap-2">
-      <Skeleton className="h-7 w-48" />
-      <Skeleton className="h-4 w-96 max-w-full" />
+    <PageHeadingSkeleton {...NOTIFICATIONS_HEADING} />
+
+    <div className="flex">
+      <ButtonSkeleton size="sm">{MARK_ALL_READ_LABEL}</ButtonSkeleton>
     </div>
 
     <div className="flex flex-col gap-2">

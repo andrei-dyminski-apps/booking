@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { PlusIcon, WarehouseIcon } from "lucide-react";
 import { Role } from "@repo/contracts";
 import {
@@ -13,6 +12,8 @@ import { ListingCard } from "#entities/listing";
 import { listingsApi, requireRole } from "#shared/api";
 import { ROUTES } from "#shared/config";
 import { ButtonLink, PageHeading } from "#shared/ui";
+import { readPayoutsMissing } from "../api/read-payouts-missing";
+import { DASHBOARD_HEADING, NEW_LISTING_LABEL } from "../lib/dashboard-heading";
 import { PayoutsNotice } from "./payouts-notice";
 
 /**
@@ -27,28 +28,25 @@ import { PayoutsNotice } from "./payouts-notice";
 export const ListingsPage = async () => {
   await requireRole(Role.USER, ROUTES.dashboard);
 
-  const listings = await listingsApi.mine({ cache: "no-store" });
+  // Read together: a notice that came after the list would push the cards down.
+  const [listings, payoutsMissing] = await Promise.all([
+    listingsApi.mine({ cache: "no-store" }),
+    readPayoutsMissing(),
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-end justify-between gap-4">
-        <PageHeading
-          title="Dashboard"
-          description="The listings you own. Guests book them; only you and an admin can change them."
-        />
+        <PageHeading {...DASHBOARD_HEADING} />
 
         <ButtonLink href={ROUTES.newListing}>
           <PlusIcon />
-          New listing
+          {NEW_LISTING_LABEL}
         </ButtonLink>
       </div>
 
       {/* Bookings are taken either way; what waits on this is the host's own money. */}
-      {listings.length > 0 && (
-        <Suspense fallback={null}>
-          <PayoutsNotice />
-        </Suspense>
-      )}
+      {listings.length > 0 && payoutsMissing && <PayoutsNotice />}
 
       {listings.length === 0 ? (
         <Empty className="border">
@@ -65,7 +63,7 @@ export const ListingsPage = async () => {
           <EmptyContent>
             <ButtonLink href={ROUTES.newListing}>
               <PlusIcon />
-              New listing
+              {NEW_LISTING_LABEL}
             </ButtonLink>
           </EmptyContent>
         </Empty>

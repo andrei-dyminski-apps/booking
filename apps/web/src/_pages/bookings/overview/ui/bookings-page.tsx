@@ -21,6 +21,7 @@ import {
   StalePageNotice,
 } from "#shared/ui";
 import { readBookingsPage } from "../api/read-bookings-page";
+import { ADMIN_SCOPE, SCOPE } from "../lib/bookings-scope";
 import {
   activeFilters,
   bookingsHref,
@@ -48,27 +49,6 @@ import { SideTabs } from "./side-tabs";
  * URL and shared between visitors, and a tag would only make it easier to serve one
  * person's stays to the next.
  */
-type Scope = { title: string; empty: string; lead: string };
-
-const SCOPE: Record<StayParty, Scope> = {
-  [StayParty.GUEST]: {
-    title: "Your trips",
-    lead: "Every stay you have booked, and where each one stands.",
-    empty: "Nothing booked yet. The catalogue is where a stay starts.",
-  },
-  [StayParty.HOST]: {
-    title: "Hosting",
-    lead: "Every stay taken against your listings. Cancelling one is the guest's to do, not yours.",
-    empty: "Nobody has booked your listings yet — or you have none on offer.",
-  },
-};
-
-const ADMIN_SCOPE: Scope = {
-  title: "All bookings",
-  lead: "Every stay on the site and where it stands, newest first.",
-  empty: "There are no bookings at all yet.",
-};
-
 export const BookingsPage = async ({
   searchParams,
 }: PageProps<"/bookings">) => {

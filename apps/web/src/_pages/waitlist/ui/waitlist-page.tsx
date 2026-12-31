@@ -1,10 +1,5 @@
 import { HourglassIcon } from "lucide-react";
-import {
-  MAX_WAITLIST_ENTRIES,
-  Role,
-  StayParty,
-  type WaitlistDemandQuery,
-} from "@repo/contracts";
+import { Role, StayParty, type WaitlistDemandQuery } from "@repo/contracts";
 import {
   Empty,
   EmptyContent,
@@ -25,6 +20,7 @@ import {
   StalePageNotice,
 } from "#shared/ui";
 import { readDemandPage } from "../api/read-demand-page";
+import { ADMIN_SCOPE, SCOPE } from "../lib/waitlist-scope";
 import {
   readWaitlistSearch,
   sideOf,
@@ -43,28 +39,6 @@ import { SideTabs } from "./side-tabs";
  * user's two lists is drawn. The two read differently — the caller's own is answered
  * whole, the other is a keyset page — which is why each side is its own component.
  */
-type Scope = { title: string; lead: string; empty: string };
-
-const SCOPE: Record<StayParty, Scope> = {
-  [StayParty.GUEST]: {
-    title: "Your waitlist",
-    lead: `Nights somebody else holds. You get a notification when they come free, and whoever books first takes them. Up to ${String(MAX_WAITLIST_ENTRIES)} at a time.`,
-    empty:
-      "You are not waiting for any nights. Pick taken dates on a listing to join.",
-  },
-  [StayParty.HOST]: {
-    title: "Waitlist on your listings",
-    lead: "Nights guests want on your listings and could not take. Who waits stays theirs to say until they book.",
-    empty: "Nobody is waiting for nights on your listings.",
-  },
-};
-
-const ADMIN_SCOPE: Scope = {
-  title: "Every waitlist",
-  lead: "Every range waited for on the site, and who waits for it.",
-  empty: "Nobody is waiting for any nights.",
-};
-
 export const WaitlistPage = async ({
   searchParams,
 }: PageProps<"/waitlist">) => {

@@ -9,6 +9,7 @@ import {
   StalePageNotice,
 } from "#shared/ui";
 import { readNotifications } from "../api/read-notifications";
+import { NOTIFICATIONS_HEADING } from "../lib/notifications-heading";
 import { MarkAllReadButton } from "./mark-all-read-button";
 import { NotificationFeed } from "./notification-feed";
 
@@ -40,10 +41,7 @@ export const NotificationsPage = async ({
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeading
-        title="Notifications"
-        description="Booking requests, cancellations and reviews that concern you."
-      />
+      <PageHeading {...NOTIFICATIONS_HEADING} />
 
       <LiveRefresh
         on={
@@ -62,7 +60,7 @@ export const NotificationsPage = async ({
         </p>
       ) : (
         <>
-          {unread > 0 && <MarkAllReadButton />}
+          <MarkAllReadButton unread={unread} />
 
           <NotificationFeed
             page={page}
