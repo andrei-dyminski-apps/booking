@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { parseISO } from "date-fns";
 import { UsersIcon } from "lucide-react";
-import { earliestToday, Role, stayDay, weekdaySchema } from "@repo/contracts";
+import { Role, stayDay, weekdaySchema } from "@repo/contracts";
 import { Badge } from "@repo/ui/components/badge";
 import {
   Card,
@@ -17,94 +17,40 @@ import {
   sharePercent,
 } from "#entities/booking";
 import { ListingPlace } from "#entities/listing";
-import { currentUser, listingsApi } from "#shared/api";
-import {
-  availabilityTag,
-  googleMapsApiKey,
-  HOLD_SWEEP_REVALIDATE,
-  ROUTES,
-} from "#shared/config";
-import {
-  addDays,
-  formatMoney,
-  countOf,
-  orNotFound,
-  requireId,
-  WEEKDAY_NAMES,
-} from "#shared/lib";
-import { BackLink, ButtonLink, JsonLd } from "#shared/ui";
-import { readListing } from "../api/read-listing";
-import { readListingReviews } from "../api/read-listing-reviews";
-import { listingJsonLd } from "../lib/listing-json-ld";
-import { buildMonths } from "../lib/months";
+import { currentUser } from "#shared/api";
+import { googleMapsApiKey, ROUTES } from "#shared/config";
+import { formatMoney, countOf, WEEKDAY_NAMES } from "#shared/lib";
+import { BackLink, ButtonLink, LateList, NotFoundNotice } from "#shared/ui";
+import { findStay } from "../api/read-listing";
+import { buildMonths, CALENDAR_MONTHS } from "../lib/months";
+import { reviewsHistoryKey } from "../lib/reviews-history-key";
 import { AskHost, AskHostCard, AskHostSkeleton } from "./ask-host";
 import { AvailabilityCalendar } from "./availability-calendar";
 import { BookingForm } from "./booking-form";
 import { ListingArea } from "./listing-area";
 import { ListingGallery } from "./listing-gallery";
-import { ListingReviews } from "./listing-reviews";
-
-/**
- * Three months is what the calendar draws, and the window has to reach the end of the
- * third one from whichever day of the first it starts on. The widest run of three
- * consecutive months is 92 days (Jul + Aug + Sep), and starting later in the month only
- * pushes the window further out, so 92 covers every case — the days before today that it
- * leaves out are drawn as past rather than as free.
- *
- * The API caps the width of a window it will answer about, and this is well inside it.
- */
-const CALENDAR_MONTHS = 3;
-const CALENDAR_DAYS = 92;
-
-/**
- * The window is asked for before the listing is read, so before its today is known — it
- * opens at the earliest today of any zone and runs two days past the calendar, since the
- * listing's today is between a day behind UTC and a day ahead of it. Every night the
- * calendar draws is inside it, whichever zone the listing is in.
- */
-const WINDOW_DAYS = CALENDAR_DAYS + 2;
-
-/** How many reviews the listing's screen draws under the summary of all of them. */
-const REVIEWS_SHOWN = 10;
+import {
+  ListingReviewsSection,
+  ListingReviewsSkeleton,
+} from "./listing-reviews-section";
 
 export const ListingPage = async ({ params }: PageProps<"/listings/[id]">) => {
-  const id = requireId((await params).id);
-  const from = earliestToday();
+  const { id } = await params;
+
   const now = new Date().toISOString();
 
-  // Both listing reads are public, cached under their own URL and tagged separately,
-  // because the writes that change them are different: editing a listing does not change
-  // who has booked it, and booking it does not touch the row. The availability carries a
-  // lifetime as well — a hold lapses on a timer rather than on a mutation.
-  //
-  // The session is asked for beside them rather than after them: it is the third request
-  // this page makes and none of the three needs an answer from the other two, so waiting
-  // for the row before asking who is reading it was a round trip spent on nothing. It
-  // stays outside the cached pair, and it must — a session attached to a cached request
-  // would be handed to whoever asks for the same URL next.
-  //
-  // The reviews are the third public read, tagged on their own for the same reason, and
-  // they sit outside `orNotFound`: a failure of theirs is drawn as a notice in their
-  // place rather than taking the page down — see `readListingReviews`.
-  const [[listing, availability], reviews, viewer] = await Promise.all([
-    orNotFound(
-      Promise.all([
-        readListing(id),
-        listingsApi.availability(
-          id,
-          { from, to: addDays(from, WINDOW_DAYS) },
-          {
-            next: {
-              revalidate: HOLD_SWEEP_REVALIDATE,
-              tags: [availabilityTag(id)],
-            },
-          },
-        ),
-      ]),
-    ),
-    readListingReviews(id, REVIEWS_SHOWN),
-    currentUser(),
-  ]);
+  // The session is asked for beside the listing rather than after it: neither needs an
+  // answer from the other, so waiting for the row before asking who is reading it was a
+  // round trip spent on nothing. The reviews are not waited for here:
+  // `ListingReviewsSection` reads them behind a boundary of its own.
+  const [found, viewer] = await Promise.all([findStay(id), currentUser()]);
+
+  // Drawn here rather than through `notFound()`, so the document carries it: see `orNull`.
+  // A retired listing ends here as well: `GET /listings/:id` refuses it to everybody, its
+  // owner included, because the read is public and cached by URL.
+  if (found === null) return <NotFoundNotice />;
+
+  const { listing, availability } = found;
 
   // The first night this listing still sells: its own today, not the UTC one — a night
   // already over where it is, or tonight there while UTC is on tomorrow. The calendar draws
@@ -126,8 +72,6 @@ export const ListingPage = async ({ params }: PageProps<"/listings/[id]">) => {
 
   return (
     <div className="flex flex-col gap-8">
-      <JsonLd data={listingJsonLd(listing, reviews?.summary ?? null)} />
-
       <div className="flex flex-col gap-4">
         <BackLink href={ROUTES.catalogue}>All stays</BackLink>
 
@@ -312,11 +256,14 @@ export const ListingPage = async ({ params }: PageProps<"/listings/[id]">) => {
 
         <Separator />
 
-        <ListingReviews
-          listingId={listing.id}
-          page={reviews}
-          moderating={viewer?.role === Role.ADMIN}
-        />
+        <LateList historyKey={reviewsHistoryKey(listing.id)}>
+          <Suspense fallback={<ListingReviewsSkeleton />}>
+            <ListingReviewsSection
+              listing={listing}
+              moderating={viewer?.role === Role.ADMIN}
+            />
+          </Suspense>
+        </LateList>
       </div>
     </div>
   );

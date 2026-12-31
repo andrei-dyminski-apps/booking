@@ -3,6 +3,7 @@
 import type { ReviewPage } from "@repo/contracts";
 import { ReviewFeed, ReviewSummary } from "#entities/review";
 import { DeleteReviewButton } from "#features/delete-review";
+import { reviewsHistoryKey } from "../lib/reviews-history-key";
 
 /** The first batch and summary arrive with the listing. Guests can read older reviews here. */
 export const ListingReviews = ({
@@ -30,7 +31,7 @@ export const ListingReviews = ({
 
       <ReviewFeed
         subject={{ kind: "listing", id: listingId }}
-        historyKey={`listing-reviews:${listingId}`}
+        historyKey={reviewsHistoryKey(listingId)}
         page={page}
         className="flex flex-col gap-3"
         action={

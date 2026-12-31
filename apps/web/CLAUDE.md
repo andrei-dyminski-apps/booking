@@ -1192,9 +1192,10 @@ penalises, and that drift is what a shared schema exists to prevent.
   address the page redirects away from is never rendered and needs no rule. The listing's
   (`api/listing-metadata.ts`) states the title, the description cut to a result's length
   (`lib/description-summary.ts`, counted in the characters a reader sees and cut at the
-  last word that fits whole) and the shared link off the row — through `readListing`,
-  the read the page makes, so the second ask is the Data Cache's answer and a missing
-  listing is the route's 404 here too. The home page and `/readme` name themselves as the
+  last word that fits whole) and the shared link off the row — through `findStay`,
+  the page's own answer, shared within the render, so the two never disagree on whether
+  there is such a listing; a missing
+  listing is `noindex`, since the page draws it under a 200 (see "Waiting, and failing"). The home page and `/readme` name themselves as the
   canonical in a static `metadata`, so a query on either is not another page. The sign-in
   and sign-up forms are `noindex, follow` in a static `metadata`: a form is not content, and
   every `?next=` is another address of it.
@@ -1797,7 +1798,31 @@ the confirmation being hit by the hand that was already moving.
 
 ## Waiting, and failing
 
-- **A route that reads the API has a `loading.tsx`**, and it is a one-line re-export like
+- **The catalogue and a listing have no `loading.tsx`.** Their reads are cached and public,
+  so the page is nearly always ready, and a skeleton only hid it: React sends a boundary
+  this large after its fallback even when it is complete, and once the fallback has been
+  painted it holds the content back for up to 300 ms. Do not put one directly in
+  `app/listings` either — it wraps `/listings/[id]` too.
+- **A page with no boundary above it does not call `notFound()` for a missing row.** Next.js
+  throws the rendered document away and sends an empty body, blank until the scripts have
+  loaded. A listing's page draws `NotFoundNotice` itself (`orNull`, `isRecordId`), and its
+  metadata and shared picture answer a missing row without throwing (`findStay`, `findListing`): a
+  `notFound()` from either does the same to the document. The status is a 200, which is why
+  the metadata says `noindex`. A failure of the API still throws, blank body and all: under a
+  200 a crawler would index the error, and monitoring would not see it.
+- **A listing's reviews wait behind a boundary of their own** (`ListingReviewsSection`), with
+  the JSON-LD that states their rating: they are at the foot of the screen, and a slow read
+  of theirs must not hold the document back. A list that restores its scroll and arrives
+  after its page goes inside `LateList`, which mounts with the page: once the visitor has
+  pressed, typed or scrolled, the window is left where they have it, and their position is
+  saved even if they leave before the list has arrived.
+- **A navigation is drawn by one bar for the whole site**, `NavigationBar` in the shell. It
+  listens to the router's announcement (`ROUTER_TRANSITION_START`), so a link or a
+  `router.push` needs nothing of its own. It is pending until the page arrives, or its
+  skeleton where the route has one, and starts after 150 ms. With no skeleton the address
+  is still the old page's until then, so a control that reads `window.location` asks
+  `useNavigation` whether the visitor is already leaving, as `FindStayLink` does.
+- **Every other route that reads the API has a `loading.tsx`**, and it is a one-line re-export like
   every other file in `app/`: the skeleton itself is a component of the page's own slice.
   What it draws is the shape of the screen it precedes, so nothing jumps when the answer
   arrives. Where several screens are made of one feature, the feature draws the wait of
@@ -1822,8 +1847,9 @@ the confirmation being hit by the hand that was already moving.
   grows below a finished skeleton moves nothing already drawn; one that pushes a drawn
   button down is the jump the skeleton exists to prevent.
 - **`not-found.tsx` is reached far more often than by a mistyped URL.** Every id that
-  cannot name a row arrives there (`requireId`, `orNotFound`), so does a retired listing,
-  and so does a user's section opened by an admin.
+  cannot name a row arrives there (`requireId`, `orNotFound`), and so does a user's section
+  opened by an admin. Its screen is `NotFoundNotice`, which a missing or retired listing
+  draws too.
 - **Two error boundaries, because they catch different things.** `error.tsx` catches what
   a page throws; it cannot catch what the layout above it throws, and this shell reads the
   session before it renders anything — so an API that cannot be reached at all fails
@@ -1847,7 +1873,7 @@ rather than in `src/shared`.
 component that knows this application's `FieldErrors`, or one whose whole job is to
 navigate with `useRouter`. The test is the dependency, not the size — anything that would
 have to import from `#shared/*` or from `next/*` is not a primitive and does not go into
-the package. Thirty are exported from there: `PageHeading` — the title and the line
+the package. Thirty-two are exported from there: `PageHeading` — the title and the line
 under it at the top of a list screen —, `BackLink` — the ghost arrow link above a detail
 screen's heading, back to the list it was opened from —, `ButtonLink` — a `<Link>`
 wearing the button classes, the one spelling of "a link that looks like a button" (see
@@ -1868,6 +1894,8 @@ that a pending map write yields to — instead of their `router.push`. `DateRang
 `NightCount` draw a range of days and the nights it spans — on the stay's page and card,
 the waitlist's card and the admin's stuck stays and bounced refunds.
 `JsonLd` writes a page's structured data (see "Metadata and structured data").
+`NotFoundNotice` is the screen of an address with nothing behind it. `LateList` goes around
+the boundary of a list that arrives after its page (see "Waiting, and failing").
 `CountryPicker` is the searchable country box of the listing form, the listing filters and
 the payout form, over the names `countryOptions` (`shared/lib`) builds on the server.
 `ToolbarHeightScript` is rendered once, by the root layout. `StickyToolbar` publishes its height as
@@ -1885,9 +1913,7 @@ middle of the toolbar, and a height taken there was the catalogue's layout shift
 PageSpeed runs of five. It takes the nonce as a prop and
 awaits nothing: a component that read `headers()` itself held its page back from the first
 flush of the stream, so the skeleton was painted first and a phone's largest paint came
-seconds later in PageSpeed. For the same shift's other half the
-catalogue's skeleton draws the map's box from `lg`, which keeps it taller than the window, so the
-footer and the scrollbar do not change when the answer arrives. One more is internal and
+seconds later in PageSpeed. One more is internal and
 not exported: `CharacterCount`, the room left in a bounded `FormField`. A component only one screen uses stays in that screen's slice, exactly as
 "pages first" says.
 
