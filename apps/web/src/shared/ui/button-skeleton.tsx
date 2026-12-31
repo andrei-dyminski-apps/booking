@@ -20,10 +20,10 @@ export const ButtonSkeleton = ({
     aria-hidden
     className={cn(
       buttonVariants({ variant: "ghost", size }),
-      "pointer-events-none bg-muted text-transparent",
+      "pointer-events-none bg-muted *:invisible",
     )}
   >
     {icon}
-    {skeletonWords(children)}
+    <span>{skeletonWords(children)}</span>
   </Skeleton>
 );

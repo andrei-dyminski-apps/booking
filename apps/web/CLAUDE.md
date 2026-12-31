@@ -1780,7 +1780,7 @@ the confirmation being hit by the hand that was already moving.
   every screen, and the frame of each is a title and a line handed to it.
 - **Words known before the answer are drawn over themselves.** A heading, a tab or a button
   waits as `PageHeadingSkeleton`, `TextSkeleton` or `ButtonSkeleton`: its own letters,
-  transparent, so it wraps where the page does in any font. They are drawn out of order
+  hidden, so it wraps where the page does in any font. They are drawn out of order
   (`skeletonWords`): a `loading.tsx` is sent before the page has checked the role, and the
   words of an admin's screen must not reach a guest. The words are a constant
   in the slice's `lib` (`messages-heading.ts`), read by the page and by the skeleton. The
