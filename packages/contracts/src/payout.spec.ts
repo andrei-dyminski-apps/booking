@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DisputeStatus } from "./booking.js";
-import { cents } from "./money.js";
+import { cents } from "./cents.js";
 import { hostShare, owedToHost, payoutDueAt } from "./payout.js";
 
 describe("hostShare", () => {

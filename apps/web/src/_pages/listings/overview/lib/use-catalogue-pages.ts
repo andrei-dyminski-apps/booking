@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Listing, ListingPage, ListingQuery } from "@repo/contracts";
-import { REQUEST_TIMEOUT_MS, ROUTER_TRANSITION_START } from "#shared/config";
+import { ROUTER_TRANSITION_START } from "#shared/config";
+import { loadInTime } from "#shared/lib";
 import {
   holdSnapshot,
   readSnapshot,
@@ -27,25 +28,6 @@ function historyState(): Record<string, unknown> {
 
 // Loaded with the first page to read rather than with the catalogue: see `more-stays.ts`.
 const loadMoreStays = () => import("../api/more-stays");
-
-/**
- * The browser puts no deadline of ours on a chunk, so a stalled connection would hold the
- * button on "Loading…". A chunk that arrives later still serves the next press.
- */
-async function loadMoreStaysInTime() {
-  let timer: number | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = window.setTimeout(() => {
-      reject(new Error("The chunk of more stays did not load in time"));
-    }, REQUEST_TIMEOUT_MS);
-  });
-
-  try {
-    return await Promise.race([loadMoreStays(), deadline]);
-  } finally {
-    window.clearTimeout(timer);
-  }
-}
 
 export function useCataloguePages(
   href: string,
@@ -189,7 +171,7 @@ export function useCataloguePages(
     setPages({ ...pages, status: "loading", added: 0 });
 
     try {
-      const { readMoreStays } = await loadMoreStaysInTime();
+      const { readMoreStays } = await loadInTime(loadMoreStays);
       if (controller.signal.aborted) return;
 
       const holding = extra === null ? held.current : null;

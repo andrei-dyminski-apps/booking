@@ -18,7 +18,8 @@ import {
   type UseFormReturn,
 } from "react-hook-form";
 import type { ZodType } from "zod";
-import { NO_FORM_ERRORS, type FormErrors } from "./form-errors/form-errors";
+import type { DeferredSchema } from "./defer-schema";
+import { NO_FORM_ERRORS, type FormErrors } from "../form-errors/form-errors";
 
 /**
  * A form that validates in the browser against the contract and submits to a Server
@@ -63,9 +64,12 @@ export function useActionForm<
    * The contract schema. The action validates against the same one. A form whose boxes hold
    * something else than the contract — a price typed in the currency, sent in cents — hands
    * a schema that converts and then pipes into the contract's (`Output`), so every rule and
-   * every word is still the contract's.
+   * every word is still the contract's. A form on a page most visitors only read hands a
+   * `deferSchema` and puts its `preload` on the `<form>`: a box left waits for the schema,
+   * and a form sent before it is here goes to the action unchecked, whose refusals land
+   * under the same boxes.
    */
-  schema: ZodType<Output, Values>;
+  schema: ZodType<Output, Values> | DeferredSchema<Output, Values>;
   /**
    * Every box of the form, and nothing else: these keys are also what tells a message the
    * server sent back apart from one about a field this form does not draw.
@@ -94,8 +98,24 @@ export function useActionForm<
   /** What the whole form was refused for, when it was not one field's fault. */
   message: string | null;
 } {
+  // Whether the check under way is the submit's own — see `resolver`.
+  const sending = useRef(false);
+
   const form = useForm<Values, unknown, Output>({
-    resolver: zodResolver(schema),
+    resolver: async (values, context, options) => {
+      if (!("load" in schema)) {
+        return zodResolver(schema)(values, context, options);
+      }
+
+      // A download that failed leaves the box unjudged until the next one asks again.
+      const loading = schema.load().catch(() => null);
+      // A press never waits for it: the action parses by the same schema.
+      const ready = sending.current ? schema.loaded() : await loading;
+
+      return ready === null
+        ? { values: schema.unchecked(values), errors: {} }
+        : zodResolver(ready)(values, context, options);
+    },
     // What the form holds, which is not the same as what it draws: the bound values go in
     // so the schema has the whole payload to judge, and only `defaultValues` goes into
     // `fields` below.
@@ -211,15 +231,25 @@ export function useActionForm<
     }
   }, [errors, fields, getValues, setError]);
 
+  // `handleSubmit` calls back after an awaited validation, outside the event's own
+  // transition, so the dispatch opens one itself — without it `pending` never turns on.
+  const send = form.handleSubmit((values) => {
+    startTransition(() => {
+      dispatch(values);
+    });
+  });
+
   return {
     form,
-    // `handleSubmit` calls back after an awaited validation, outside the event's own
-    // transition, so the dispatch opens one itself — without it `pending` never turns on.
-    submit: form.handleSubmit((values) => {
-      startTransition(() => {
-        dispatch(values);
-      });
-    }),
+    submit: async (event) => {
+      sending.current = true;
+
+      try {
+        await send(event);
+      } finally {
+        sending.current = false;
+      }
+    },
     pending,
     message: errors.message,
   };

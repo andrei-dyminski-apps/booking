@@ -2,7 +2,6 @@ import {
   BASIS_POINTS,
   CANCELLATION_TERMS,
   CancellationPolicy,
-  cancellationPolicySchema,
   GRACE_MIN_LEAD_HOURS,
   GRACE_PERIOD_HOURS,
   type CancellationPolicy as PolicyName,
@@ -22,7 +21,7 @@ export const CANCELLATION_POLICY_LABELS: Record<PolicyName, string> = {
   [CancellationPolicy.NON_REFUNDABLE]: "Non-refundable",
 };
 
-export const cancellationPolicyOptions = cancellationPolicySchema.options.map(
+export const cancellationPolicyOptions = Object.values(CancellationPolicy).map(
   (value) => ({ value, label: CANCELLATION_POLICY_LABELS[value] }),
 );
 

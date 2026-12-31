@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ActorKind } from "./enums.js";
-import { checkInInstant } from "./check-in.js";
+import { checkInInstant } from "./check-in-moment.js";
+import type { CancellationPolicy } from "./enums.js";
+import { cents } from "./cents.js";
 import {
   cancellerOf,
   isCancellableOn,
@@ -8,8 +10,6 @@ import {
   refundQuote,
   refundSchedule,
 } from "./refund.js";
-import type { CancellationPolicy } from "./cancellation-policy.js";
-import { cents } from "./money.js";
 
 const from = "2030-10-14";
 

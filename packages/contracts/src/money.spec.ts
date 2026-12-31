@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cents, centsSchema, shareOf, subtractCents } from "./money.js";
+import { centsSchema } from "./money.js";
+import { cents, shareOf, subtractCents } from "./cents.js";
 
 describe("cents", () => {
   it("refuses a fraction rather than rounding it", () => {

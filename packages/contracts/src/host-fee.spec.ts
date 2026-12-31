@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hostCancellationFee, stillOwed } from "./host-fee.js";
-import { cents } from "./money.js";
+import { cents } from "./cents.js";
 
 const from = "2030-10-14";
 const confirmed = {

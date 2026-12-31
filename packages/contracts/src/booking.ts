@@ -1,36 +1,20 @@
 import { z } from "zod";
 import { cancellationPolicySchema } from "./cancellation-policy.js";
+import { checkInTimeSchema, storedTimeZoneSchema } from "./check-in.js";
 import {
   CHECK_IN_DAY_PAST,
-  checkInTimeSchema,
   isCheckInDayPast,
-  storedTimeZoneSchema,
   type CheckIn,
-} from "./check-in.js";
+} from "./check-in-moment.js";
 import { dayMessage, earliestToday, isDay } from "./day.js";
-import { ActorKind } from "./enums.js";
+import { ActorKind, BookingStatus } from "./enums.js";
 import { rule } from "./error-code.js";
 import { bookingAddressSchema, listingSummarySchema } from "./listing.js";
 import { centsSchema, currencySchema } from "./money.js";
 import { bookingRateSchema, pricedNightSchema } from "./pricing.js";
 import { blank, PAGING } from "./query.js";
 
-/**
- * The lifecycle of a stay, mirrored by the `BookingStatus` enum of the Prisma schema.
- * `PENDING_PAYMENT` is a hold — the slot is taken while the guest pays, and `expiresAt`
- * is when the hold lapses. `CONFIRMED` is a paid stay (phase 6). `CANCELLED` and
- * `EXPIRED` are terminal and free the slot: only the first two are "active", which is the
- * set the overlap rule and the database `EXCLUDE` constraint act on.
- */
-export const bookingStatusSchema = z.enum([
-  "PENDING_PAYMENT",
-  "CONFIRMED",
-  "CANCELLED",
-  "EXPIRED",
-]);
-
-/** The four names as a runtime value, the way `Role` is derived from `roleSchema`. */
-export const BookingStatus = bookingStatusSchema.enum;
+export const bookingStatusSchema = z.enum(BookingStatus);
 
 /**
  * A dispute of a stay's payment with the guest's bank, mirrored by the `DisputeStatus` enum
@@ -460,7 +444,6 @@ export const bookingPageSchema = z.object({
 });
 
 export type StayParty = z.infer<typeof stayPartySchema>;
-export type BookingStatus = z.infer<typeof bookingStatusSchema>;
 export type DisputeStatus = z.infer<typeof disputeStatusSchema>;
 export type CancelBookingInput = z.infer<typeof cancelBookingSchema>;
 export type BookingSort = z.infer<typeof bookingSortSchema>;

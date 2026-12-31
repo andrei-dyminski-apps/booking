@@ -1,21 +1,21 @@
 import { tz } from "@date-fns/tz";
 import { addHours, isAfter, isBefore, min, parseISO, subHours } from "date-fns";
-import { ActorKind, Role } from "./enums.js";
-import { BookingStatus, type Booking } from "./booking.js";
-import { checkInInstant } from "./check-in.js";
+import { ActorKind, Role, BookingStatus } from "./enums.js";
+import type { Booking } from "./booking.js";
+import { checkInInstant } from "./check-in-moment.js";
 import {
   CANCELLATION_TERMS,
   GRACE_MIN_LEAD_HOURS,
   GRACE_PERIOD_HOURS,
-} from "./cancellation-policy.js";
+} from "./cancellation-terms.js";
 import {
   BASIS_POINTS,
   minCents,
   NO_CENTS,
   shareOf,
   subtractCents,
-  type Cents,
-} from "./money.js";
+} from "./cents.js";
+import type { Cents } from "./money.js";
 
 /**
  * Here for the reason `nightlyPrice` is: the API refunds by it and the booking page states

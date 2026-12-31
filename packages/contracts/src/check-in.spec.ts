@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { timeZoneSchema } from "./check-in.js";
 import {
   checkInDayEnd,
   checkInInstant,
   isCheckInDayPast,
-  timeZoneSchema,
-} from "./check-in.js";
+} from "./check-in-moment.js";
 import { withoutZone } from "./testing/without-zone.js";
 
 describe("timeZoneSchema", () => {

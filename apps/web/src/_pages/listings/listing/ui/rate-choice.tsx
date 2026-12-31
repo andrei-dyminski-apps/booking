@@ -9,7 +9,6 @@ import {
 } from "react-hook-form";
 import {
   BookingRate,
-  bookingRateSchema,
   chargeRefusal,
   type BookedRange,
   type CreateBookingInput,
@@ -76,9 +75,11 @@ export const RateChoice = ({
         aria-labelledby={`${id}-label`}
         value={chosen}
         onValueChange={(picked) => {
-          const rate = bookingRateSchema.safeParse(picked);
+          const rate = Object.values(BookingRate).find(
+            (offered) => offered === picked,
+          );
 
-          if (rate.success) onChange(rate.data);
+          if (rate !== undefined) onChange(rate);
         }}
         className="sm:grid-cols-2"
       >

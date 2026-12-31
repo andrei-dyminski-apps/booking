@@ -561,7 +561,7 @@ loses Stripe's processing fee on every full refund and the guest loses their pla
 - [x] `listingSchema` gains `timeZone` (an IANA name or `UTC`, never an offset, checked
       through `Intl` — `timeZoneSchema`) and `checkInTime` (`HH:mm`), both optional on a save
       (`UTC` / `15:00` for a new listing) and frozen onto the booking under the policy's lock;
-      `checkInInstant` (`check-in.ts`) is `from` at `checkInTime` in `timeZone`. Every refund
+      `checkInInstant` (`check-in-moment.ts`) is `from` at `checkInTime` in `timeZone`. Every refund
       window, the fee's tiers, `isCancellableOn` (the instant, not the UTC day — and never a
       stay ended early) and `payoutDueAt` follow from it; the payout sweep cuts by the
       moment itself, stored as `bookings.check_in_at` when the hold is taken. A zone is
