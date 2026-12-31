@@ -27,7 +27,7 @@ export const MarkAllReadButton = ({ unread }: { unread: number }) => {
         variant="outline"
         size="sm"
         loading={pending}
-        disabled={unread === 0}
+        disabled={pending || unread === 0}
       >
         {MARK_ALL_READ_LABEL}
       </Button>
