@@ -27,11 +27,12 @@ export const PHOTO_CONTENT_TYPES = [
 export type PhotoContentType = (typeof PHOTO_CONTENT_TYPES)[number];
 
 /**
- * What a visitor is served: every photo in these widths, each in both formats. The widest
- * is for a photo filling a retina laptop's screen. A photo narrower than a width is served
- * as wide as it is under that width's name.
+ * What a visitor is served: every photo in these widths, each in both formats. 672 is a card
+ * across a phone's window at up to 1.75 pixels to one, the phone PageSpeed measures with, and
+ * about half the bytes of 960; the widest is for a photo filling a retina laptop's screen. A
+ * photo narrower than a width is served as wide as it is under that width's name.
  */
-export const PHOTO_WIDTHS = [480, 960, 1600, 2880] as const;
+export const PHOTO_WIDTHS = [480, 672, 960, 1600, 2880] as const;
 export const PHOTO_FORMATS = ["avif", "webp"] as const;
 
 export type PhotoWidth = (typeof PHOTO_WIDTHS)[number];

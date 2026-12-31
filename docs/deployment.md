@@ -145,13 +145,13 @@ Turning photos on takes three steps after a release that has them:
 
 ### A release that adds a photo width
 
-A photo's files are made once, from an original that is then deleted, so a width added to `PHOTO_WIDTHS` is missing for every photo already prepared, and such a photo shows as broken wherever a browser picks that width. The release that adds 2880 is the first of that kind. Since the deployment holds demo data only, the photos are replaced rather than converted:
+A photo's files are made once, from an original that is then deleted, so a width added to `PHOTO_WIDTHS` is missing for every photo already prepared, and such a photo shows as broken wherever a browser picks that width. The releases that add 2880 and 672 are of that kind. Since the deployment holds demo data only, the photos are replaced rather than converted:
 
 1. From the release's checkout, run `pnpm photos:seed <folder>` as in step 3 above. It may be done before the deploy. It skips the pictures the bucket's `photos/seed-index.json` names: the release that adds 2880 changes every picture of the demo, so all of them are put, but a width added over the same pictures needs that file deleted from the bucket first.
-2. Deploy the release.
+2. Deploy the release, the API before the frontend where it matters: the previous API refuses the new width by name, even with the file in the bucket. A merge into `main` starts both deployments at once, so if Vercel finishes first, photos are broken where the new width is picked until Railway's is up; no cache keeps the refusal, so it passes by itself.
 3. Run `pnpm db:seed:railway` (below). It deletes every listing with its photos, visitors' uploads included, and writes rows for the new pictures.
 
-Between steps 2 and 3 the old photos are broken on wide and retina screens. A local bucket and database need steps 1 and 3 too, the last as `pnpm db:seed`.
+The release that adds 672 keeps the demo's pictures, so with `photos/seed-index.json` deleted and step 1 done before the deploy the demo has the new width as soon as the new API is up; step 3 is then for the photos visitors uploaded alone. Without step 1 first, the old photos are broken where the new width is picked: 2880 on wide and retina screens, 672 on phones and in narrow columns. A local bucket and database need steps 1 and 3 too, the last as `pnpm db:seed`.
 
 ### Seeding the deployed database
 

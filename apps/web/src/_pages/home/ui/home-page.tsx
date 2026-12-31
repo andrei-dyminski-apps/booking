@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ArrowRightIcon, ExternalLinkIcon } from "lucide-react";
 import { ActorKind } from "@repo/contracts";
@@ -17,6 +18,14 @@ import { singleParam } from "#shared/lib";
 import { ButtonLink } from "#shared/ui";
 import { LatestListings, LatestListingsSkeleton } from "./latest-listings";
 import { RetireDevicePush } from "./retire-device-push";
+
+/**
+ * The address without its query: a campaign's tag or the notice of a deleted account is
+ * the same page. The title and the description are the layout's own.
+ */
+export const metadata: Metadata = {
+  alternates: { canonical: ROUTES.home },
+};
 
 export const HomePage = async ({ searchParams }: PageProps<"/">) => {
   const user = await currentUser();

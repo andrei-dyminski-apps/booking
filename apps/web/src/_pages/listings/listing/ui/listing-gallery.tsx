@@ -6,7 +6,11 @@ import type { ReadyPhoto } from "@repo/contracts";
 import { Button } from "@repo/ui/components/button";
 import { Dialog } from "@repo/ui/components/dialog";
 import { cn } from "@repo/ui/lib/utils";
-import { ListingPhoto } from "#entities/listing";
+import {
+  DENSE_PHONE_SIZES,
+  ListingPhoto,
+  PHONE_COVER_SIZES,
+} from "#entities/listing";
 import { photoAlt } from "../lib/photo-alt";
 import type { PhotoCarousel } from "./photo-carousel";
 import { PhotoViewer } from "./photo-viewer";
@@ -137,11 +141,11 @@ type Cell = { className: string; sizes: string };
 
 const WHOLE: Cell = {
   className: "md:col-span-4 md:row-span-2",
-  sizes:
-    "(min-width: 80rem) calc(100vw - 19rem), (min-width: 48rem) calc(100vw - 3rem), calc(100vw - 2rem)",
+  sizes: `(min-width: 80rem) calc(100vw - 19rem), (min-width: 48rem) calc(100vw - 3rem), ${PHONE_COVER_SIZES}`,
 };
-const HALF_SIZES =
-  "(min-width: 80rem) calc((100vw - 19rem) / 2), (min-width: 48rem) calc((100vw - 3rem) / 2), 88vw";
+/** A photo of the row a phone swipes: the 88% of its `w-[88%]`. */
+const ROW_SIZES = `${DENSE_PHONE_SIZES}, calc((100vw - 2rem) * 0.88)`;
+const HALF_SIZES = `(min-width: 80rem) calc((100vw - 19rem) / 2), (min-width: 48rem) calc((100vw - 3rem) / 2), ${ROW_SIZES}`;
 const HALF: Cell = {
   className: "md:col-span-2 md:row-span-2",
   sizes: HALF_SIZES,
@@ -149,8 +153,7 @@ const HALF: Cell = {
 const HALF_ROW: Cell = { className: "md:col-span-2", sizes: HALF_SIZES };
 const QUARTER: Cell = {
   className: "",
-  sizes:
-    "(min-width: 80rem) calc((100vw - 19rem) / 4), (min-width: 48rem) calc((100vw - 3rem) / 4), 88vw",
+  sizes: `(min-width: 80rem) calc((100vw - 19rem) / 4), (min-width: 48rem) calc((100vw - 3rem) / 4), ${ROW_SIZES}`,
 };
 
 /** The cell of each photo, by how many there are to place. */

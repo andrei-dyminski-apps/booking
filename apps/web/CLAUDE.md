@@ -515,7 +515,9 @@ other browsers are following. Behind the proxy the question does not arise.
 - **Cards show covers together or not at all** (`coversOf`): one cover in the list gives every
   card the box, and a deployment without photos keeps the cards it had. Their `sizes` end in
   `PHONE_COVER_SIZES`, which understates the width on a dense phone screen so that it takes
-  the 960 file; the gallery and the viewer state theirs in full.
+  the 960 file, and the gallery's row does the same through `DENSE_PHONE_SIZES`; the viewer
+  states its own in full. The share in it is fitted to `PHOTO_WIDTHS`: a width added or changed
+  between 480 and 1600 means working it out again.
 - **The viewer of a listing's photos is a carousel, the page around it is not.** The row a
   phone swipes and the grid of a wide screen are CSS; `photo-carousel.tsx` is the one user of
   `@repo/ui/components/carousel` (Embla), and its script is asked for once the pointer or the
@@ -1179,8 +1181,10 @@ penalises, and that drift is what a shared schema exists to prevent.
   (`lib/description-summary.ts`, counted in the characters a reader sees and cut at the
   last word that fits whole) and the shared link off the row — through `readListing`,
   the read the page makes, so the second ask is the Data Cache's answer and a missing
-  listing is the route's 404 here too. The sign-in and sign-up forms are `noindex, follow` in
-  a static `metadata`: a form is not content, and every `?next=` is another address of it.
+  listing is the route's 404 here too. The home page and `/readme` name themselves as the
+  canonical in a static `metadata`, so a query on either is not another page. The sign-in
+  and sign-up forms are `noindex, follow` in a static `metadata`: a form is not content, and
+  every `?next=` is another address of it.
   None of these is a `Disallow` in `robots.txt`, which would stop a crawler from reading
   the `noindex` at all.
 - **A crawler finds the listings through the sitemap** (`_app/seo`, wired by
