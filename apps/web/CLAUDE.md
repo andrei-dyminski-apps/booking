@@ -508,7 +508,9 @@ other browsers are following. Behind the proxy the question does not arise.
   listing it was opened with. A newer `updatedAt` beside the old boxes would carry a stale
   save past `LISTING_CHANGED`.
 - **Cards show covers together or not at all** (`coversOf`): one cover in the list gives every
-  card the box, and a deployment without photos keeps the cards it had.
+  card the box, and a deployment without photos keeps the cards it had. Their `sizes` end in
+  `PHONE_COVER_SIZES`, which understates the width on a dense phone screen so that it takes
+  the 960 file; the gallery and the viewer state theirs in full.
 - **The viewer of a listing's photos is a carousel, the page around it is not.** The row a
   phone swipes and the grid of a wide screen are CSS; `photo-carousel.tsx` is the one user of
   `@repo/ui/components/carousel` (Embla), and its script is asked for once the pointer or the

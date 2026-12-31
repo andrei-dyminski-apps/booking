@@ -4,6 +4,7 @@ import {
   CatalogueCard,
   CatalogueCardSkeleton,
   coversOf,
+  PHONE_COVER_SIZES,
 } from "#entities/listing";
 import { ROUTES, SITE_NAME } from "#shared/config";
 import { ButtonLink } from "#shared/ui";
@@ -72,5 +73,4 @@ const GRID =
   "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:*:nth-3:hidden";
 
 /** The width of a card of that grid: the window less the shell's sidebar, padding and gaps. */
-const COVER_SIZES =
-  "(min-width: 80rem) calc((100vw - 21rem) / 3), (min-width: 64rem) calc((100vw - 5rem) / 3), (min-width: 40rem) calc((100vw - 4rem) / 2), calc(100vw - 2rem)";
+const COVER_SIZES = `(min-width: 80rem) calc((100vw - 21rem) / 3), (min-width: 64rem) calc((100vw - 5rem) / 3), (min-width: 40rem) calc((100vw - 4rem) / 2), ${PHONE_COVER_SIZES}`;
