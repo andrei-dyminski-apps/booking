@@ -14,7 +14,18 @@ const nextConfig = {
   reactCompiler: true,
   // `/readme` renders sections of the README and of `docs/`, bundled as their text, so the
   // deployed server reads nothing outside its own output.
-  turbopack: { rules: { "*.md": { type: "text" } } },
+  turbopack: {
+    rules: { "*.md": { type: "text" } },
+    // Next.js puts its polyfills of `Array.prototype.at`, `Object.hasOwn` and the like into
+    // every page whatever the browserslist says. The key is the request as
+    // `next/dist/client/app-globals.js` spells it, so a Next.js upgrade that moves the file
+    // brings the polyfills back without failing the build.
+    resolveAlias: {
+      "../build/polyfills/polyfill-module": {
+        browser: "./polyfill-module.ts",
+      },
+    },
+  },
   // `next start` keeps the Data Cache in `.next/cache` across restarts, so a server started
   // on another database would serve the reads an earlier one cached — the browser suite's
   // stack reseeds on every run. With this set the fetches' cache lives in the process alone:
@@ -60,6 +71,7 @@ export default process.env.NEXT_PUBLIC_SENTRY_DSN
         // client tracing switch and tree-shaking loader only to the browser SDK.
         env: { _sentryTracing: "false" },
         turbopack: {
+          ...nextConfig.turbopack,
           rules: {
             ...nextConfig.turbopack?.rules,
             "**/node_modules/**/@sentry/*/build/**/esm/**/*.js": {
