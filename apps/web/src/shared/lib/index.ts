@@ -33,6 +33,8 @@ export {
   type Crumb,
   type JsonLdNode,
 } from "./json-ld/structured-data";
+export { deferSchema } from "./action-form/defer-schema";
+export { loadInTime } from "./pagination/load-in-time";
 export { lookupOptionText } from "./filter-labels/lookup-option";
 export { shortId } from "./filter-labels/short-id";
 export {
@@ -49,7 +51,7 @@ export {
   searchParamsHref,
   singleParam,
 } from "./pagination/search-params";
-export { useActionForm } from "./use-action-form";
+export { useActionForm } from "./action-form/use-action-form";
 export { useLatestCount } from "./server-events/use-latest-count";
 export { useRefreshOnEvents } from "./server-events/use-refresh-on-events";
 export { useServerEvents } from "./server-events/use-server-events";

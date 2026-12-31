@@ -1,17 +1,18 @@
 "use client";
 
 import type { ReactNode } from "react";
-import {
-  reviewPageSchema,
-  type Review,
-  type ReviewPage,
-} from "@repo/contracts";
-import { reviewsApi } from "#shared/api";
-import { useCursorFeed } from "#shared/lib";
+import type { Review, ReviewPage } from "@repo/contracts";
+import { loadInTime, useCursorFeed } from "#shared/lib";
 import { LoadMore } from "#shared/ui";
+import type { ReviewSubject } from "../api/older-reviews";
 import { ReviewCard } from "./review-card";
 
-const tailSchema = reviewPageSchema.pick({ items: true, nextCursor: true });
+let olderReviews: typeof import("../api/older-reviews") | null = null;
+
+// Loaded with the first batch to read rather than with the page: see `older-reviews.ts`.
+async function loadOlderReviews() {
+  return (olderReviews ??= await import("../api/older-reviews"));
+}
 
 export const ReviewFeed = ({
   subject,
@@ -20,25 +21,23 @@ export const ReviewFeed = ({
   className,
   action,
 }: {
-  subject: { kind: "listing" | "guest"; id: string };
+  subject: ReviewSubject;
   page: ReviewPage;
   historyKey: string;
   className: string;
   action?: (review: Review, remove: () => void) => ReactNode;
 }) => {
-  const load =
-    subject.kind === "listing" ? reviewsApi.ofListing : reviewsApi.ofGuest;
   const feed = useCursorFeed({
     key: historyKey,
     first: page,
-    read: (cursor, signal) =>
-      load(
-        subject.id,
-        { sort: "newest", limit: 20, cursor },
-        { cache: "no-store" },
-        signal,
-      ),
-    parse: (snapshot) => tailSchema.safeParse(snapshot).data,
+    read: async (cursor, signal) => {
+      const { readOlderReviews } = await loadInTime(loadOlderReviews);
+
+      return readOlderReviews(subject, cursor, signal);
+    },
+    // Saved batches live in this document's memory (`useListHistory`), so the module that
+    // read them is here already whenever there are any.
+    parse: (snapshot) => olderReviews?.parseSavedReviews(snapshot),
   });
 
   return (

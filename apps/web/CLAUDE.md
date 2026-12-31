@@ -204,7 +204,13 @@ is the wrong shape for a list that keeps growing.
   schema-free modules of `@repo/contracts`, the transport's two errors are apart from it
   (`shared/api/errors.ts`), because the form helpers of `shared/lib` tell them apart by
   class, and "Show more stays" imports the transport and the page's schema when it has a
-  page to read (`more-stays.ts`). The `#shared/*` barrels cost nothing there — Turbopack drops what a
+  page to read (`more-stays.ts`). So does a listing's page (signed in, the header's
+  notifications still bring zod, as on every page): the rules
+  its forms quote a stay by are schema-free modules of `@repo/contracts` (`stay-price.ts`,
+  `cancellation-terms.ts`, `check-in-moment.ts`, `cents.ts`), the bounds it draws are in
+  `limits.ts`, "Show more reviews" imports what reads a batch (`older-reviews.ts`), and the
+  booking form and the question to the host hand `useActionForm` a `deferSchema`
+  (`model/form-schemas.ts`). The `#shared/*` barrels cost nothing there — Turbopack drops what a
   page does not use, and measured, the first load of `/` came out byte for byte the same
   as with each file imported directly. A new import into the shell is checked with a
   production build and the scripts Chrome requests for `/`.
@@ -762,7 +768,7 @@ JavaScript never arrived.
 - **Every other form validates in the browser first** — registration, the listing form both
   dashboard screens run, the booking form. They are `react-hook-form` over the same
   contract schema the action parses, tied together by `useActionForm`
-  (`shared/lib/use-action-form.ts`), and they submit through `onSubmit` rather than
+  (`shared/lib/action-form/use-action-form.ts`), and they submit through `onSubmit` rather than
   `action`, so the values travel as an object rather than as `FormData`. That is the trade,
   taken deliberately: a password policy stated a round trip after the fact is stated in the
   wrong place, and none of these screens is reachable by somebody who could not run the
@@ -794,6 +800,13 @@ What `useActionForm` ties together, and what each third of it owns:
   reachable by anything that can spell its id, so the browser's parse is a convenience and
   never the check. Nothing is validated in a component: a rule that is not in the contract
   does not exist.
+- **A form on a page most visitors only read defers its schema** (`deferSchema`,
+  `shared/lib/action-form/defer-schema.ts`): it is downloaded when the focus first enters
+  the form (`onFocus={schema.preload}` on the `<form>`), and a box left is judged once it is
+  here. A press never waits for it. Sent before the schema has loaded, or when it could not
+  be, the form goes to the action unchecked, and the action's refusals land under the same
+  boxes in the same words. Only a schema that converts nothing can be deferred, and its
+  import goes in a module of its own, so the chunk holds those schemas.
 - **A box is judged when it is left, and re-judged on every keystroke after that**
   (`mode: "onBlur"`, `reValidateMode: "onChange"`). Refusing a password at its first
   character is a message that stays wrong for as long as it takes to type a right one;

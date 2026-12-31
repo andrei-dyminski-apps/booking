@@ -1,8 +1,8 @@
 /**
  * Which time zones a listing may be in, and how each runtime spells them. Apart from the
- * conversions in `check-in.ts` because the browser needs it without them: the shell of
- * `apps/web` checks the reader's own zone on every page, and that file brings zod and
- * date-fns along with its schemas and conversions. This one imports nothing.
+ * conversions in `check-in-moment.ts` and the schemas in `check-in.ts` because the browser
+ * needs it without them: the shell of `apps/web` checks the reader's own zone on every page,
+ * and those files bring date-fns and zod along. This one imports nothing.
  */
 
 /**

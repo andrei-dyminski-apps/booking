@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import {
   BookingRate,
-  createBookingSchemaIn,
   type BookedRange,
   type CancellationPolicy,
   type CreateBookingInput,
@@ -15,7 +14,7 @@ import {
   FieldGroup,
 } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
-import { isDay, useActionForm } from "#shared/lib";
+import { deferSchema, isDay, useActionForm } from "#shared/lib";
 import { FormField } from "#shared/ui";
 import { createBookingAction } from "../api/create-booking-action";
 import { joinWaitlistAction } from "../api/join-waitlist-action";
@@ -92,7 +91,15 @@ export const BookingForm = ({
 }) => {
   const [refused, setRefused] = useState<BookedRange | null>(null);
   const { timeZone } = checkIn;
-  const schema = useMemo(() => createBookingSchemaIn({ timeZone }), [timeZone]);
+  const schema = useMemo(
+    () =>
+      deferSchema(async () => {
+        const { createBookingSchemaIn } = await import("../model/form-schemas");
+
+        return createBookingSchemaIn({ timeZone });
+      }),
+    [timeZone],
+  );
   const { form, submit, pending, message } = useActionForm<CreateBookingInput>({
     action: async (state, values) => {
       const waits = callsForWaitlist(values.from, values.to, booked, refused);
@@ -122,7 +129,7 @@ export const BookingForm = ({
     // `method` is what a page with no scripts falls back to — see `register-form.tsx`.
     // `noValidate` is the usual reason: the browser's own validation would preempt the
     // contract with messages of its own.
-    <form method="post" onSubmit={submit} noValidate>
+    <form method="post" onSubmit={submit} onFocus={schema.preload} noValidate>
       <FieldGroup>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <FormField form={form} name="from" label="Check in">

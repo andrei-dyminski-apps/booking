@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { userSchema } from "./auth.js";
 import { rule } from "./error-code.js";
+import { MAX_MESSAGE_LENGTH } from "./limits.js";
 import { listingSchema } from "./listing.js";
 import { blank, PAGING } from "./query.js";
 
@@ -13,9 +14,6 @@ import { blank, PAGING } from "./query.js";
 export const conversationSideSchema = z.enum(["GUEST", "HOST"]);
 
 export const ConversationSide = conversationSideSchema.enum;
-
-/** The longest message one request may carry: a few paragraphs, never a document. */
-export const MAX_MESSAGE_LENGTH = 2000;
 
 /**
  * What a person types. Trimmed, because a box that held only spaces and newlines says

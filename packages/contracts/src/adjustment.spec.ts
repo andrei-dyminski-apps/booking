@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { adminRefundSchema, refundableCents } from "./adjustment.js";
-import { cents } from "./money.js";
+import { cents } from "./cents.js";
 
 /** Noon UTC of 8 November. */
 const NOW = new Date("2026-11-08T12:00:00.000Z");

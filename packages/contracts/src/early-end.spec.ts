@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { earlyCheckOut, mayEndEarly, unusedNightsRefund } from "./early-end.js";
-import type { CancellationPolicy } from "./cancellation-policy.js";
-import { cents } from "./money.js";
+import type { CancellationPolicy } from "./enums.js";
+import { cents } from "./cents.js";
 import type { PricedNight } from "./pricing.js";
 
 /** Four nights, 14th to 18th, the weekend dearer. */

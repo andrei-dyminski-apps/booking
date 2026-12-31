@@ -1,10 +1,9 @@
 import { tz } from "@date-fns/tz";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { z } from "zod";
-import {
-  CancellationPolicy,
-  cancellationPolicySchema,
-} from "./cancellation-policy.js";
+import { cancellationPolicySchema } from "./cancellation-policy.js";
+import { CancellationPolicy, WEEKDAYS } from "./enums.js";
+import { BASIS_POINTS, MAX_CHARGE } from "./cents.js";
 import {
   checkInTimeSchema,
   storedTimeZoneSchema,
@@ -14,7 +13,6 @@ import { COUNTRY_CODES } from "./country.js";
 import { dayMessage, earliestToday, isDay } from "./day.js";
 import { rule } from "./error-code.js";
 import { CITY_SEARCH_MIN_LENGTH, type MapBounds } from "./listing-search.js";
-import { BASIS_POINTS, MAX_CHARGE } from "./money.js";
 import { listingPhotoListSchema, readyPhotoSchema } from "./photo.js";
 import { blank, PAGING } from "./query.js";
 
@@ -22,7 +20,7 @@ import { blank, PAGING } from "./query.js";
  * What a single night may cost, in cents — just under a million in the currency itself.
  * High enough that no real nightly rate reaches it, low enough that a misplaced decimal
  * point still does — which is the only thing a ceiling on a price can usefully catch. It is
- * `MAX_CHARGE` itself, Stripe's ceiling for one charge (`money.ts`), so a night at the
+ * `MAX_CHARGE` itself, Stripe's ceiling for one charge (`cents.ts`), so a night at the
  * ceiling is still a stay one payment can carry.
  *
  * The column carries the same number as a `CHECK` constraint
@@ -222,13 +220,6 @@ const longitudeSchema = coordinate(
 );
 
 /**
- * How far, in metres, a listing's public `location` may lie from the exact point of its
- * address. The listing page draws a circle of this radius around the public point, and the
- * true place is always inside it.
- */
-export const APPROXIMATE_LOCATION_RADIUS_M = 400;
-
-/**
  * A place to stay, owned by exactly one account.
  *
  * `pricePerNightCents` is in whole cents of `CURRENCY` — 12050 is a hundred and twenty
@@ -337,19 +328,7 @@ export const listingSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 
-/**
- * The days of the week a price can be set for, Monday first — the order a calendar here
- * draws them in.
- */
-export const weekdaySchema = z.enum([
-  "mon",
-  "tue",
-  "wed",
-  "thu",
-  "fri",
-  "sat",
-  "sun",
-]);
+export const weekdaySchema = z.enum(WEEKDAYS);
 
 const WEEKDAY_PRICE = nightPrice("A weekday price").optional();
 
@@ -454,7 +433,7 @@ const datePrices = <Entry extends typeof datePriceSchema>(entry: Entry) =>
  * order, and it is part of what these fields mean: a price for that very date, then one
  * for its day of the week, then `pricePerNightCents`. The most specific rule wins because it is
  * the one somebody set deliberately for that night — a holiday is a Friday too.
- * `nightlyPrice` (`pricing.ts`) is that order as code, the one both sides price a night by.
+ * `nightlyPrice` (`stay-price.ts`) is that order as code, the one both sides price a night by.
  *
  * The default stays on the listing itself — it is what the catalogue shows, filters and
  * sorts by, and that is why the exceptions travel only with one listing rather than with

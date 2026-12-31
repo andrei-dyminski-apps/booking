@@ -1,6 +1,8 @@
 import { z } from "zod";
-import { BookingStatus, type Booking } from "./booking.js";
+import type { Booking } from "./booking.js";
+import { BookingStatus } from "./enums.js";
 import { rule } from "./error-code.js";
+import { MAX_RATING, MIN_RATING } from "./limits.js";
 import { blank, PAGING } from "./query.js";
 
 /**
@@ -16,14 +18,6 @@ export const reviewKindSchema = z.enum(["LISTING", "GUEST"]);
 
 /** The two names as a runtime value, the way `BookingStatus` is derived from its schema. */
 export const ReviewKind = reviewKindSchema.enum;
-
-/**
- * Stars, whole ones. The bounds are written on the column as well
- * (`reviews_rating_within_contract`), for the writes that go around the API — the same
- * pairing `MAX_PRICE` has with its `CHECK`.
- */
-export const MIN_RATING = 1;
-export const MAX_RATING = 5;
 
 const ratingMissing = rule("RATING_REQUIRED", "A rating is required");
 const ratingNotANumber = rule(

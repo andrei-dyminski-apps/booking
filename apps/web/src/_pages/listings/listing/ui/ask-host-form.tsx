@@ -1,15 +1,21 @@
 "use client";
 
 import {
-  startConversationSchema,
+  MAX_MESSAGE_LENGTH,
   type StartConversationInput,
 } from "@repo/contracts";
 import { Button } from "@repo/ui/components/button";
 import { FieldError, FieldGroup } from "@repo/ui/components/field";
 import { Textarea } from "@repo/ui/components/textarea";
-import { useActionForm } from "#shared/lib";
+import { deferSchema, useActionForm } from "#shared/lib";
 import { FormField } from "#shared/ui";
 import { startConversationAction } from "../api/start-conversation-action";
+
+const schema = deferSchema(async () => {
+  const { startConversationSchema } = await import("../model/form-schemas");
+
+  return startConversationSchema;
+});
 
 /**
  * A guest's question to the host, which opens the thread between them. `listingId` is a
@@ -19,20 +25,20 @@ export const AskHostForm = ({ listingId }: { listingId: string }) => {
   const { form, submit, pending, message } =
     useActionForm<StartConversationInput>({
       action: startConversationAction.bind(null, listingId),
-      schema: startConversationSchema,
+      schema,
       defaultValues: { body: "" },
       bound: { listingId },
     });
 
   return (
     // `method` and `noValidate` for the reasons `register-form.tsx` gives.
-    <form method="post" onSubmit={submit} noValidate>
+    <form method="post" onSubmit={submit} onFocus={schema.preload} noValidate>
       <FieldGroup>
         <FormField
           form={form}
           name="body"
           label="Your question"
-          limit={startConversationSchema.shape.body.maxLength}
+          limit={MAX_MESSAGE_LENGTH}
         >
           {(control) => (
             <Textarea {...control} size="lg" rows={3} disabled={pending} />
