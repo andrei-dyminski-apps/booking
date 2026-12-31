@@ -1179,8 +1179,10 @@ penalises, and that drift is what a shared schema exists to prevent.
   (`lib/description-summary.ts`, counted in the characters a reader sees and cut at the
   last word that fits whole) and the shared link off the row — through `readListing`,
   the read the page makes, so the second ask is the Data Cache's answer and a missing
-  listing is the route's 404 here too. The sign-in and sign-up forms are `noindex, follow` in
-  a static `metadata`: a form is not content, and every `?next=` is another address of it.
+  listing is the route's 404 here too. The home page and `/readme` name themselves as the
+  canonical in a static `metadata`, so a query on either is not another page. The sign-in
+  and sign-up forms are `noindex, follow` in a static `metadata`: a form is not content, and
+  every `?next=` is another address of it.
   None of these is a `Disallow` in `robots.txt`, which would stop a crawler from reading
   the `noindex` at all.
 - **A crawler finds the listings through the sitemap** (`_app/seo`, wired by
