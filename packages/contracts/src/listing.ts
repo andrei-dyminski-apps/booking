@@ -13,6 +13,7 @@ import {
 import { COUNTRY_CODES } from "./country.js";
 import { dayMessage, earliestToday, isDay } from "./day.js";
 import { rule } from "./error-code.js";
+import { CITY_SEARCH_MIN_LENGTH, type MapBounds } from "./listing-search.js";
 import { BASIS_POINTS, MAX_CHARGE } from "./money.js";
 import { listingPhotoListSchema, readyPhotoSchema } from "./photo.js";
 import { blank, PAGING } from "./query.js";
@@ -176,14 +177,6 @@ const citySchema = z
   .refine((value) => !value.includes("\0"), {
     error: rule("CITY_INVALID", "Enter a valid city"),
   });
-
-/**
- * The shortest city the catalogue searches for. It is matched as a part of the column, and
- * three characters are exactly one trigram — the unit of `listings_city_trgm_idx`, so a
- * shorter search could not use the index at all. The same floor as `LOOKUP_MIN_LENGTH`,
- * which this module cannot import: `lookup.ts` reaches it through `booking.ts`.
- */
-export const CITY_SEARCH_MIN_LENGTH = 3;
 
 const citySearchSchema = citySchema.min(CITY_SEARCH_MIN_LENGTH, {
   error: rule(
@@ -771,18 +764,6 @@ const queryDay = (subject: string) =>
   });
 
 /**
- * A box on the map, in degrees: the catalogue's `bounds`, as the map on its screen reports
- * the area in view. `west > east` is not a mistake but a box across the antimeridian — a
- * map of the Pacific — and every reader of the box has to take it in two halves.
- */
-export type MapBounds = {
-  south: number;
-  west: number;
-  north: number;
-  east: number;
-};
-
-/**
  * A decimal in degrees as a URL spells one: an optional minus, digits, an optional fraction.
  * Narrower than `Number`, which would also take `""`, `" 1"`, `1e2`, `0x10` and `Infinity` —
  * spellings no map writes, and each of them a second address for the same box.
@@ -805,54 +786,6 @@ function readMapBounds(value: string): MapBounds | undefined {
   const longitudes = [west, east].every((degrees) => Math.abs(degrees) <= 180);
 
   return latitudes && longitudes ? { south, west, north, east } : undefined;
-}
-
-/**
- * How many decimals of a degree a box keeps in a URL: five is about a metre, finer than any
- * map on a screen can tell apart, so one box has one address however the map reported it.
- */
-const MAP_BOUNDS_DECIMALS = 5;
-
-function roundDegrees(value: number, direction: "nearest" | "down" | "up") {
-  const nearest = Number(value.toFixed(MAP_BOUNDS_DECIMALS));
-  const step = 10 ** -MAP_BOUNDS_DECIMALS;
-
-  if (direction === "down" && nearest > value) {
-    return Number((nearest - step).toFixed(MAP_BOUNDS_DECIMALS));
-  }
-  if (direction === "up" && nearest < value) {
-    return Number((nearest + step).toFixed(MAP_BOUNDS_DECIMALS));
-  }
-  return nearest;
-}
-
-/**
- * A box as the catalogue's `bounds` parameter carries it — `south,west,north,east`, each
- * rounded to `MAP_BOUNDS_DECIMALS`. The one spelling both the frontend's links and its call
- * to the API write, so the canonical address of a box and the question put to the API agree.
- * A box from the map can round outward to keep every point in view inside the search.
- */
-export function mapBoundsParam(
-  { south, west, north, east }: MapBounds,
-  rounding: "nearest" | "outward" = "nearest",
-): string {
-  const lower = rounding === "outward" ? "down" : "nearest";
-  const upper = rounding === "outward" ? "up" : "nearest";
-  let roundedWest = roundDegrees(west, lower);
-  let roundedEast = roundDegrees(east, upper);
-
-  // When rounding closes or overlaps the gap, the wrapped box covers every longitude.
-  if (west > east && roundedWest <= roundedEast) {
-    roundedWest = -180;
-    roundedEast = 180;
-  }
-
-  return [
-    roundDegrees(south, lower),
-    roundedWest,
-    roundDegrees(north, upper),
-    roundedEast,
-  ].join(",");
 }
 
 /**

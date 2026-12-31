@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { listingQuerySchema, mapBoundsParam } from "./listing.js";
+import { listingQuerySchema } from "./listing.js";
+import { mapBoundsParam } from "./listing-search.js";
 
 const boundsOf = (bounds: string) =>
   listingQuerySchema.parse({ bounds }).bounds;

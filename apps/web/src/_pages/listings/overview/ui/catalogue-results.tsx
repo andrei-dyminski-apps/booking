@@ -48,10 +48,12 @@ export const CatalogueResults = ({
   toolbar: ReactNode;
   empty: ReactNode;
 }) => {
+  const more = useRef<HTMLButtonElement>(null);
   const { appended, nextCursor, loadMore, status, added } = useCataloguePages(
     searchHref,
     query,
     firstPage,
+    more,
   );
   const firstMarkers = useMemo(
     () => (maps === null ? [] : (firstPage?.items.map(toMapListing) ?? [])),
@@ -60,7 +62,6 @@ export const CatalogueResults = ({
   const items = [...(firstPage?.items ?? []), ...appended];
   const coverOf = coversOf(items, maps === null ? GRID_COVER : MAP_COVER);
   const list = useRef<HTMLUListElement>(null);
-  const more = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
     // Continue tabbing through the new cards even if the last batch removed the button.

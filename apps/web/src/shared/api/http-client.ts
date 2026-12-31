@@ -5,9 +5,6 @@ import {
   REQUEST_ID_HEADER,
   REQUEST_ID_PATTERN,
   toErrorCode,
-  type ApiErrorIssue,
-  type ErrorCode,
-  type ErrorParams,
 } from "@repo/contracts";
 import {
   apiOrigin,
@@ -15,6 +12,7 @@ import {
   HTTP_STATUS,
   REQUEST_TIMEOUT_MS,
 } from "../config";
+import { ApiResponseError, ApiUnreachableError } from "./errors";
 import {
   markRefreshed,
   refreshSession,
@@ -26,37 +24,6 @@ import {
  * parse of the answer and the one retry a dead access token is worth all live here once,
  * so an entity only writes down its own routes.
  */
-
-/** The API never answered: it is down, DNS failed, the proxy could not reach it. */
-export class ApiUnreachableError extends Error {
-  constructor(cause: unknown) {
-    super("API is unreachable", { cause });
-    this.name = "ApiUnreachableError";
-  }
-}
-
-/**
- * The API answered with a non-2xx status. `issues` is non-empty only for a failed
- * validation. `code` names the rule that refused (see `ERROR_CODES` in `@repo/contracts`),
- * so a branch on it is exhaustive over the list. It is `UNKNOWN_ERROR` for a code this build
- * has no word for (an API newer than the site) and for an answer outside the error
- * contract, which has none — either way the status and `message` are what is left to read.
- * `params` is what the rule knew when it refused — what is still open on an account, say —
- * as untrusted as the rest of the body: a caller parses the shape it expects.
- */
-export class ApiResponseError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    readonly issues: readonly ApiErrorIssue[] = [],
-    readonly code: ErrorCode = "UNKNOWN_ERROR",
-    readonly params: ErrorParams = {},
-    readonly requestId?: string,
-  ) {
-    super(message);
-    this.name = "ApiResponseError";
-  }
-}
 
 /**
  * Caching of a read is a decision of the call site, not a default of this module —

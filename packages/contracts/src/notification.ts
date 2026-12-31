@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { cancellerSchema, stayPartySchema } from "./booking.js";
 import { reviewKindSchema, reviewSchema } from "./review.js";
-import { CURRENCY, NO_CENTS, centsSchema, currencySchema } from "./money.js";
+import { CURRENCY } from "./currency.js";
+import { NO_CENTS, centsSchema, currencySchema } from "./money.js";
 import { PAGING } from "./query.js";
 
 /**

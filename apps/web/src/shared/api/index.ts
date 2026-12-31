@@ -20,11 +20,8 @@ export { refundFailuresApi } from "./refund-failures";
 export { reviewsApi } from "./reviews";
 export { usersApi } from "./users";
 export { waitlistApi } from "./waitlist";
-export {
-  ApiResponseError,
-  ApiUnreachableError,
-  type ReadOptions,
-} from "./http-client";
+export { ApiResponseError, ApiUnreachableError } from "./errors";
+export type { ReadOptions } from "./http-client";
 export { refusedWith } from "./refusal";
 export { refreshSession } from "./session-refresh";
 export { leaveCursorOfFirstPage, pageOrNullOnStaleCursor } from "./keyset-page";

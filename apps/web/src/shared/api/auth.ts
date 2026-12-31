@@ -16,7 +16,8 @@ import {
   type User,
 } from "@repo/contracts";
 import { HTTP_STATUS, listingsSectionFor, ROUTES } from "../config";
-import { ApiResponseError, apiRequest, type ReadOptions } from "./http-client";
+import { ApiResponseError } from "./errors";
+import { apiRequest, type ReadOptions } from "./http-client";
 import { mirrorSessionCookies } from "./session-cookies";
 
 /**

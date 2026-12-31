@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiResponseError } from "./http-client";
+import { ApiResponseError } from "./errors";
 import { refusedWith } from "./refusal";
 
 describe("refusedWith", () => {

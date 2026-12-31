@@ -1,12 +1,12 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import type { Listing, ListingPage, ListingQuery } from "@repo/contracts";
+import { REQUEST_TIMEOUT_MS, ROUTER_TRANSITION_START } from "#shared/config";
 import {
-  listingPageSchema,
-  type Listing,
-  type ListingPage,
-  type ListingQuery,
-} from "@repo/contracts";
-import { listingsApi } from "#shared/api";
-import { ROUTER_TRANSITION_START } from "#shared/config";
+  holdSnapshot,
+  readSnapshot,
+  snapshotToSave,
+  type HeldSnapshot,
+} from "./catalogue-snapshot";
 
 type Pages = {
   href: string;
@@ -25,38 +25,33 @@ function historyState(): Record<string, unknown> {
   return typeof state === "object" && state !== null ? { ...state } : {};
 }
 
-/**
- * `after` is the cursor the saved pages were loaded from — the end of the first page as
- * it was then. A first page rendered since that ends elsewhere would leave a gap or an
- * overlap before them, so the saved pages are dropped and the list starts again from it.
- */
-function readSnapshot(href: string, after: string | null) {
-  const snapshot = historyState().staydeskCatalogue;
-  if (
-    typeof snapshot !== "object" ||
-    snapshot === null ||
-    !("href" in snapshot) ||
-    snapshot.href !== href ||
-    !("after" in snapshot) ||
-    snapshot.after !== after ||
-    !("scrollY" in snapshot) ||
-    typeof snapshot.scrollY !== "number" ||
-    !Number.isFinite(snapshot.scrollY) ||
-    !("extra" in snapshot)
-  ) {
-    return null;
-  }
+// Loaded with the first page to read rather than with the catalogue: see `more-stays.ts`.
+const loadMoreStays = () => import("../api/more-stays");
 
-  const extra = listingPageSchema.nullable().safeParse(snapshot.extra);
-  return extra.success
-    ? { extra: extra.data, scrollY: snapshot.scrollY }
-    : null;
+/**
+ * The browser puts no deadline of ours on a chunk, so a stalled connection would hold the
+ * button on "Loading…". A chunk that arrives later still serves the next press.
+ */
+async function loadMoreStaysInTime() {
+  let timer: number | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => {
+      reject(new Error("The chunk of more stays did not load in time"));
+    }, REQUEST_TIMEOUT_MS);
+  });
+
+  try {
+    return await Promise.race([loadMoreStays(), deadline]);
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 export function useCataloguePages(
   href: string,
   query: ListingQuery | null,
   firstPage: ListingPage | null,
+  moreButton: RefObject<HTMLButtonElement | null>,
 ) {
   // The pages loaded after the first one follow on from where it ends; a first page that
   // ends elsewhere now (a new search, a refreshed render) starts them again.
@@ -70,6 +65,7 @@ export function useCataloguePages(
 
   const request = useRef<AbortController | null>(null);
   const scrollTo = useRef<number | null>(null);
+  const held = useRef<HeldSnapshot | null>(null);
   const canRestore = firstPage !== null;
   const extra = canRestore ? pages.extra : null;
   const nextCursor = extra === null ? after : extra.nextCursor;
@@ -77,22 +73,69 @@ export function useCataloguePages(
   useLayoutEffect(() => {
     if (!canRestore) return;
 
+    let left = false;
+
+    const restore = (extra: ListingPage | null, scrollY: number | null) => {
+      // The last page takes the button away. A visitor standing on it goes on from the
+      // first restored card, as after a press, rather than from the saved position.
+      const losesFocus =
+        extra?.nextCursor === null &&
+        document.activeElement === moreButton.current;
+
+      scrollTo.current = losesFocus ? null : scrollY;
+      setPages({
+        ...initialPages(href, after),
+        extra,
+        added: losesFocus ? extra.items.length : 0,
+      });
+    };
+
     const frame = window.requestAnimationFrame(() => {
       if (request.current !== null) return;
-      const snapshot = readSnapshot(href, after);
+      const snapshot = readSnapshot(
+        historyState().staydeskCatalogue,
+        href,
+        after,
+      );
       if (snapshot === null) return;
 
-      scrollTo.current = snapshot.scrollY;
-      setPages({ ...initialPages(href, after), extra: snapshot.extra });
+      if (snapshot.extra === null) {
+        restore(null, snapshot.scrollY);
+        return;
+      }
+
+      const holding = holdSnapshot(snapshot, window);
+      held.current = holding;
+
+      loadMoreStays().then(
+        ({ parseSavedStays }) => {
+          // The visitor may have moved on while the chunk loaded, or asked for more: then
+          // `loadMore` puts the held pages back itself.
+          if (left || request.current !== null) return;
+
+          holding.release();
+          const saved = parseSavedStays(snapshot.extra);
+          if (saved === undefined) held.current = null;
+          else restore(saved, holding.scrollTarget());
+        },
+        // Without the chunk the catalogue stays at its first page, which still works, and
+        // the saved pages stay held for the next time this entry is opened.
+        (error: unknown) => {
+          console.error("Could not restore the loaded stays", error);
+        },
+      );
     });
 
     return () => {
+      left = true;
       window.cancelAnimationFrame(frame);
       request.current?.abort();
       request.current = null;
       scrollTo.current = null;
+      held.current?.release();
+      held.current = null;
     };
-  }, [after, canRestore, href]);
+  }, [after, canRestore, href, moreButton]);
 
   useLayoutEffect(() => {
     if (scrollTo.current === null) return;
@@ -113,8 +156,7 @@ export function useCataloguePages(
             staydeskCatalogue: {
               href,
               after,
-              extra,
-              scrollY: window.scrollY,
+              ...snapshotToSave(extra, window.scrollY, held.current),
             },
           },
           "",
@@ -147,12 +189,18 @@ export function useCataloguePages(
     setPages({ ...pages, status: "loading", added: 0 });
 
     try {
-      const page = await listingsApi.page(
+      const { readMoreStays } = await loadMoreStaysInTime();
+      if (controller.signal.aborted) return;
+
+      const holding = extra === null ? held.current : null;
+      const page = await readMoreStays(
         { ...query, cursor: nextCursor },
-        { cache: "no-store" },
         controller.signal,
+        holding?.snapshot().extra,
       );
       if (controller.signal.aborted) return;
+
+      holding?.release();
 
       const previous = extra?.items ?? [];
       const seen = new Set(firstPage?.items.map(({ id }) => id));
@@ -190,6 +238,7 @@ export function useCataloguePages(
     nextCursor,
     loadMore,
     status: pages.status,
-    added: pages.added,
+    // Restored pages can hold a stay the first page has by now, which is not appended.
+    added: Math.min(pages.added, appended.length),
   };
 }

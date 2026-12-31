@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCY } from "./currency.js";
 
 /**
  * Money on this contract is a whole number of the currency's minor unit — cents — and
@@ -11,23 +12,6 @@ import { z } from "zod";
  * Turning cents into the currency itself — and the text a person types back into cents —
  * is the interface's job, at its edge, and nothing in between converts.
  */
-
-/**
- * The one currency every amount on this site is stored, charged and answered in. A fact
- * about the money already in the database rather than a setting: changing it would restate
- * every price without converting any of them. ISO 4217, lower case, because that is how
- * Stripe spells it.
- *
- * A booking stores the currency it was charged in beside its amount, so the record says
- * what it is on its own; a listing's prices are in this one. A second currency would be a
- * column on the listing and a list here, and a minor unit that is not always a hundredth —
- * which is why the interface asks `Intl` for the number of decimals rather than dividing
- * by a hundred.
- *
- * `as const` keeps the literal when it is copied into an object, where a plain one widens to
- * `string` and stops being a `Currency`.
- */
-export const CURRENCY = "usd" as const;
 
 export const currencySchema = z.enum([CURRENCY]);
 
