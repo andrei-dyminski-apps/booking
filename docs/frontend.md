@@ -72,22 +72,24 @@ The three catalogue routes are the first cached reads in the application: `GET /
 
 ### Performance
 
-The home page, the catalogue and a listing of the live demo score ~100 for performance on both of PageSpeed Insights' profiles, and 100 for accessibility, best practices and SEO. Measured on 2026-12-29 with Lighthouse 13.9.0; every figure is the median of five runs, and the reports are [in pictures](#pagespeed-screenshots) at the end of this file:
+The home page, the catalogue and a listing of the live demo score ~100 for performance on both of PageSpeed Insights' profiles, and 100 for accessibility, best practices and SEO. Measured on 2026-12-31 with Lighthouse 13.9.0; every figure is the median of five runs, and the reports are [in pictures](#pagespeed-screenshots) at the end of this file:
 
 | Page            | Profile                        | Performance | FCP   | LCP   | TBT   | CLS | Speed Index |
 | --------------- | ------------------------------ | ----------- | ----- | ----- | ----- | --- | ----------- |
-| `/`             | Mobile (Moto G Power, Slow 4G) | ~100        | 0.9 s | 0.9 s | 70 ms | 0   | 1.1 s       |
-| `/`             | Desktop                        | ~100        | 0.2 s | 0.2 s | 20 ms | 0   | 0.5 s       |
-| `/listings`     | Mobile (Moto G Power, Slow 4G) | ~100        | 0.9 s | 2.1 s | 20 ms | 0   | 1.6 s       |
-| `/listings`     | Desktop                        | ~100        | 0.2 s | 0.7 s | 20 ms | 0   | 0.6 s       |
-| `/listings/:id` | Mobile (Moto G Power, Slow 4G) | ~100        | 0.9 s | 2.1 s | 20 ms | 0   | 1.7 s       |
-| `/listings/:id` | Desktop                        | ~100        | 0.2 s | 0.4 s | 20 ms | 0   | 0.6 s       |
+| `/`             | Mobile (Moto G Power, Slow 4G) | ~100        | 0.9 s | 0.9 s | 50 ms | 0   | 0.9 s       |
+| `/`             | Desktop                        | ~100        | 0.2 s | 0.2 s | 30 ms | 0   | 0.4 s       |
+| `/listings`     | Mobile (Moto G Power, Slow 4G) | ~100        | 0.9 s | 1.1 s | 10 ms | 0   | 1.5 s       |
+| `/listings`     | Desktop                        | ~100        | 0.2 s | 0.7 s | 10 ms | 0   | 0.6 s       |
+| `/listings/:id` | Mobile (Moto G Power, Slow 4G) | ~100        | 0.9 s | 1.1 s | 20 ms | 0   | 1.1 s       |
+| `/listings/:id` | Desktop                        | ~100        | 0.2 s | 0.3 s | 20 ms | 0   | 0.4 s       |
 
-The performance score is approximate: it moves by a point or two between runs of the same page, so another run may not land on the same number. These thirty gave 98 to 100, with a median of 99 for the catalogue and the listing on a phone and 100 for the rest.
+The performance score is approximate: it moves by a point or two between runs of the same page, so another run may not land on the same number. These thirty gave 99 or 100, with a median of 100 everywhere. Two more desktop runs were replaced, because PageSpeed's own requests to the site timed out in them.
+
+On 2026-12-29 the largest paint of the catalogue and of a listing on a phone was 2.1 s. Since then both pages lost their skeleton and Zod from their first load, and phones got a photo width of their own; how much each of these gave was not measured.
 
 The live demo's catalogue without the static map, measured on PageSpeed on 2026-12-22, scored 94 on desktop with an LCP of 1.4 s, a TBT of 80 ms and a Speed Index of 1.4 s: the first of Google's raster tiles was its largest paint, behind the map's script. The static picture is one request of about 150 KB in place of some thirty of Google's, about 500 KB, and the page weighs 640 KB instead of 987 KB.
 
-One mobile run of the catalogue in five scored 91 on 2026-12-22; none of the eight on 2026-12-25 went below 99. The catalogue had a skeleton (`loading.tsx`) then. React sends a list this large after its skeleton even when the data is ready, and once the skeleton has been painted it holds the list back for up to 300 ms; PageSpeed's mobile simulation ties a largest paint that comes after the skeleton to the page's scripts: 3.2 s instead of 0.9 s. The figures above were measured with that skeleton; the catalogue and a listing no longer have one.
+One mobile run of the catalogue in five scored 91 on 2026-12-22; none of the eight on 2026-12-25 went below 99. The catalogue had a skeleton (`loading.tsx`) then. React sends a list this large after its skeleton even when the data is ready, and once the skeleton has been painted it holds the list back for up to 300 ms; PageSpeed's mobile simulation ties a largest paint that comes after the skeleton to the page's scripts: 3.2 s instead of 0.9 s. The catalogue and a listing no longer have one.
 
 Nothing on them but one width of the photos was tuned for the score; it falls out of how the frontend is built:
 
@@ -101,7 +103,7 @@ These are lab numbers for three pages: PageSpeed has no field data for the site 
 
 ## PageSpeed screenshots
 
-Reports of 2026-12-29, picked from the runs that scored 100. On a phone a listing usually scores 99, and the one pictured is the run that reached 100.
+Reports of 2026-12-31, picked from the runs closest to the medians above.
 
 | Page          | Mobile                                                                                          | Desktop                                                                                            |
 | ------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
