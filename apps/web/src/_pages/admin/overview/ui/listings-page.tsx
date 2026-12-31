@@ -23,6 +23,7 @@ import {
   StalePageNotice,
 } from "#shared/ui";
 import { readListingsPage } from "../api/read-listings-page";
+import { LISTINGS_HEADING } from "../lib/listings-heading";
 import {
   activeFilters,
   listingsHref,
@@ -87,10 +88,10 @@ export const ListingsPage = async ({ searchParams }: PageProps<"/admin">) => {
       )}
 
       <PageHeading
-        title="Listings"
+        title={LISTINGS_HEADING.title}
         description={
           owner === null
-            ? "Every listing on offer. An admin may edit or retire any of them; creating one stays the owner's."
+            ? LISTINGS_HEADING.description
             : `What ${owner.name} has on offer.`
         }
       />

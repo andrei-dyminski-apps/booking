@@ -232,7 +232,7 @@ export function sideTabs(
   }));
 }
 
-const SIDE_LABELS: Record<StayParty, string> = {
+export const SIDE_LABELS: Record<StayParty, string> = {
   [StayParty.GUEST]: "Trips",
   [StayParty.HOST]: "Hosting",
 };

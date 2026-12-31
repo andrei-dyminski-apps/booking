@@ -13,6 +13,7 @@ import { ListingCard } from "#entities/listing";
 import { listingsApi, requireRole } from "#shared/api";
 import { ROUTES } from "#shared/config";
 import { ButtonLink, PageHeading } from "#shared/ui";
+import { DASHBOARD_HEADING, NEW_LISTING_LABEL } from "../lib/dashboard-heading";
 import { PayoutsNotice } from "./payouts-notice";
 
 /**
@@ -32,14 +33,11 @@ export const ListingsPage = async () => {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-end justify-between gap-4">
-        <PageHeading
-          title="Dashboard"
-          description="The listings you own. Guests book them; only you and an admin can change them."
-        />
+        <PageHeading {...DASHBOARD_HEADING} />
 
         <ButtonLink href={ROUTES.newListing}>
           <PlusIcon />
-          New listing
+          {NEW_LISTING_LABEL}
         </ButtonLink>
       </div>
 
@@ -65,7 +63,7 @@ export const ListingsPage = async () => {
           <EmptyContent>
             <ButtonLink href={ROUTES.newListing}>
               <PlusIcon />
-              New listing
+              {NEW_LISTING_LABEL}
             </ButtonLink>
           </EmptyContent>
         </Empty>

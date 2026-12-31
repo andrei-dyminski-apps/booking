@@ -1,13 +1,18 @@
 import { Skeleton } from "@repo/ui/components/skeleton";
+import { TextSkeleton } from "#shared/ui";
+import { GUEST_REVIEWS_DESCRIPTION } from "../lib/guest-reviews-heading";
 
 /** The wait `app/guests/[id]/reviews/loading.tsx` draws — the read is `no-store`. */
 export const GuestReviewsSkeleton = () => (
   <div className="flex flex-col gap-6">
     <div className="flex flex-col gap-4">
       <Skeleton className="h-7 w-24 rounded-lg" />
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-7 w-64" />
-        <Skeleton className="h-4 w-96 max-w-full" />
+      {/* Whose reviews they are comes with the answer, so the title is a bar of one line. */}
+      <div className="flex flex-col gap-1">
+        <Skeleton className="h-8 w-64 max-w-full" />
+        <TextSkeleton className="text-sm">
+          {GUEST_REVIEWS_DESCRIPTION}
+        </TextSkeleton>
       </div>
     </div>
 

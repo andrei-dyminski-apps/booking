@@ -32,7 +32,9 @@ export const AppShell = async ({ children }: { children: React.ReactNode }) => {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header user={user} />
 
+        {/* A `loading.tsx` is not told who is asking; its skeleton reads the role off here. */}
         <main
+          data-viewer={user?.role}
           className={cn(CONTENT_FRAME, "flex flex-1 flex-col py-4 lg:py-6")}
         >
           {children}

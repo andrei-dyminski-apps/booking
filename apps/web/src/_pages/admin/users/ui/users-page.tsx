@@ -20,6 +20,7 @@ import {
 } from "#shared/ui";
 import { readUsersPage } from "../api/read-users-page";
 import { activeFilters, readUsersSearch, usersHref } from "../lib/users-search";
+import { USERS_HEADING } from "../lib/users-heading";
 import { UserCard } from "./user-card";
 import { UsersToolbar } from "./users-toolbar";
 
@@ -50,10 +51,7 @@ export const UsersPage = async ({
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeading
-        title="Users"
-        description="Every account, newest first. Open one to block it, or see its stays and listings."
-      />
+      <PageHeading {...USERS_HEADING} />
 
       <UsersToolbar values={values} errors={errors} filters={filters} />
 

@@ -2,8 +2,9 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { cn } from "@repo/ui/lib/utils";
 import { CatalogueCardSkeleton } from "#entities/listing";
 import { googleMaps } from "#shared/config";
+import { PageHeadingSkeleton } from "#shared/ui";
 import { cardGrid, MAP_GRID } from "../lib/catalogue-grid";
-import { CATALOGUE_DESCRIPTION } from "../lib/catalogue-heading";
+import { CATALOGUE_HEADING } from "../lib/catalogue-heading";
 
 /**
  * What `app/listings/loading.tsx` shows while the page is being rendered on the server.
@@ -24,18 +25,7 @@ export const CatalogueSkeleton = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <Skeleton className="h-8 w-20" />
-        {/*
-          The bars are the background of the line itself, its letters transparent, so they
-          wrap where it does. The width that happens at depends on the reader's font.
-        */}
-        <div aria-hidden className="text-sm">
-          <Skeleton className="inline box-decoration-clone text-transparent select-none">
-            {CATALOGUE_DESCRIPTION}
-          </Skeleton>
-        </div>
-      </div>
+      <PageHeadingSkeleton {...CATALOGUE_HEADING} />
 
       <div className={besideMap ? MAP_GRID : "flex flex-col gap-4"}>
         <div

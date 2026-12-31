@@ -28,6 +28,7 @@ import {
   Pager,
   StalePageNotice,
 } from "#shared/ui";
+import { MESSAGES_HEADING } from "../lib/messages-heading";
 import { ConversationCard } from "./conversation-card";
 
 /**
@@ -61,10 +62,7 @@ export const ConversationsPage = async ({
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeading
-        title="Messages"
-        description="What you asked hosts, and what guests have asked about your listings, the most recent first."
-      />
+      <PageHeading {...MESSAGES_HEADING} />
 
       {/* A new message moves its thread to the top; a read elsewhere un-bolds it. */}
       {query.cursor === undefined && (
