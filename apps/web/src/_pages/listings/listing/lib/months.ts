@@ -12,6 +12,26 @@ import {
 
 const IN_UTC = { in: tz("UTC") };
 
+/**
+ * Three months is what the calendar draws, and the window has to reach the end of the
+ * third one from whichever day of the first it starts on. The widest run of three
+ * consecutive months is 92 days (Jul + Aug + Sep), and starting later in the month only
+ * pushes the window further out, so 92 covers every case — the days before today that it
+ * leaves out are drawn as past rather than as free.
+ *
+ * The API caps the width of a window it will answer about, and this is well inside it.
+ */
+export const CALENDAR_MONTHS = 3;
+const CALENDAR_DAYS = 92;
+
+/**
+ * The window is asked for before the listing is read, so before its today is known — it
+ * opens at the earliest today of any zone and runs two days past the calendar, since the
+ * listing's today is between a day behind UTC and a day ahead of it. Every night the
+ * calendar draws is inside it, whichever zone the listing is in.
+ */
+export const WINDOW_DAYS = CALENDAR_DAYS + 2;
+
 /** One cell of the calendar. A day is either on offer, already taken, or behind us. */
 export type CalendarDay = {
   day: string;

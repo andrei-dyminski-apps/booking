@@ -44,7 +44,7 @@ export {
   nightsBreakdown,
 } from "./money/money";
 export { toLocalPath } from "./next-path/next-path";
-export { orNotFound, requireId } from "./not-found";
+export { isRecordId, orNotFound, orNull, requireId } from "./not-found";
 export { countOf } from "./plural";
 export {
   filtersHref,

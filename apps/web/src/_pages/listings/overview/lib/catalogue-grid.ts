@@ -1,7 +1,5 @@
 /**
- * The catalogue's grids, spelled once for the page and for its skeleton, which has to stand
- * in the same columns. Outside the page's client components, since the skeleton is drawn on
- * the server and a constant of theirs would reach it as a reference.
+ * The catalogue's grids: the columns of the list depend on whether the map stands beside it.
  */
 
 /** The toolbar over the list and the map: a third and two thirds, from `2xl` halves. */

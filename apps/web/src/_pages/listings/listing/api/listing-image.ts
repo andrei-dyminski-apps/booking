@@ -2,9 +2,8 @@ import { headers } from "next/headers";
 import type { PhotoWidth } from "@repo/contracts";
 import { photoResponse } from "#shared/api";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "#shared/config";
-import { orNotFound, requireId } from "#shared/lib";
 import { photoAlt } from "../lib/photo-alt";
-import { readListing } from "./read-listing";
+import { findListing } from "./read-listing";
 
 /** The id of the site's own card, where a listing has no photo to share. */
 const BRAND = "brand";
@@ -23,9 +22,11 @@ export async function generateListingImages({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { title, photos } = await orNotFound(
-    readListing(requireId((await params).id)),
-  );
+  const listing = await findListing((await params).id);
+
+  if (listing === null) return [];
+
+  const { title, photos } = listing;
   const [cover] = photos;
 
   if (cover === undefined) {

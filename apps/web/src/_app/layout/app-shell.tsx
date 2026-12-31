@@ -2,6 +2,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { currentUser } from "#shared/api";
 import { CONTENT_FRAME } from "#shared/ui";
 import { Header } from "./header";
+import { NavigationBar } from "./navigation-bar";
 import { Sidebar } from "./sidebar";
 import { SiteFooter } from "./site-footer";
 
@@ -27,6 +28,7 @@ export const AppShell = async ({ children }: { children: React.ReactNode }) => {
 
   return (
     <div className="flex min-h-svh w-full">
+      <NavigationBar />
       <Sidebar user={user} />
 
       <div className="flex min-w-0 flex-1 flex-col">

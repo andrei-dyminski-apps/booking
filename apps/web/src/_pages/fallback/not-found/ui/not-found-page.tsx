@@ -1,38 +1,9 @@
-import { CompassIcon } from "lucide-react";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
-import { ROUTES } from "#shared/config";
-import { ButtonLink } from "#shared/ui";
+import { NotFoundNotice } from "#shared/ui";
 
 /**
  * What `notFound()` renders, and it is reached far more often than by a mistyped URL:
- * every id that cannot name a row arrives here (`requireId`, `orNotFound`), so does a
- * retired listing, and so does an owner's section opened by somebody who is not one —
- * a wrong role is answered with nothing rather than with a message explaining what they
- * are missing.
+ * every id that cannot name a row arrives here (`requireId`, `orNotFound`), and so does an
+ * owner's section opened by somebody who is not one — a wrong role is answered with
+ * nothing rather than with a message explaining what they are missing.
  */
-export const NotFoundPage = () => (
-  <Empty className="border">
-    <EmptyHeader>
-      <EmptyMedia variant="icon">
-        <CompassIcon />
-      </EmptyMedia>
-      <EmptyTitle>There is nothing at this address</EmptyTitle>
-      <EmptyDescription>
-        The page may have been taken down, or the link may be mistyped.
-      </EmptyDescription>
-    </EmptyHeader>
-    <EmptyContent>
-      <ButtonLink href={ROUTES.catalogue}>Browse the stays</ButtonLink>
-      <ButtonLink href={ROUTES.home} variant="ghost">
-        Back to the start
-      </ButtonLink>
-    </EmptyContent>
-  </Empty>
-);
+export const NotFoundPage = () => <NotFoundNotice />;
