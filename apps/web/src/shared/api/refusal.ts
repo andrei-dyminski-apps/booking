@@ -1,5 +1,5 @@
 import type { ErrorCode } from "@repo/contracts";
-import { ApiResponseError } from "./http-client";
+import { ApiResponseError } from "./errors";
 
 /**
  * Whether the API refused with one of these rules — what a caller reads where a status has

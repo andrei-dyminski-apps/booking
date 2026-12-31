@@ -11,7 +11,7 @@ import {
   withDevicePushLock,
 } from "../lib";
 import { authApi } from "./auth";
-import { ApiResponseError } from "./http-client";
+import { ApiResponseError } from "./errors";
 import { pushApi } from "./push";
 
 /** A tab can still be displaying the previous account after another tab signs in. */

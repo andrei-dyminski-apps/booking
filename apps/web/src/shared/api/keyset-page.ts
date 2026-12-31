@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { HTTP_STATUS } from "../config";
-import { ApiResponseError } from "./http-client";
+import { ApiResponseError } from "./errors";
 
 /**
  * The result of `read`, or `null` when the API refused the cursor it carried.

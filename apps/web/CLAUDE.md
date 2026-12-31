@@ -199,7 +199,12 @@ is the wrong shape for a list that keeps growing.
   the refresh is a bare `fetch` (`session-refresh.ts`), the logout button is loaded with
   `next/dynamic` (`account-logout.tsx`), and the stream is imported when its first
   listener mounts. `ROUTES` gets notification links from a schema-free module in
-  `@repo/contracts`. The `#shared/*` barrels cost nothing there — Turbopack drops what a
+  `@repo/contracts`. The catalogue keeps to the same rule: `CURRENCY`
+  (`currency.ts`) and what its screen reads of the search (`listing-search.ts`) are
+  schema-free modules of `@repo/contracts`, the transport's two errors are apart from it
+  (`shared/api/errors.ts`), because the form helpers of `shared/lib` tell them apart by
+  class, and "Show more stays" imports the transport and the page's schema when it has a
+  page to read (`more-stays.ts`). The `#shared/*` barrels cost nothing there — Turbopack drops what a
   page does not use, and measured, the first load of `/` came out byte for byte the same
   as with each file imported directly. A new import into the shell is checked with a
   production build and the scripts Chrome requests for `/`.
@@ -279,7 +284,7 @@ is the wrong shape for a list that keeps growing.
   a render open for the five minutes undici allows; the abort arrives as
   `ApiUnreachableError`. The signal costs Next's per-render memoization — the Data Cache,
   which `read` decides, is untouched.
-- The client throws two errors and nothing else swallows the rest: `ApiUnreachableError`
+- The client throws two errors (`shared/api/errors.ts`) and nothing else swallows the rest: `ApiUnreachableError`
   (the API never answered) and `ApiResponseError` (a non-2xx answer; `issues` carries the
   per-field validation problems from `apiErrorSchema`). Anything else — a `ZodError` above
   all — is a drift from the contract and has to propagate.
@@ -913,7 +918,11 @@ first batch, and filter controls navigate by submitting a form or following a li
 to the list and the map. The map uses the initial batch to fit its camera, so adding
 markers leaves the camera in place. The catalogue keeps the extra results and scroll
 position in its browser history entry when the visitor opens a listing. Back restores
-that entry with the area and filters in its URL. Changing the search starts a new list.
+that entry with the area and filters in its URL. Until the chunk that parses the saved
+pages has loaded they are held (`lib/catalogue-snapshot.ts`): leaving meanwhile saves them
+again rather than the first page alone, "Show more stays" puts them back instead of asking
+for a page, and a visitor who has scrolled by then stays where they are, or goes on from the
+first restored card when the button they stood on goes away. Changing the search starts a new list.
 Existing URLs that carry a cursor still open at that position.
 
 Bookings, waitlist demand, the inbox and admin lists use the API's `previousCursor`
